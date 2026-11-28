@@ -8,6 +8,7 @@
 #include "../utils/log.hpp"
 #include "login.hpp"
 
+#include <SDL3/SDL_timer.h>
 #include <arbor/backends/opengl/texture-loader.hpp>
 #include <arbor/backends/sdl/backend.hpp>
 #include <arbor/layout/container.hpp>
@@ -24,7 +25,7 @@ static RuntimeConfig make_runtime_config() {
     return {
         .performance_directory = {},
         .texture_loader = std::make_unique<OpenGLTextureLoader>(),
-        .texture_cache = {.cpu_budget_bytes = 128 * 1024 * 1024, .gpu_budget_bytes = 128 * 1024 * 1024},
+        .texture_cache = {.cpu_budget_bytes = 24 * 1024 * 1024, .gpu_budget_bytes = 128 * 1024 * 1024},
     };
 }
 
@@ -380,8 +381,20 @@ void MusiqApp::initialize() {
         navigate("home");
     }
 
+    auto& backend = static_cast<SdlBackend&>(m_surface.backend());
+    auto last_activity = SDL_GetTicks();
+
     while (!m_surface.is_done()) {
-        m_surface.process_events();
+        const int timeout_ms = SDL_GetTicks() - last_activity >= 1000 ? 100 : 0;
+
+        if (backend.process_events(m_surface, timeout_ms)) {
+            last_activity = SDL_GetTicks();
+        }
+
+        // event handlers can close the surface before the next frame starts
+        if (m_surface.is_done()) {
+            break;
+        }
         m_tasks.drain();
         update_session();
 

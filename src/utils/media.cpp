@@ -3,6 +3,7 @@
 #include "../http/http-client.hpp"
 #include "log.hpp"
 
+#include <cpr/session.h>
 #include <algorithm>
 #include <chrono>
 #include <utility>
@@ -73,14 +74,42 @@ const MusicThumbnail* utils::media::select_thumbnail(std::span<const MusicThumbn
 }
 
 std::string utils::media::fetch_thumbnail(const std::string& url, std::stop_token stop) {
-    HttpRequest request;
-    request.url = url;
-    request.timeout = std::chrono::seconds(10);
-    request.connect_timeout = std::chrono::seconds(5);
-    request.follow_redirects = true;
-    request.stop = stop;
+    if (stop.stop_requested()) {
+        return {};
+    }
 
-    auto response = http::request(request);
+    // keep libcurl's connection pool alive across downloads on the same worker
+    thread_local cpr::Session session;
+    auto* handle = session.GetCurlHolder()->handle;
+
+#if defined(__linux__)
+    static const bool can_cache_certificates = [] {
+        const auto* version = curl_version_info(CURLVERSION_NOW);
+        return version->version_num >= 0x075700 && version->ssl_version &&
+               std::string_view(version->ssl_version).starts_with("OpenSSL/");
+    }();
+    if (can_cache_certificates) {
+        // openssl skips its certificate cache when native ca loading is requested
+        curl_easy_setopt(handle, CURLOPT_SSL_OPTIONS, 0L);
+    }
+#endif
+
+    // allow cookies during redirects without passing them to the next download
+    const auto result = curl_easy_setopt(handle, CURLOPT_COOKIELIST, "ALL");
+    if (result != CURLE_OK) {
+        LOG_ERROR("[artwork] could not clear thumbnail session cookies: {}", curl_easy_strerror(result));
+        return {};
+    }
+
+    session.SetUrl(cpr::Url{url});
+    session.SetTimeout(cpr::Timeout{std::chrono::seconds(10)});
+    session.SetConnectTimeout(cpr::ConnectTimeout{std::chrono::seconds(5)});
+    session.SetRedirect(cpr::Redirect{true});
+    session.SetProgressCallback(cpr::ProgressCallback{[stop](auto, auto, auto, auto, intptr_t) {
+        return !stop.stop_requested();
+    }});
+
+    auto response = session.Get();
     if (stop.stop_requested()) {
         return {};
     }

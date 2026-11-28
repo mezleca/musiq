@@ -50,12 +50,18 @@ void MediaCoverWidget::apply_theme_defaults(const Theme& theme) {
 }
 
 void MediaCoverWidget::draw_before() {
-    if (m_loaded) {
+    const auto rect = layout().visual_rect();
+    if (!ImGui::IsRectVisible(rect.min, rect.max)) {
+        // let the texture cache evict covers that have scrolled out of view
+        if (m_loaded && m_has_texture && !m_url.empty()) {
+            set_texture(nullptr);
+            m_has_texture = false;
+            m_loaded = false;
+        }
         return;
     }
 
-    const auto rect = layout().visual_rect();
-    if (!ImGui::IsRectVisible(rect.min, rect.max)) {
+    if (m_loaded) {
         return;
     }
 

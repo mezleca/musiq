@@ -1,3 +1,7 @@
+# v0.8.1
+- UI: update Arbor and reduce redraws while idle
+- Artwork: reduce thumbnail memory usage and reuse connections between downloads
+
 # v0.8.0
 - Playback: fixed dlp fallback not working due to invalid headers
 - HomeOverlay: improved page startup (up to 2x faster)

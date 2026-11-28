@@ -62,13 +62,14 @@ std::shared_ptr<ThumbnailRequest> ThumbnailCache::request(const std::string& url
     m_tasks.enqueue(
         pending->scope,
         [url, stop = pending->scope.token()]() -> ThumbnailImage {
-            const auto bytes = fetch_thumbnail(url, stop);
+            auto bytes = fetch_thumbnail(url, stop);
             if (bytes.empty() || stop.stop_requested()) {
                 return {};
             }
 
             // decode without a graphics context, the texture uploads when drawn on the ui thread
-            return {OpenGLTextureLoader{}.load(std::string_view(bytes), url), average_cover_color(bytes)};
+            const auto accent = average_cover_color(bytes);
+            return {OpenGLTextureLoader{}.load_reclaimable(std::move(bytes)), accent};
         },
         [pending = pending.get(), url](TaskOutcome<ThumbnailImage> outcome) {
             if (!outcome) {
