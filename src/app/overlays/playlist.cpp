@@ -6,6 +6,7 @@
 #include "../../playback/controller.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 #include <arbor/surface.hpp>
 
@@ -108,12 +109,17 @@ PlaylistOverlay::PlaylistOverlay(
     m_tracks->set_overscan(2);
     m_tracks->set_items(0, [this](std::size_t index) -> Node& {
         const auto& playlist = m_browser.playlist();
-        if (index + 8 >= playlist.tracks.size()) {
+        const bool loading = index >= playlist.tracks.size();
+        if (loading) {
             m_browser.load_more();
         }
 
-        if (auto* card = m_tracks->find_track(index)) {
+        if (auto* card = m_tracks->find_track(index, loading)) {
             return *card;
+        }
+
+        if (loading) {
+            return m_tracks->add_track(index, MusicItem{}, m_thumbnails, true, index + 1);
         }
 
         const auto& item = playlist.tracks[index];
@@ -181,7 +187,7 @@ void PlaylistOverlay::remove_track(std::string_view set_video_id) {
     if (!index) return;
 
     m_tracks->retain([index = *index](std::uint64_t row) { return row < index; });
-    m_tracks->set_items(m_browser.playlist().tracks.size());
+    refresh_track_count();
     update_playback();
 }
 
@@ -305,7 +311,7 @@ void PlaylistOverlay::refresh() {
     m_edit->set_visible(editable());
     update_playback();
 
-    m_tracks->set_items(playlist.tracks.size());
+    refresh_track_count();
 
     m_status->set_text(loading ? "Loading..." : m_browser.error());
     m_status->set_visible(!m_status->empty());
@@ -317,6 +323,11 @@ void PlaylistOverlay::refresh() {
     m_recommended_status->set_text(recommendations_error);
     m_recommended_status->set_visible(!m_recommended_status->empty());
     m_recommended_tracks->set_items(m_browser.recommendations().size());
+}
+
+void PlaylistOverlay::refresh_track_count() {
+    const auto max_count = static_cast<std::size_t>(std::numeric_limits<int>::max() - 1);
+    m_tracks->set_items(std::min(m_browser.track_count(), max_count));
 }
 
 void PlaylistOverlay::apply_theme_defaults(const Theme& theme) {

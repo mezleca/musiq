@@ -39,6 +39,15 @@ YoutubeResult<MusicPlaylist> read_playlist(const YoutubeMusicClient& client, con
 
 PlaylistBrowser::PlaylistBrowser(YoutubeMusicConfig config) : m_config(std::move(config)) {}
 
+std::size_t PlaylistBrowser::track_count() const {
+    const auto loaded = m_playlist.tracks.size();
+    if (!m_playlist.continuation || m_state == PlaylistState::Failed) return loaded;
+
+    // leave one row to request the next page when the server count is missing or too low
+    const auto reported = m_playlist.track_count.value_or(0);
+    return std::max(loaded + 1, std::in_range<std::size_t>(reported) ? static_cast<std::size_t>(reported) : 0);
+}
+
 bool PlaylistBrowser::load(const YoutubeMusicSession& session, const MusicItem& item, PlaylistLoad mode) {
     if (m_state != PlaylistState::Idle && mode == PlaylistLoad::Normal) {
         return false;

@@ -51,6 +51,9 @@ public:
     void set_thumbnails(const std::vector<MusicThumbnail>& thumbnails);
     PlaylistChange poll(const MusicItem& item);
 
+    // includes outstanding rows while a continuation can still fill them
+    std::size_t track_count() const;
+
     const MusicPlaylist& playlist() const {
         return m_playlist;
     }

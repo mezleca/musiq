@@ -8,11 +8,13 @@
 #include "../src/youtube/session.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <thread>
+#include <utility>
 
 static YoutubeMusicConfig test_config() {
     const char* api_url = std::getenv("MUSIQ_TEST_API_URL");
@@ -154,12 +156,35 @@ TEST_CASE("authenticated playlist read and continuation flow", "[youtube][endpoi
     const auto library = playlists.library();
     REQUIRE(library);
 
-    const auto playlist = playlists.get("PLlocal-created");
-    REQUIRE(playlist);
-    REQUIRE(playlist->title == "Local playlist");
-    REQUIRE(playlist->continuation);
-    const auto more_tracks = playlists.more(*playlist->continuation);
-    REQUIRE(more_tracks);
+    MusicItem item;
+    item.endpoint.browse_id = "VLPLlocal-created";
+    PlaylistBrowser browser(config);
+    const auto wait_for_page = [&] {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (browser.loading() && std::chrono::steady_clock::now() < deadline) {
+            TaskQueue::instance().drain();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        REQUIRE_FALSE(browser.loading());
+    };
+
+    REQUIRE(browser.load(session, item));
+    wait_for_page();
+    const auto& playlist = browser.playlist();
+    REQUIRE(playlist.track_count);
+    REQUIRE_FALSE(playlist.tracks.empty());
+    REQUIRE(std::cmp_greater(*playlist.track_count, playlist.tracks.size() + 1));
+    const auto first_track = playlist.tracks.front().playlist_set_video_id;
+    const auto track_count = browser.track_count();
+    CHECK(std::cmp_equal(track_count, *playlist.track_count));
+
+    REQUIRE(browser.load_more());
+    CHECK_FALSE(browser.load_more());
+    wait_for_page();
+    REQUIRE(playlist.tracks.size() == track_count);
+    CHECK(playlist.tracks.front().playlist_set_video_id == first_track);
+    CHECK(std::ranges::count(playlist.tracks, first_track, &MusicItem::playlist_set_video_id) == 1);
+    CHECK(browser.track_count() == track_count);
 }
 
 TEST_CASE("new playlist browse falls back after three attempts when the cover is unavailable", "[youtube][endpoint]") {

@@ -47,6 +47,7 @@ protected:
 
 private:
     void refresh();
+    void refresh_track_count();
     void update_backdrop();
     void play(std::size_t start);
 

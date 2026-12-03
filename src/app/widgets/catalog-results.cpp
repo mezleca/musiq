@@ -119,7 +119,7 @@ void CatalogResultsWidget::show(const CatalogPageState& state) {
             tracks.set_size({grow(), fit()});
             tracks.set_spacing(2.0f);
             tracks.set_items(12, [&tracks, this](std::size_t index) -> Node& {
-                if (auto* card = tracks.find_track(index)) {
+                if (auto* card = tracks.find_track(index, true)) {
                     return *card;
                 }
                 return tracks.add_track(index, MusicItem{}, m_thumbnails, true);

@@ -1,7 +1,8 @@
 {
   "header": {
     "musicResponsiveHeaderRenderer": {
-      "title": {"runs": [{"text": "Local playlist"}]}
+      "title": {"runs": [{"text": "Local playlist"}]},
+      "secondSubtitle": {"runs": [{"text": "3 songs"}]}
     }
   },
   "contents": {
@@ -13,7 +14,14 @@
               "contents": [{
                 "musicPlaylistShelfRenderer": {
                   "playlistId": "PLlocal-created",
-                  "contents": [],
+                  "contents": [{
+                    "musicResponsiveListItemRenderer": {
+                      "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                        "text": {"runs": [{"text": "First track", "navigationEndpoint": {"watchEndpoint": {"videoId": "first-track"}}}]}
+                      }}],
+                      "playlistItemData": {"videoId": "first-track", "playlistSetVideoId": "first-entry"}
+                    }
+                  }],
                   "continuations": [{"nextContinuationData": {"continuation": "playlist-token"}}]
                 }
               }]

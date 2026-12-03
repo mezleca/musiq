@@ -1,5 +1,19 @@
 {
   "onResponseReceivedActions": [{
-    "appendContinuationItemsAction": {"continuationItems": []}
+    "appendContinuationItemsAction": {"continuationItems": [{
+      "musicResponsiveListItemRenderer": {
+        "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+          "text": {"runs": [{"text": "Continued track", "navigationEndpoint": {"watchEndpoint": {"videoId": "continued-track"}}}]}
+        }}],
+        "playlistItemData": {"videoId": "continued-track", "playlistSetVideoId": "continued-entry"}
+      }
+    }, {
+      "musicResponsiveListItemRenderer": {
+        "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+          "text": {"runs": [{"text": "Last track", "navigationEndpoint": {"watchEndpoint": {"videoId": "last-track"}}}]}
+        }}],
+        "playlistItemData": {"videoId": "last-track", "playlistSetVideoId": "last-entry"}
+      }
+    }]}
   }]
 }

@@ -17,13 +17,19 @@ TrackList::add_track(std::uint64_t key, const MusicItem& item, ThumbnailCache& t
     auto& card = add<MediaCardWidget>(item, thumbnails, loading, number);
     card.set_id(std::to_string(key));
     card.set_selected(!m_current.empty() && m_current == item.endpoint.video_id);
-    m_rows.emplace(key, TrackRow{item.endpoint.video_id, &card, m_update});
+    m_rows.emplace(key, TrackRow{item.endpoint.video_id, &card, m_update, loading});
     return card;
 }
 
-MediaCardWidget* TrackList::find_track(std::uint64_t key) const {
+MediaCardWidget* TrackList::find_track(std::uint64_t key, bool loading) {
     const auto row = m_rows.find(key);
     if (row == m_rows.end()) return nullptr;
+    if (row->second.loading != loading) {
+        remove(*row->second.card);
+        m_rows.erase(row);
+        return nullptr;
+    }
+
     row->second.last_update = m_update;
     return row->second.card;
 }

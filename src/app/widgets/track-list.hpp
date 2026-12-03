@@ -15,7 +15,8 @@ struct MusicItem;
 struct TrackRow {
     std::string video_id;
     MediaCardWidget* card;
-    mutable std::uint64_t last_update = 0;
+    std::uint64_t last_update;
+    bool loading;
 };
 
 class TrackList : public ui::VirtualLayout {
@@ -24,7 +25,7 @@ public:
 
     MediaCardWidget&
     add_track(std::uint64_t key, const MusicItem& item, ThumbnailCache& thumbnails, bool loading = false, std::size_t number = 0);
-    MediaCardWidget* find_track(std::uint64_t key) const;
+    MediaCardWidget* find_track(std::uint64_t key, bool loading = false);
 
     void retain(const std::function<bool(std::uint64_t)>& keep);
     void clear_tracks();
