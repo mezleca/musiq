@@ -1,5 +1,6 @@
 #include "track-list.hpp"
 #include "catalog-card.hpp"
+#include "text.hpp"
 #include "../../youtube/schema/common.hpp"
 #include <arbor/input/router.hpp>
 #include <arbor/surface.hpp>
@@ -17,6 +18,14 @@ TrackList::add_track(std::uint64_t key, const MusicItem& item, ThumbnailCache& t
     auto& card = add<MediaCardWidget>(item, thumbnails, loading, number);
     card.set_id(std::to_string(key));
     card.set_selected(!m_current.empty() && m_current == item.endpoint.video_id);
+
+    if (!loading && !item.duration.empty()) {
+        auto& duration = card.add<MusiqText>(item.duration, ui::FontWeight::Regular);
+        duration.set_size({ui::fit(), ui::fit()});
+        duration.set_alignment({1.0f, 0.5f});
+        duration.configure_all_styles([](ui::Style& style) { style.padding_right(8.0f); });
+    }
+
     m_rows.emplace(key, TrackRow{item.endpoint.video_id, &card, m_update, loading});
     return card;
 }
