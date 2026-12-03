@@ -22,6 +22,7 @@ public:
     YoutubeResult<MusicPlaylistCreated>
     create(const MusicPlaylistCreateRequest& request, const MusicRequestOptions& options = {}) const;
     YoutubeResult<void> erase(std::string_view playlist_id, const MusicRequestOptions& options = {}) const;
+    YoutubeResult<void> save(std::string_view playlist_id, const MusicRequestOptions& options = {}) const;
     YoutubeResult<void> unsave(std::string_view playlist_id, const MusicRequestOptions& options = {}) const;
     YoutubeResult<MusicPlaylistEditResult>
     add(const MusicPlaylistAddRequest& request, const MusicRequestOptions& options = {}) const;

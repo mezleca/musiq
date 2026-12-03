@@ -1,7 +1,7 @@
 from .common import Endpoint, authenticated
 
-# library removal: https://github.com/sigma67/ytmusicapi/blob/488dbf31d8f9173331c80375fdc2fb6de6d45f6d/ytmusicapi/mixins/library.py
-class PlaylistUnsaveEndpoint(Endpoint):
+# playlist library actions: https://github.com/sigma67/ytmusicapi/blob/488dbf31d8f9173331c80375fdc2fb6de6d45f6d/ytmusicapi/mixins/library.py
+class PlaylistLibraryEndpoint(Endpoint):
     def validate(self, handler, request, query, raw):
         return (
             super().validate(handler, request, query, raw)
@@ -14,13 +14,16 @@ class PlaylistUnsaveEndpoint(Endpoint):
         )
 
     def response_body(self, handler, request, query):
-        if request["target"]["playlistId"] == "PLlocal-refused":
+        playlist_id = request["target"]["playlistId"]
+        if playlist_id == "PLlocal-refused":
             return b'{"status": "STATUS_FAILED"}'
-        if request["target"]["playlistId"] == "PLlocal-gated":
+        if playlist_id == "PLlocal-gated":
             return b'{"actions": [{"showEngagementPanelEndpoint": {}}]}'
-        if request["target"]["playlistId"] == "PLlocal-malformed":
+        if playlist_id == "PLlocal-malformed":
             return b'[]'
-        return b'{"responseContext": {}}'
+
+        handler.server.playlist_saved = self.path.endswith("/like")
+        return super().response_body(handler, request, query)
 
 # playlist deletion: https://github.com/sigma67/ytmusicapi/blob/488dbf31d8f9173331c80375fdc2fb6de6d45f6d/ytmusicapi/mixins/playlists.py#L423
 class PlaylistDeleteEndpoint(Endpoint):
@@ -86,7 +89,8 @@ class PlaylistEndpoint(Endpoint):
         }
 
 ENDPOINTS = (
-    PlaylistUnsaveEndpoint("POST", "/youtubei/v1/like/removelike"),
+    PlaylistLibraryEndpoint("POST", "/youtubei/v1/like/like", "playlist-library.json"),
+    PlaylistLibraryEndpoint("POST", "/youtubei/v1/like/removelike", "playlist-library.json"),
     PlaylistEndpoint("POST", "/youtubei/v1/playlist/create", "playlist-create.json"),
     PlaylistDeleteEndpoint("POST", "/youtubei/v1/playlist/delete", "playlist-delete.json"),
     PlaylistEndpoint("POST", "/youtubei/v1/browse/edit_playlist", "playlist-edit.json"),

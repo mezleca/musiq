@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <utility>
 
+CatalogBrowser::CatalogBrowser(YoutubeMusicConfig config) : m_config(std::move(config)) {}
+
 void CatalogBrowser::set_session(const YoutubeMusicSession& session) {
     m_pages.clear();
 
@@ -18,7 +20,7 @@ void CatalogBrowser::set_session(const YoutubeMusicSession& session) {
     m_search_order.clear();
     m_query.clear();
     m_library.clear();
-    m_created_playlist_ids.clear();
+    m_added_playlist_ids.clear();
     refresh_library();
 
     suggest({});
@@ -42,18 +44,18 @@ void CatalogBrowser::refresh_library() {
 void CatalogBrowser::load_library_page(std::optional<MusicContinuation> continuation) {
     m_tasks.enqueue(
         m_library_tasks,
-        [session = m_session, continuation = std::move(continuation)] {
-            const YoutubeMusicClient client(session);
+        [session = m_session, config = m_config, continuation = std::move(continuation)] {
+            const YoutubeMusicClient client(session, config);
             return continuation ? YoutubeMusicCatalog(client).more(*continuation) : YoutubeMusicPlaylists(client).library();
         },
         [this](auto result) { accept_library(youtube_result(std::move(result))); }
     );
 }
 
-void CatalogBrowser::add_created_playlist(MusicItem item) {
+void CatalogBrowser::add_library_playlist(MusicItem item) {
     const auto& id = item.endpoint.browse_id;
     if (std::ranges::none_of(m_library, [&id](const MusicItem& playlist) { return playlist.endpoint.browse_id == id; })) {
-        m_created_playlist_ids.insert(id);
+        m_added_playlist_ids.insert(id);
         m_library.insert(m_library.begin(), std::move(item));
         m_changes.library = true;
     }
@@ -86,7 +88,7 @@ void CatalogBrowser::remove_playlist(std::string_view browse_id) {
     const auto matches = [&id](const MusicItem& item) { return item.endpoint.browse_id == id; };
     std::erase_if(m_library, matches);
     std::erase_if(m_pending_library, matches);
-    m_created_playlist_ids.erase(id);
+    m_added_playlist_ids.erase(id);
     m_library_ids.insert(id);
     m_changes.library = true;
 }
@@ -106,8 +108,8 @@ void CatalogBrowser::queue_page(std::string query) {
 
     m_tasks.enqueue(
         m_pages,
-        [session = m_session, query] {
-            const YoutubeMusicClient client(session);
+        [session = m_session, config = m_config, query] {
+            const YoutubeMusicClient client(session, config);
             const YoutubeMusicCatalog catalog(client);
             return query.empty() ? catalog.browse({.browse_id = "FEmusic_home"}) : catalog.search({.query = query});
         },
@@ -126,8 +128,8 @@ bool CatalogBrowser::more_home() {
 
     m_tasks.enqueue(
         m_pages,
-        [session = m_session, continuation = *m_home.page->continuation] {
-            const YoutubeMusicClient client(session);
+        [session = m_session, config = m_config, continuation = *m_home.page->continuation] {
+            const YoutubeMusicClient client(session, config);
             return YoutubeMusicCatalog(client).more(continuation);
         },
         [this](auto result) { accept_page({}, true, youtube_result(std::move(result))); }
@@ -192,10 +194,10 @@ void CatalogBrowser::accept_library(YoutubeResult<MusicPage> result) {
         LOG_WARN("[catalog] repeated library continuation");
     }
 
-    // keep newly created playlists visible until the library response includes them
-    std::erase_if(m_created_playlist_ids, [this](const auto& id) { return m_library_ids.contains(id); });
-    for (auto item = m_library.rbegin(); !m_created_playlist_ids.empty() && item != m_library.rend(); ++item) {
-        if (m_created_playlist_ids.contains(item->endpoint.browse_id)) {
+    // keep confirmed additions visible until the library response includes them
+    std::erase_if(m_added_playlist_ids, [this](const auto& id) { return m_library_ids.contains(id); });
+    for (auto item = m_library.rbegin(); !m_added_playlist_ids.empty() && item != m_library.rend(); ++item) {
+        if (m_added_playlist_ids.contains(item->endpoint.browse_id)) {
             m_pending_library.insert(m_pending_library.begin(), std::move(*item));
         }
     }
@@ -252,8 +254,8 @@ CatalogChanges CatalogBrowser::update(std::chrono::steady_clock::time_point now)
 
         m_tasks.enqueue(
             m_suggestion_tasks,
-            [session = m_session, query, stop = m_suggestion_tasks.token()] {
-                const YoutubeMusicClient client(session);
+            [session = m_session, config = m_config, query, stop = m_suggestion_tasks.token()] {
+                const YoutubeMusicClient client(session, config);
                 return YoutubeMusicCatalog(client).suggestions(query, {.auth = MusicAuth::Anonymous}, stop);
             },
             [this](auto outcome) {

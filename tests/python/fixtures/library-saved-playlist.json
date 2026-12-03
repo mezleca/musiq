@@ -1,0 +1,24 @@
+{
+  "contents": {
+    "singleColumnBrowseResultsRenderer": {
+      "tabs": [{
+        "tabRenderer": {
+          "content": {
+            "sectionListRenderer": {
+              "contents": [{
+                "gridRenderer": {
+                  "items": [{
+                    "musicTwoRowItemRenderer": {
+                      "title": {"runs": [{"text": "Saved playlist"}]},
+                      "navigationEndpoint": {"browseEndpoint": {"browseId": "VLPLlocal-saved"}}
+                    }
+                  }]
+                }
+              }]
+            }
+          }
+        }
+      }]
+    }
+  }
+}

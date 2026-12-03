@@ -155,7 +155,7 @@ void MusiqApp::create_playlist(PlaylistDraft&& draft) {
             item.title = std::move(title);
             item.endpoint.browse_id = playlist_browse_id(result->id);
             item.playlist_owned = true;
-            m_catalog.add_created_playlist(item);
+            m_catalog.add_library_playlist(item);
             m_playlist_editor->finish();
 
             const auto load = result->has_cover ? PlaylistLoad::NewlyCreatedWithCover : PlaylistLoad::NewlyCreated;
@@ -233,23 +233,34 @@ void MusiqApp::delete_playlist(std::string id) {
     );
 }
 
-void MusiqApp::unsave_playlist(std::string id) {
-    const auto browse_id = playlist_browse_id(id);
+void MusiqApp::set_playlist_saved(MusicItem item, bool saved) {
+    const auto browse_id = playlist_browse_id(item.endpoint.browse_id);
+    item.endpoint.browse_id = browse_id;
+
     m_tasks.enqueue(
-        [session = m_session.youtube(), id = std::move(id)] {
+        [session = m_session.youtube(), browse_id, saved] {
             const YoutubeMusicClient client(session);
-            return YoutubeMusicPlaylists(client).unsave(id);
+            const YoutubeMusicPlaylists playlists(client);
+            return saved ? playlists.save(browse_id) : playlists.unsave(browse_id);
         },
-        [this, browse_id, identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<void>> outcome) {
+        [this, item = std::move(item), saved,
+         identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<void>> outcome) mutable {
             if (identity != m_session.youtube().identity()) return;
+
             const auto result = youtube_result(std::move(outcome));
             if (!result) {
-                LOG_WARN("[playlist] library removal failed for {}: {}", browse_id, result.error().message);
+                const auto& browse_id = item.endpoint.browse_id;
+                LOG_WARN("[playlist] could not {} {}: {}", saved ? "save" : "unsave", browse_id, result.error().message);
                 const auto view = m_playlists.find(browse_id);
                 if (view != m_playlists.end()) view->second->show_action_error(result.error().message);
                 return;
             }
-            m_catalog.remove_playlist(browse_id);
+
+            if (saved) {
+                m_catalog.add_library_playlist(std::move(item));
+            } else {
+                m_catalog.remove_playlist(item.endpoint.browse_id);
+            }
         }
     );
 }
@@ -272,7 +283,8 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
     const bool signed_in = m_session.youtube().user().has_value();
 
     if (is_playlist_card(item)) {
-        add_menu_action(items, is_album(item.endpoint) ? "Open album" : "Open playlist", [this, item] { open_playlist(item); });
+        const bool album = is_album(item.endpoint);
+        add_menu_action(items, album ? "Open album" : "Open playlist", [this, item] { open_playlist(item); });
         if (!signed_in || is_liked_music_playlist(item.endpoint.browse_id)) return items;
 
         const auto view = m_playlists.find(item.endpoint.browse_id);
@@ -285,13 +297,21 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
             });
         }
 
-        if (context.library_entry && !is_album(item.endpoint)) {
+        if (context.library_entry && !album) {
             if (item.playlist_owned) {
                 add_menu_action(items, "Delete playlist", [this, id = item.endpoint.browse_id, title = item.title] {
                     m_playlist_editor->show_delete(id, title);
                 });
             } else {
-                add_menu_action(items, "Remove from library", [this, id = item.endpoint.browse_id] { unsave_playlist(id); });
+                add_menu_action(items, "Remove from library", [this, item] { set_playlist_saved(item, false); });
+            }
+        } else if (!album && !item.playlist_owned && !item.endpoint.browse_id.empty()) {
+            const auto id = playlist_write_id(item.endpoint.browse_id);
+            const auto& library = m_catalog.library_playlists();
+            if (std::ranges::none_of(library, [id](const MusicItem& playlist) {
+                    return playlist_write_id(playlist.endpoint.browse_id) == id;
+                })) {
+                add_menu_action(items, "Add to library", [this, item] { set_playlist_saved(item, true); });
             }
         }
 

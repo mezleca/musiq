@@ -1,5 +1,6 @@
 #pragma once
 
+#include "config.hpp"
 #include "session.hpp"
 #include "schema/catalog.hpp"
 #include "error.hpp"
@@ -28,7 +29,7 @@ struct CatalogChanges {
 
 class CatalogBrowser {
 public:
-    CatalogBrowser() = default;
+    explicit CatalogBrowser(YoutubeMusicConfig config = {});
     void set_session(const YoutubeMusicSession& session);
     const std::vector<MusicItem>& library_playlists() const {
         return m_library;
@@ -40,7 +41,7 @@ public:
 
     // reloads the saved playlists for the current session, keeping home and search state
     void refresh_library();
-    void add_created_playlist(MusicItem item);
+    void add_library_playlist(MusicItem item);
     void update_playlist_cover(std::string_view browse_id, const std::vector<MusicThumbnail>& thumbnails);
     void remove_playlist(std::string_view browse_id);
 
@@ -67,6 +68,7 @@ private:
     void accept_library(YoutubeResult<MusicPage> result);
     void accept_page(std::string query, bool append, YoutubeResult<MusicPage> result);
 
+    YoutubeMusicConfig m_config;
     YoutubeMusicSession m_session;
     CatalogPageState m_home;
     std::unordered_map<std::string, CatalogPageState> m_searches;
@@ -75,7 +77,7 @@ private:
     MusicSuggestions m_suggestions;
     std::vector<MusicItem> m_library;
     std::vector<MusicItem> m_pending_library;
-    std::unordered_set<std::string> m_created_playlist_ids;
+    std::unordered_set<std::string> m_added_playlist_ids;
     std::unordered_set<std::string> m_library_ids;
     std::unordered_set<std::string> m_library_tokens;
     TaskQueue& m_tasks = TaskQueue::instance();

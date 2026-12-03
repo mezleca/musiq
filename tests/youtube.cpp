@@ -78,7 +78,7 @@ TEST_CASE("created playlists appear in the local library immediately", "[youtube
     MusicItem item;
     item.title = "New playlist";
     item.endpoint.browse_id = "VLPLnew";
-    catalog.add_created_playlist(item);
+    catalog.add_library_playlist(item);
 
     REQUIRE(catalog.update().library);
     REQUIRE(catalog.library_playlists().size() == 1);
@@ -241,6 +241,68 @@ TEST_CASE("authenticated playlist write flow", "[youtube][endpoint]") {
         {.playlist_id = "PLlocal-created", .entries = {{.video_id = "video-id", .set_video_id = "set-video-id"}}}
     );
     REQUIRE(removed);
+}
+
+TEST_CASE("authenticated users can save and unsave a playlist", "[youtube][endpoint]") {
+    const auto config = test_config();
+    const auto session = authenticated_session(config);
+    const YoutubeMusicClient client(session, config);
+    const YoutubeMusicPlaylists playlists(client);
+    constexpr std::string_view id = "VLPLlocal-saved";
+    const auto in_library = [&playlists, id] {
+        const auto library = playlists.library();
+        REQUIRE(library);
+        return std::ranges::any_of(library->shelves, [id](const MusicShelf& shelf) {
+            return std::ranges::any_of(shelf.items, [id](const MusicItem& item) { return item.endpoint.browse_id == id; });
+        });
+    };
+
+    CHECK_FALSE(in_library());
+    REQUIRE(playlists.save(id));
+    CHECK(in_library());
+    REQUIRE(playlists.unsave(id));
+    CHECK_FALSE(in_library());
+}
+
+TEST_CASE("a confirmed playlist addition survives a stale library response", "[youtube][endpoint]") {
+    const auto config = test_config();
+    const auto session = authenticated_session(config);
+    CatalogBrowser catalog(config);
+    catalog.set_session(session);
+    const std::string browse_id = "VLPLlocal-not-yet-listed";
+    MusicItem item;
+    item.endpoint.browse_id = browse_id;
+    catalog.add_library_playlist(std::move(item));
+
+    const auto listed = [&] {
+        return std::ranges::any_of(catalog.library_playlists(), [&browse_id](const MusicItem& playlist) {
+            return playlist.endpoint.browse_id == browse_id;
+        });
+    };
+    REQUIRE(catalog.update().library);
+    REQUIRE(listed());
+
+    bool refreshed = false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!refreshed && std::chrono::steady_clock::now() < deadline) {
+        TaskQueue::instance().drain();
+        refreshed = catalog.update().library;
+        if (!refreshed) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    REQUIRE(refreshed);
+    CHECK(listed());
+}
+
+TEST_CASE("saving a playlist propagates a server refusal", "[youtube][endpoint]") {
+    const auto config = test_config();
+    const auto session = authenticated_session(config);
+    const YoutubeMusicClient client(session, config);
+    const YoutubeMusicPlaylists playlists(client);
+
+    const auto result = playlists.save("VLPLlocal-refused");
+    REQUIRE_FALSE(result);
+    CHECK(result.error().kind == YoutubeErrorKind::Api);
 }
 
 TEST_CASE("custom playlist cover can be removed without changing metadata", "[youtube][endpoint]") {

@@ -75,7 +75,7 @@ private:
     void create_playlist(PlaylistDraft&& draft);
     void edit_playlist(PlaylistDraft&& draft);
     void delete_playlist(std::string id);
-    void unsave_playlist(std::string id);
+    void set_playlist_saved(MusicItem item, bool saved);
     void add_playlist_track(std::string playlist_id, MusicItem track, std::shared_ptr<PlaylistAddStatus> status);
     void remove_playlist_track(std::string playlist_id, MusicPlaylistRemoveRequest::Entry entry);
     void refresh_playlist(const std::string& playlist_id);

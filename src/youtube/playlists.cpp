@@ -120,30 +120,50 @@ YoutubeResult<void> YoutubeMusicPlaylists::erase(std::string_view playlist_id, c
     return {};
 }
 
-YoutubeResult<void> YoutubeMusicPlaylists::unsave(std::string_view playlist_id, const MusicRequestOptions& options) const {
+static YoutubeResult<void> set_playlist_saved(
+    const YoutubeMusicClient& client, std::string_view playlist_id, bool saved, const MusicRequestOptions& options
+) {
     playlist_id = playlist_write_id(playlist_id);
     if (playlist_id.empty()) return youtube_error(YoutubeErrorKind::Api, "playlist id required");
 
-    auto result = m_client.post("like/removelike", {{"target", {{"playlistId", playlist_id}}}}, write_options(options));
+    const auto endpoint = saved ? "like/like" : "like/removelike";
+    auto result = client.post(endpoint, {{"target", {{"playlistId", playlist_id}}}}, write_options(options));
     if (!result) return std::unexpected(std::move(result.error()));
+
     const auto& data = result->data;
     if (!data.is_object()) {
         return youtube_error(YoutubeErrorKind::Parse, "invalid playlist library response", result->status);
     }
+
     const auto actions = data.find("actions");
     if (actions != data.end() && actions->is_array()) {
         for (const auto& action : *actions) {
             if (action.contains("showEngagementPanelEndpoint")) {
                 return youtube_error(
-                    YoutubeErrorKind::Api, "playlist library removal requires account interaction", result->status
+                    YoutubeErrorKind::Api,
+                    saved ? "saving this playlist requires account interaction"
+                          : "playlist library removal requires account interaction",
+                    result->status
                 );
             }
         }
     }
+
     if (const auto status = data.find("status"); status != data.end() && *status != "STATUS_SUCCEEDED") {
-        return youtube_error(YoutubeErrorKind::Api, "playlist library removal failed", result->status);
+        return youtube_error(
+            YoutubeErrorKind::Api, saved ? "could not save playlist to library" : "playlist library removal failed",
+            result->status
+        );
     }
     return {};
+}
+
+YoutubeResult<void> YoutubeMusicPlaylists::save(std::string_view playlist_id, const MusicRequestOptions& options) const {
+    return set_playlist_saved(m_client, playlist_id, true, options);
+}
+
+YoutubeResult<void> YoutubeMusicPlaylists::unsave(std::string_view playlist_id, const MusicRequestOptions& options) const {
+    return set_playlist_saved(m_client, playlist_id, false, options);
 }
 
 YoutubeResult<MusicPlaylistEditResult>

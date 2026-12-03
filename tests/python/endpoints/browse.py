@@ -38,6 +38,8 @@ class BrowseEndpoint(Endpoint):
             return (FIXTURES / "playlist-continuation.json").read_bytes()
         if browse_id == "VLPLlocal-created":
             return (FIXTURES / "playlist.json").read_bytes()
+        if browse_id == "FEmusic_liked_playlists" and getattr(handler.server, "playlist_saved", False):
+            return (FIXTURES / "library-saved-playlist.json").read_bytes()
         return super().response_body(handler, request, query)
 
 ENDPOINTS = (BrowseEndpoint("POST", "/youtubei/v1/browse", "browse.json"),)
