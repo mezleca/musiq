@@ -50,6 +50,11 @@ inline bool is_album(const MusicEndpoint& endpoint) {
     return endpoint.page_type == "MUSIC_PAGE_TYPE_ALBUM" || endpoint.browse_id.starts_with("MPRE");
 }
 
+inline bool is_channel(const MusicEndpoint& endpoint) {
+    return endpoint.video_id.empty() && (endpoint.browse_id.starts_with("UC") || endpoint.page_type == "MUSIC_PAGE_TYPE_ARTIST" ||
+                                         endpoint.page_type == "MUSIC_PAGE_TYPE_USER_CHANNEL");
+}
+
 std::string music_text(const json& data);
 std::vector<MusicTextRun> music_text_runs(const json& data);
 std::int64_t music_number(const json& data);

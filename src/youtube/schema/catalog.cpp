@@ -47,7 +47,7 @@ void MusicPage::group_search_results() {
                 group = &playlists;
             else if (!endpoint.video_id.empty())
                 group = endpoint.music_video ? &videos : &songs;
-            else if (endpoint.browse_id.starts_with("UC") || endpoint.page_type == "MUSIC_PAGE_TYPE_ARTIST")
+            else if (is_channel(endpoint))
                 group = &artists;
             group->items.push_back(std::move(item));
         }

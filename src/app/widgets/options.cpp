@@ -12,19 +12,6 @@
 
 using namespace ui;
 
-class OptionSubtitleWidget final : public TextWidget {
-public:
-    explicit OptionSubtitleWidget(std::string text) : TextWidget(std::move(text)) {
-        set_size({grow(), fit()});
-        set_overflow(TextOverflow::Ellipsis);
-    }
-
-protected:
-    void apply_theme_defaults(const Theme& theme) override {
-        configure_all_styles([&theme](Style& style) { style.color(theme.text_secondary_color).font_size(14.0f); });
-    }
-};
-
 static MusiqText& add_label(Container& parent, std::string text, float size = 16.0f) {
     auto& label = parent.add<MusiqText>(std::move(text), FontWeight::Regular, size);
     label.set_size({grow(), fit()});
@@ -57,7 +44,7 @@ OptionsWidget::OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnai
     details.set_spacing(2.0f);
     details.configure_all_styles([](Style& style) { style.padding_right(32.0f); });
     m_title = &add_label(details, "", 17.0f);
-    m_creator = &details.add<OptionSubtitleWidget>("");
+    m_creator = &details.add<MusiqSecondaryText>("");
     set_playlist(playlist);
 }
 

@@ -13,3 +13,11 @@ private:
     ui::FontWeight m_weight;
     float m_size;
 };
+
+class MusiqSecondaryText final : public ui::TextWidget {
+public:
+    explicit MusiqSecondaryText(std::string text);
+
+protected:
+    void apply_theme_defaults(const ui::Theme& theme) override;
+};

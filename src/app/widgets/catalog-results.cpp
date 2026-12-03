@@ -1,6 +1,7 @@
 #include "catalog-results.hpp"
 #include "text.hpp"
 #include "catalog-card.hpp"
+#include "channel-card.hpp"
 #include "track-list.hpp"
 #include "../../youtube/catalog-browser.hpp"
 #include "../../utils/media.hpp"
@@ -11,6 +12,12 @@ using namespace ui;
 using namespace utils::media;
 
 static constexpr float HomeTrackWidth = 260.0f;
+
+enum class CatalogCardLayout {
+    Track,
+    Channel,
+    Tile,
+};
 
 static void bind_track(MediaCardWidget& card, const MusicItem& item, const CatalogActions& actions) {
     card.set_enabled(is_playable(item));
@@ -62,6 +69,11 @@ public:
     void append(
         std::shared_ptr<const MusicPage> page, const MusicItem& item, ThumbnailCache& thumbnails, const CatalogActions& actions
     ) {
+        if (is_channel(item.endpoint)) {
+            add<ChannelCardWidget>(item, thumbnails, true);
+            return;
+        }
+
         OpenMenu open;
         if (actions.menu) {
             open = [page, item = &item, menu = actions.menu](ImVec2 position) { return menu(*item, {}, position); };
@@ -175,7 +187,11 @@ void CatalogResultsWidget::rebuild() {
                 }
             } else {
                 m_singleton_playlists = nullptr;
-                add_track(*m_rows, *item);
+                if (is_channel(item->endpoint)) {
+                    m_rows->add<ChannelCardWidget>(*item, m_thumbnails);
+                } else {
+                    add_track(*m_rows, *item);
+                }
             }
 
             continue;
@@ -196,21 +212,28 @@ void CatalogResultsWidget::rebuild() {
             continue;
         }
 
-        const auto square_tile = [&shelf](const MusicItem& item) {
-            return is_playlist_card(item) || (shelf.carousel && item.endpoint.video_id.empty());
+        const auto card_layout = [&shelf](const MusicItem& item) {
+            if (is_playlist_card(item) || (shelf.carousel && item.endpoint.video_id.empty())) {
+                return CatalogCardLayout::Tile;
+            }
+            return is_channel(item.endpoint) ? CatalogCardLayout::Channel : CatalogCardLayout::Track;
         };
 
         for (std::size_t first = 0; first < shelf.items.size();) {
-            const bool square = square_tile(shelf.items[first]);
+            const auto layout = card_layout(shelf.items[first]);
 
             std::size_t end = first + 1;
-            while (end < shelf.items.size() && square_tile(shelf.items[end]) == square) {
+            while (end < shelf.items.size() && card_layout(shelf.items[end]) == layout) {
                 ++end;
             }
 
-            if (square) {
+            if (layout == CatalogCardLayout::Tile) {
                 section.configure_all_styles([](Style& style) { style.padding_bottom(8.0f); });
                 section.add<CatalogTilesWidget>(m_page, shelf_index, first, end - first, m_thumbnails, m_actions);
+            } else if (layout == CatalogCardLayout::Channel) {
+                for (auto index = first; index < end; ++index) {
+                    section.add<ChannelCardWidget>(shelf.items[index], m_thumbnails);
+                }
             } else if (m_home && end - first > 1) {
                 for (auto index = first; index < end; index += 2) {
                     auto& row = section.add<Container>("tracks", StackDirection::Horizontal);
