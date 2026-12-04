@@ -1,3 +1,11 @@
+# v0.9.0
+- PlaylistOverlay: ensure virtual list size follows track count instead of updating at the end of the scroll
+- Playlist: added "Save to Library" option (context menu)
+- TrackList: show track duration
+- Playback: added "random selection mode" (True random, Never repeat)
+- Catalog: give artists, profiles its own widget
+- UI: update arbor to the latest commit
+
 # v0.8.1
 - UI: update Arbor and reduce redraws while idle
 - Artwork: reduce thumbnail memory usage and reuse connections between downloads
