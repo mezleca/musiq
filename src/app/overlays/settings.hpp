@@ -7,6 +7,7 @@
 #include <string>
 
 class MusiqText;
+class SettingsDropdown;
 
 class SettingsOverlay final : public ui::Container {
 public:
@@ -26,12 +27,11 @@ private:
     void save_fonts();
     void save_scale();
     void save_repeat_mode();
-    void update_repeat_description();
 
     MusiqText* m_status;
     MusiqText* m_volume_text;
     MusiqText* m_scale_text;
-    MusiqText* m_repeat_description;
+    SettingsDropdown* m_repeat_mode;
     ui::Container* m_account;
     double m_volume = 80;
     double m_interface_scale = 1.0;
@@ -40,5 +40,4 @@ private:
     std::string m_main_font;
     std::string m_fallback_font;
     PlaybackQueue& m_queue;
-    std::string m_repeat_mode;
 };

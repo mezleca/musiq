@@ -44,7 +44,7 @@ public:
     explicit PlaylistBrowser(YoutubeMusicConfig config = {});
 
     bool load(const YoutubeMusicSession& session, const MusicItem& item, PlaylistLoad mode = PlaylistLoad::Normal);
-    void invalidate();
+    void invalidate(bool keep_page = false);
     bool load_more();
     bool append_added_track(MusicItem track);
     std::optional<std::size_t> remove_track(std::string_view set_video_id);

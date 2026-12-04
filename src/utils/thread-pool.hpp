@@ -22,19 +22,15 @@ public:
     ThreadPool(const ThreadPool&) = delete;
     ThreadPool& operator=(const ThreadPool&) = delete;
 
+    void post(std::move_only_function<void()> task, TaskPriority priority);
+
     template <typename F>
     auto enqueue(F&& callback, TaskPriority priority = TaskPriority::Foreground) -> std::future<std::invoke_result_t<F>> {
         using Result = std::invoke_result_t<F>;
         std::packaged_task<Result()> task(std::forward<F>(callback));
         auto result = task.get_future();
 
-        {
-            std::lock_guard lock(m_mutex);
-            auto& tasks = priority == TaskPriority::Foreground ? m_tasks : m_background;
-            tasks.emplace([task = std::move(task)]() mutable { task(); });
-        }
-
-        m_ready.notify_all();
+        post([task = std::move(task)]() mutable { task(); }, priority);
         return result;
     }
 

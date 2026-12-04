@@ -56,36 +56,39 @@ public:
         std::shared_ptr<const MusicPage> page, std::size_t shelf, std::size_t first, std::size_t count,
         ThumbnailCache& thumbnails, const CatalogActions& actions
     )
-        : Container("tiles", StackDirection::Horizontal) {
+        : Container("tiles", StackDirection::Horizontal), m_page(std::move(page)), m_thumbnails(thumbnails), m_actions(actions) {
         set_size({grow(), fit()});
         set_spacing(24.0f);
         set_wrap(StackWrap::Wrap);
 
         for (std::size_t index = first; index < first + count; ++index) {
-            append(page, page->shelves[shelf].items[index], thumbnails, actions);
+            append(m_page->shelves[shelf].items[index]);
         }
     }
 
-    void append(
-        std::shared_ptr<const MusicPage> page, const MusicItem& item, ThumbnailCache& thumbnails, const CatalogActions& actions
-    ) {
+    void append(const MusicItem& item) {
         if (is_channel(item.endpoint)) {
-            add<ChannelCardWidget>(item, thumbnails, true);
+            add<ChannelCardWidget>(item, m_thumbnails, true);
             return;
         }
 
         OpenMenu open;
-        if (actions.menu) {
-            open = [page, item = &item, menu = actions.menu](ImVec2 position) { return menu(*item, {}, position); };
+        if (m_actions.menu) {
+            open = [this, &item](ImVec2 position) { return m_actions.menu(item, {}, position); };
         }
 
         const bool playlist = is_playlist_card(item);
         std::function<void()> play_playlist;
-        if (playlist) play_playlist = [item = &item, play = actions.play_playlist] { play(*item); };
-        auto& card = add<CatalogTileWidget>(item, thumbnails, std::move(open), std::move(play_playlist));
+        if (playlist) play_playlist = [this, &item] { m_actions.play_playlist(item); };
+        auto& card = add<CatalogTileWidget>(item, m_thumbnails, std::move(open), std::move(play_playlist));
         card.set_enabled(playlist || is_playable(item));
-        card.on_click([item = &item, play = actions.play] { play(*item); });
+        card.on_click([this, &item] { m_actions.play(item); });
     }
+
+private:
+    std::shared_ptr<const MusicPage> m_page;
+    ThumbnailCache& m_thumbnails;
+    const CatalogActions& m_actions;
 };
 
 CatalogResultsWidget::CatalogResultsWidget(
@@ -181,7 +184,7 @@ void CatalogResultsWidget::rebuild() {
             const auto* item = &shelf.items.front();
             if (is_playlist_card(*item)) {
                 if (m_singleton_playlists) {
-                    m_singleton_playlists->append(m_page, *item, m_thumbnails, m_actions);
+                    m_singleton_playlists->append(*item);
                 } else {
                     m_singleton_playlists = &m_rows->add<CatalogTilesWidget>(m_page, shelf_index, 0, 1, m_thumbnails, m_actions);
                 }

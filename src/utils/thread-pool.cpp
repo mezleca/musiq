@@ -1,8 +1,20 @@
 #include "thread-pool.hpp"
+#include "log.hpp"
+
+#include <exception>
 
 ThreadPool& ThreadPool::instance() {
     static ThreadPool pool;
     return pool;
+}
+
+void ThreadPool::post(std::move_only_function<void()> task, TaskPriority priority) {
+    {
+        std::lock_guard lock(m_mutex);
+        auto& tasks = priority == TaskPriority::Foreground ? m_tasks : m_background;
+        tasks.emplace(std::move(task));
+    }
+    m_ready.notify_all();
 }
 
 ThreadPool::ThreadPool() {
@@ -23,7 +35,13 @@ ThreadPool::ThreadPool() {
                         tasks->pop();
                     }
 
-                    task();
+                    try {
+                        task();
+                    } catch (const std::exception& error) {
+                        LOG_ERROR("[tasks] worker failed: {}", error.what());
+                    } catch (...) {
+                        LOG_ERROR("[tasks] worker failed with an unknown exception");
+                    }
                 }
             });
         }

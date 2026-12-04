@@ -53,15 +53,7 @@ bool PlaylistBrowser::load(const YoutubeMusicSession& session, const MusicItem& 
         return false;
     }
 
-    const bool reload = mode == PlaylistLoad::Reload;
-    auto previous = reload ? std::move(m_playlist) : MusicPlaylist{};
-    auto previous_recommendations = reload ? std::move(m_recommendations) : std::vector<MusicItem>{};
-    invalidate();
-    if (reload) {
-        m_playlist = std::move(previous);
-        m_recommendations = std::move(previous_recommendations);
-    }
-
+    invalidate(mode == PlaylistLoad::Reload);
     m_error.clear();
 
     m_session = session;
@@ -85,14 +77,18 @@ void PlaylistBrowser::queue_load(const MusicItem& item) {
     );
 }
 
-void PlaylistBrowser::invalidate() {
+void PlaylistBrowser::invalidate(bool keep_page) {
     m_scope.clear();
     m_recommendations_scope.clear();
-    m_recommendations.clear();
+    m_retry.cancel();
+
+    if (!keep_page) {
+        m_playlist = {};
+        m_recommendations.clear();
+    }
+
     m_recommendations_error.clear();
     m_recommendations_loading = false;
-    m_retry.cancel();
-    m_playlist = {};
     m_state = PlaylistState::Idle;
     m_change = PlaylistChange::None;
 }

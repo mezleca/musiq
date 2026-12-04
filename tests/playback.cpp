@@ -138,6 +138,71 @@ TEST_CASE("queue edits preserve the selected occurrence of repeated tracks", "[p
     REQUIRE(queue.current()->id != first);
 }
 
+TEST_CASE("previous follows playback history across shuffle changes and removals", "[playback]") {
+    const MusicItem song{.endpoint = {.video_id = "same-video"}};
+    PlaybackQueue queue;
+    queue.replace({song, song, song});
+    const auto first = queue.current()->id;
+    const auto removed = queue.entries()[1].id;
+    const auto last = queue.entries()[2].id;
+
+    queue.select(removed);
+    queue.set_random(true);
+    queue.select(first);
+    queue.select(last);
+    queue.set_random(false);
+    REQUIRE(queue.remove(removed));
+
+    queue.previous();
+    REQUIRE(queue.current()->id == first);
+    CHECK_FALSE(queue.can_go_previous());
+}
+
+TEST_CASE("never repeat shuffle visits each queue occurrence before starting another round", "[playback]") {
+    const MusicItem song{.endpoint = {.video_id = "same-video"}};
+    PlaybackQueue queue;
+    queue.replace({song, song, song}, 1);
+    queue.set_random(true);
+    queue.set_random_selection_method(RandomSelectionMethod::NeverRepeat);
+
+    const auto first = queue.current()->id;
+    REQUIRE(queue.advance());
+    const auto second = queue.current()->id;
+    REQUIRE(second != first);
+    REQUIRE(queue.advance());
+    const auto third = queue.current()->id;
+    REQUIRE(third != first);
+    REQUIRE(third != second);
+    REQUIRE_FALSE(queue.can_advance());
+    REQUIRE_FALSE(queue.advance());
+
+    SECTION("going back does not make a visited entry eligible again") {
+        queue.previous();
+        REQUIRE(queue.current()->id == second);
+        REQUIRE_FALSE(queue.can_advance());
+    }
+
+    SECTION("an appended track is eligible in the current round") {
+        queue.append(song);
+        REQUIRE(queue.can_advance());
+        REQUIRE(queue.advance());
+        CHECK(queue.current()->id == queue.entries().back().id);
+    }
+
+    SECTION("playlist repeat starts a full new round without an immediate repeat") {
+        queue.set_loop(LoopMode::Playlist);
+        REQUIRE(queue.advance());
+        const auto next_first = queue.current()->id;
+        REQUIRE(next_first != third);
+        REQUIRE(queue.advance());
+        const auto next_second = queue.current()->id;
+        REQUIRE(next_second != next_first);
+        REQUIRE(queue.advance());
+        CHECK(queue.current()->id != next_first);
+        CHECK(queue.current()->id != next_second);
+    }
+}
+
 TEST_CASE("queue source survives navigation and pagination until the list is edited", "[playback]") {
     const MusicItem song{.endpoint = {.video_id = "video"}};
     PlaybackQueue queue;

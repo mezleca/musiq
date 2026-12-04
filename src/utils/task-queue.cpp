@@ -28,21 +28,20 @@ bool TaskQueueState::current(std::uint64_t generation) const {
 void TaskQueueState::post(std::uint64_t generation, std::move_only_function<void()> callback) {
     std::scoped_lock lock(m_mutex);
     if (m_open && m_generation == generation) {
-        m_callbacks.emplace(generation, std::move(callback));
+        m_callbacks.emplace_back(generation, std::move(callback));
     }
 }
 
 void TaskQueueState::drain() {
-    std::queue<std::pair<std::uint64_t, std::move_only_function<void()>>> callbacks;
+    decltype(m_callbacks) callbacks;
     // callbacks can enqueue more work or clear the queue without holding this mutex
     {
         std::scoped_lock lock(m_mutex);
         callbacks.swap(m_callbacks);
     }
 
-    while (!callbacks.empty()) {
-        auto [generation, callback] = std::move(callbacks.front());
-        callbacks.pop();
+    for (auto& entry : callbacks) {
+        auto [generation, callback] = std::move(entry);
         if (current(generation)) {
             callback();
         }
@@ -53,14 +52,14 @@ void TaskQueueState::clear() {
     std::scoped_lock lock(m_mutex);
     // running work may finish, but its generation can no longer publish callbacks
     ++m_generation;
-    m_callbacks = {};
+    m_callbacks.clear();
 }
 
 void TaskQueueState::close() {
     std::scoped_lock lock(m_mutex);
     m_open = false;
     ++m_generation;
-    m_callbacks = {};
+    m_callbacks.clear();
 }
 
 TaskQueue::TaskQueue() : m_workers(ThreadPool::instance()), m_state(std::make_shared<TaskQueueState>()) {}

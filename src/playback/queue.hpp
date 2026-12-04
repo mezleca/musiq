@@ -8,6 +8,7 @@ struct QueueEntry {
     std::uint64_t id;
     MusicItem media;
     std::string playlist_source;
+    bool visited = false;
 };
 
 enum class LoopMode {
@@ -15,6 +16,11 @@ enum class LoopMode {
     Once,
     Track,
     Playlist
+};
+
+enum class RandomSelectionMethod {
+    TrueRandom,
+    NeverRepeat
 };
 
 class PlaybackQueue {
@@ -33,6 +39,7 @@ public:
     void previous();
     bool can_go_previous() const;
     void set_random(bool enabled);
+    void set_random_selection_method(RandomSelectionMethod method);
     void set_repeat(bool enabled);
     void set_loop(LoopMode mode);
     bool take_repeat();
@@ -67,15 +74,18 @@ public:
     }
 
 private:
-    void move_to(std::size_t position);
+    void move_to(std::size_t position, bool new_round = false);
+    void reset_visits();
     void changed();
+
     std::vector<QueueEntry> m_entries;
-    std::vector<std::uint64_t> m_random_history;
+    std::vector<std::uint64_t> m_previous_tracks;
     std::function<void()> m_on_change;
 
     std::string m_source;
     std::size_t m_position = 0;
     std::uint64_t m_next_id = 1;
     bool m_random = false;
+    RandomSelectionMethod m_random_selection_method = RandomSelectionMethod::TrueRandom;
     LoopMode m_loop = LoopMode::None;
 };

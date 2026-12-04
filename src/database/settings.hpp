@@ -16,6 +16,8 @@ public:
     void set_volume(int volume);
     LoopMode repeat_mode() const;
     void set_repeat_mode(LoopMode mode);
+    RandomSelectionMethod random_selection_method() const;
+    void set_random_selection_method(RandomSelectionMethod method);
     float interface_scale() const;
     void set_interface_scale(float scale);
     std::string main_font() const;

@@ -8,10 +8,10 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
-#include <queue>
 #include <stop_token>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 template <typename T>
 using TaskOutcome = std::expected<T, std::exception_ptr>;
@@ -41,7 +41,7 @@ public:
 
 private:
     mutable std::mutex m_mutex;
-    std::queue<std::pair<std::uint64_t, std::move_only_function<void()>>> m_callbacks;
+    std::vector<std::pair<std::uint64_t, std::move_only_function<void()>>> m_callbacks;
     std::uint64_t m_generation = 0;
     bool m_open = true;
 };
@@ -66,9 +66,8 @@ public:
         using Result = std::invoke_result_t<Work>;
 
         const auto generation = m_state->generation();
-        auto state = m_state;
-        m_workers.enqueue(
-            [state, generation, stop, work = std::forward<Work>(work),
+        m_workers.post(
+            [state = m_state, generation, stop = std::move(stop), work = std::forward<Work>(work),
              completion = std::forward<Completion>(completion)]() mutable {
                 if (stop.stop_requested() || !state->current(generation)) {
                     return;
@@ -87,12 +86,15 @@ public:
                     }
                 }();
 
-                state->post(generation, [stop, completion = std::move(completion), outcome = std::move(outcome)]() mutable {
-                    // the owner may have been destroyed while the worker was running
-                    if (!stop.stop_requested()) {
-                        std::invoke(completion, std::move(outcome));
+                state->post(
+                    generation,
+                    [stop = std::move(stop), completion = std::move(completion), outcome = std::move(outcome)]() mutable {
+                        // the owner may have been destroyed while the worker was running
+                        if (!stop.stop_requested()) {
+                            std::invoke(completion, std::move(outcome));
+                        }
                     }
-                });
+                );
             },
             priority
         );

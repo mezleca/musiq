@@ -19,7 +19,7 @@ void PlaybackQueue::replace(std::vector<MusicItem> tracks, std::size_t start, st
 
     m_source = std::move(source);
 
-    m_random_history.clear();
+    m_previous_tracks.clear();
     m_entries.clear();
     m_entries.reserve(tracks.size());
 
@@ -49,7 +49,6 @@ void PlaybackQueue::extend(std::vector<MusicItem> tracks, std::string_view playl
         return;
     }
 
-    m_entries.reserve(m_entries.size() + tracks.size());
     for (auto& track : tracks) {
         m_entries.push_back({m_next_id++, std::move(track), std::string(playlist_source)});
     }
@@ -83,10 +82,16 @@ void PlaybackQueue::select(std::uint64_t id) {
     move_to(position);
 }
 
-void PlaybackQueue::move_to(std::size_t position) {
-    if (m_random && position != m_position) {
-        m_random_history.push_back(m_entries[m_position].id);
+void PlaybackQueue::move_to(std::size_t position, bool new_round) {
+    if (position != m_position) {
+        m_previous_tracks.push_back(m_entries[m_position].id);
+        if (new_round) {
+            reset_visits();
+        } else {
+            m_entries[m_position].visited = true;
+        }
     }
+
     m_position = position;
     changed();
 }
@@ -104,15 +109,14 @@ bool PlaybackQueue::remove(std::uint64_t id) {
         --m_position;
     }
 
-    if (m_random) {
-        std::erase(m_random_history, id);
+    // removing a visited entry can make two visits to the same row consecutive
+    if (std::erase(m_previous_tracks, id) != 0) {
+        const auto duplicates = std::ranges::unique(m_previous_tracks);
+        m_previous_tracks.erase(duplicates.begin(), duplicates.end());
+    }
 
-        // removing an entry can make two visits to the same row consecutive
-        const auto duplicates = std::ranges::unique(m_random_history);
-        m_random_history.erase(duplicates.begin(), duplicates.end());
-        if (!m_random_history.empty() && m_random_history.back() == current()->id) {
-            m_random_history.pop_back();
-        }
+    if (!m_previous_tracks.empty() && m_previous_tracks.back() == current()->id) {
+        m_previous_tracks.pop_back();
     }
 
     changed();
@@ -120,34 +124,57 @@ bool PlaybackQueue::remove(std::uint64_t id) {
 }
 
 bool PlaybackQueue::advance() {
-    if (!can_advance()) return false;
-
     const auto count = m_entries.size();
-    const auto offset = m_random && count > 1 ? 1 + utils::random::random_index(count - 1) : 1;
-    move_to((m_position + offset) % count);
+    if (!m_random || count < 2) {
+        if (!can_advance()) return false;
+
+        move_to((m_position + 1) % count);
+        return true;
+    }
+
+    const bool never_repeat = m_random_selection_method == RandomSelectionMethod::NeverRepeat;
+    if (never_repeat) {
+        const auto eligible = [this](const QueueEntry& entry) { return !entry.visited && &entry != current(); };
+        const auto remaining = std::ranges::count_if(m_entries, eligible);
+        if (remaining > 0) {
+            auto index = utils::random::random_index(static_cast<std::size_t>(remaining));
+            for (std::size_t position = 0; position < count; ++position) {
+                if (eligible(m_entries[position]) && index-- == 0) {
+                    move_to(position);
+                    return true;
+                }
+            }
+        }
+
+        if (m_loop != LoopMode::Playlist) return false;
+    }
+
+    // draw directly from the queue, skipping the current position
+    const auto index = utils::random::random_index(count - 1);
+    move_to(index < m_position ? index : index + 1, never_repeat);
     return true;
 }
 
 bool PlaybackQueue::can_advance() const {
     if (m_loop == LoopMode::Playlist && !m_entries.empty()) return true;
-    return m_random ? m_entries.size() > 1 : m_position + 1 < m_entries.size();
+    if (!m_random) return m_position + 1 < m_entries.size();
+    if (m_random_selection_method == RandomSelectionMethod::TrueRandom) return m_entries.size() > 1;
+
+    return std::ranges::any_of(m_entries, [this](const QueueEntry& entry) { return !entry.visited && &entry != current(); });
 }
 
 void PlaybackQueue::previous() {
     if (!can_go_previous()) return;
 
-    if (m_random) {
-        const auto entry = std::ranges::find(m_entries, m_random_history.back(), &QueueEntry::id);
-        m_random_history.pop_back();
-        m_position = static_cast<std::size_t>(entry - m_entries.begin());
-    } else {
-        --m_position;
-    }
+    const auto entry = std::ranges::find(m_entries, m_previous_tracks.back(), &QueueEntry::id);
+    m_previous_tracks.pop_back();
+    m_entries[m_position].visited = true;
+    m_position = static_cast<std::size_t>(entry - m_entries.begin());
     changed();
 }
 
 bool PlaybackQueue::can_go_previous() const {
-    return m_random ? !m_random_history.empty() : m_position > 0;
+    return !m_previous_tracks.empty();
 }
 
 void PlaybackQueue::set_random(bool enabled) {
@@ -155,8 +182,24 @@ void PlaybackQueue::set_random(bool enabled) {
         return;
     }
     m_random = enabled;
-    m_random_history.clear();
     changed();
+}
+
+void PlaybackQueue::set_random_selection_method(RandomSelectionMethod method) {
+    if (m_random_selection_method == method) return;
+
+    m_random_selection_method = method;
+    if (method == RandomSelectionMethod::NeverRepeat) {
+        reset_visits();
+    }
+
+    changed();
+}
+
+void PlaybackQueue::reset_visits() {
+    for (auto& entry : m_entries) {
+        entry.visited = false;
+    }
 }
 
 void PlaybackQueue::set_repeat(bool enabled) {

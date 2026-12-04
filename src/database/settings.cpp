@@ -13,6 +13,7 @@ struct SettingsData {
     int id = 1;
     int volume = 80;
     int repeat_mode = static_cast<int>(LoopMode::None);
+    int random_selection_method = static_cast<int>(RandomSelectionMethod::TrueRandom);
     float interface_scale = 1.0f;
     std::string main_font;
     std::string fallback_font;
@@ -23,6 +24,7 @@ static auto make_musiq_storage(const std::string& path) {
         path, make_table(
                   "settings", make_column("id", &SettingsData::id, primary_key()), make_column("volume", &SettingsData::volume),
                   make_column("repeat_mode", &SettingsData::repeat_mode, default_value(0)),
+                  make_column("random_selection_method", &SettingsData::random_selection_method, default_value(0)),
                   make_column("main_font", &SettingsData::main_font, default_value("")),
                   make_column("fallback_font", &SettingsData::fallback_font, default_value("")),
                   make_column("interface_scale", &SettingsData::interface_scale, default_value(1.0f))
@@ -63,6 +65,18 @@ LoopMode MusiqSettings::repeat_mode() const {
 
 void MusiqSettings::set_repeat_mode(LoopMode mode) {
     settings_storage->update_all(set(c(&SettingsData::repeat_mode) = static_cast<int>(mode)), where(c(&SettingsData::id) == 1));
+}
+
+RandomSelectionMethod MusiqSettings::random_selection_method() const {
+    const auto method = settings_storage->get<SettingsData>(1).random_selection_method;
+    return method == static_cast<int>(RandomSelectionMethod::NeverRepeat) ? RandomSelectionMethod::NeverRepeat
+                                                                          : RandomSelectionMethod::TrueRandom;
+}
+
+void MusiqSettings::set_random_selection_method(RandomSelectionMethod method) {
+    settings_storage->update_all(
+        set(c(&SettingsData::random_selection_method) = static_cast<int>(method)), where(c(&SettingsData::id) == 1)
+    );
 }
 
 float MusiqSettings::interface_scale() const {

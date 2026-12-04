@@ -7,6 +7,7 @@
 
 #include <arbor/widgets/dropdown.hpp>
 #include <arbor/surface.hpp>
+#include <algorithm>
 #include <exception>
 #include <utility>
 #include <cmath>
@@ -32,6 +33,46 @@ protected:
             style.border_thickness(0.0f);
         });
     }
+};
+
+class SettingsDropdown final : public Container {
+public:
+    SettingsDropdown(
+        std::string value, std::vector<DropdownOption> options, std::string label,
+        std::function<void(const std::string&)> on_select
+    )
+        : Container({}, StackDirection::Vertical), m_value(std::move(value)),
+          m_dropdown(add<DropdownWidget>(m_value, std::move(options), std::move(label))), m_description(add<MusiqText>("")) {
+        set_size({grow(), fit()});
+        set_spacing(12.0f);
+        m_dropdown.set_size({grow(), fit()});
+        m_description.set_size({grow(), fit()});
+
+        update_description();
+        m_dropdown.on_select([this, on_select = std::move(on_select)] {
+            update_description();
+            on_select(m_value);
+        });
+    }
+
+    bool set_value(std::string value) {
+        if (m_value == value) return false;
+
+        m_value = std::move(value);
+        update_description();
+        return true;
+    }
+
+private:
+    void update_description() {
+        const auto& options = m_dropdown.options();
+        const auto selected = std::ranges::find(options, m_value, &DropdownOption::value);
+        m_description.set_text(selected == options.end() ? "" : selected->description);
+    }
+
+    std::string m_value;
+    DropdownWidget& m_dropdown;
+    MusiqText& m_description;
 };
 
 SettingsOverlay::SettingsOverlay(
@@ -108,26 +149,54 @@ SettingsOverlay::SettingsOverlay(
     auto& playback = add<SettingsSectionWidget>("playback");
     playback.add<MusiqText>("Playback", FontWeight::Bold, 22.0f);
     m_queue.set_loop(settings.repeat_mode());
-    m_repeat_mode = std::to_string(static_cast<int>(m_queue.loop()));
-    auto& repeat_mode = playback.add<DropdownWidget>(
-        m_repeat_mode,
+    m_repeat_mode = &playback.add<SettingsDropdown>(
+        std::to_string(static_cast<int>(m_queue.loop())),
         std::vector<DropdownOption>{
-            {.label = "Off", .value = std::to_string(static_cast<int>(LoopMode::None)), .description = {}},
-            {.label = "Once", .value = std::to_string(static_cast<int>(LoopMode::Once)), .description = {}},
-            {.label = "Track", .value = std::to_string(static_cast<int>(LoopMode::Track)), .description = {}},
-            {.label = "Playlist", .value = std::to_string(static_cast<int>(LoopMode::Playlist)), .description = {}}
+            {.label = "Off",
+             .value = std::to_string(static_cast<int>(LoopMode::None)),
+             .description = "Tracks are not repeated and the queue does not loop back to the beginning."},
+            {.label = "Once",
+             .value = std::to_string(static_cast<int>(LoopMode::Once)),
+             .description = "Repeat the selected track once, then turn repeat off and continue."},
+            {.label = "Track",
+             .value = std::to_string(static_cast<int>(LoopMode::Track)),
+             .description = "Repeat the selected track continuously. Selecting another track repeats that track instead."},
+            {.label = "Playlist",
+             .value = std::to_string(static_cast<int>(LoopMode::Playlist)),
+             .description = "Loop the queue. With shuffle enabled, follow the selected random selection method."}
         },
-        "Repeat mode"
+        "Repeat mode", [this](const std::string& value) {
+            m_queue.set_loop(static_cast<LoopMode>(std::stoi(value)));
+            save_repeat_mode();
+        }
     );
-    repeat_mode.set_size({grow(), fit()});
-    repeat_mode.on_select([this] {
-        m_queue.set_loop(static_cast<LoopMode>(std::stoi(m_repeat_mode)));
-        update_repeat_description();
-        save_repeat_mode();
-    });
-    m_repeat_description = &playback.add<MusiqText>("");
-    m_repeat_description->set_size({grow(), fit()});
-    update_repeat_description();
+
+    const auto random_method = settings.random_selection_method();
+    m_queue.set_random_selection_method(random_method);
+
+    playback.add<SettingsDropdown>(
+        std::string(random_method == RandomSelectionMethod::NeverRepeat ? "never-repeat" : "true-random"),
+        std::vector<DropdownOption>{
+            {.label = "True random",
+             .value = "true-random",
+             .description = "Pick any track at random except the one currently playing."},
+            {.label = "Never repeat",
+             .value = "never-repeat",
+             .description = "Shuffle unplayed tracks. Start a new round only with Playlist repeat."}
+        },
+        "Random selection method", [this](const std::string& value) {
+            const auto method = value == "never-repeat" ? RandomSelectionMethod::NeverRepeat : RandomSelectionMethod::TrueRandom;
+            m_queue.set_random_selection_method(method);
+
+            try {
+                MusiqSettings::instance().set_random_selection_method(method);
+                m_status->set_text("Changes are saved automatically.");
+            } catch (const std::exception& error) {
+                LOG_ERROR("[settings] could not save random selection method: {}", error.what());
+                m_status->set_text("Could not save changes. Try again.");
+            }
+        }
+    );
 
     m_account = &add<SettingsSectionWidget>("account");
     m_account->add<MusiqText>("Account", FontWeight::Bold, 22.0f);
@@ -177,32 +246,8 @@ void SettingsOverlay::save_volume() {
 }
 
 void SettingsOverlay::refresh_playback() {
-    const auto repeat_mode = std::to_string(static_cast<int>(m_queue.loop()));
-    if (m_repeat_mode != repeat_mode) {
-        m_repeat_mode = repeat_mode;
-        update_repeat_description();
+    if (m_repeat_mode->set_value(std::to_string(static_cast<int>(m_queue.loop())))) {
         save_repeat_mode();
-    }
-}
-
-void SettingsOverlay::update_repeat_description() {
-    switch (m_queue.loop()) {
-        case LoopMode::None:
-            m_repeat_description->set_text("Tracks are not repeated and the queue does not loop back to the beginning.");
-            break;
-        case LoopMode::Once:
-            m_repeat_description->set_text("Repeat the selected track once, then turn repeat off and continue.");
-            break;
-        case LoopMode::Track:
-            m_repeat_description->set_text(
-                "Repeat the selected track continuously. Selecting another track repeats that track instead."
-            );
-            break;
-        case LoopMode::Playlist:
-            m_repeat_description->set_text(
-                "Return to the first track after the last track in the queue. With shuffle enabled, tracks are chosen randomly."
-            );
-            break;
     }
 }
 

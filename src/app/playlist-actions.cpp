@@ -97,6 +97,7 @@ private:
 
 struct PlaylistCreation {
     std::string id;
+    std::string title;
     bool has_cover = false;
 };
 
@@ -115,19 +116,19 @@ void MusiqApp::create_playlist(PlaylistDraft&& draft) {
     }
 
     MusicPlaylistCreateRequest request;
-    request.title = draft.title;
+    request.title = std::move(draft.title);
     request.description = std::move(draft.description);
     request.privacy = draft.privacy;
 
     m_tasks.enqueue(
         [session = m_session.youtube(), request = std::move(request),
-         cover_path = std::move(draft.cover_path)]() -> YoutubeResult<PlaylistCreation> {
+         cover_path = std::move(draft.cover_path)]() mutable -> YoutubeResult<PlaylistCreation> {
             const YoutubeMusicClient client(session);
             const YoutubeMusicPlaylists playlists(client);
             auto created = playlists.create(request);
             if (!created) return std::unexpected(std::move(created.error()));
 
-            PlaylistCreation result{.id = std::move(created->id)};
+            PlaylistCreation result{.id = std::move(created->id), .title = std::move(request.title)};
 
             // attach the cover before opening the page so creation does not trigger two loads
             if (!cover_path.empty()) {
@@ -142,8 +143,7 @@ void MusiqApp::create_playlist(PlaylistDraft&& draft) {
             }
             return result;
         },
-        [this, title = std::move(draft.title),
-         identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<PlaylistCreation>> outcome) mutable {
+        [this, identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<PlaylistCreation>> outcome) {
             if (identity != m_session.youtube().identity()) return;
             auto result = youtube_result(std::move(outcome));
             if (!result) {
@@ -152,7 +152,7 @@ void MusiqApp::create_playlist(PlaylistDraft&& draft) {
             }
 
             MusicItem item;
-            item.title = std::move(title);
+            item.title = std::move(result->title);
             item.endpoint.browse_id = playlist_browse_id(result->id);
             item.playlist_owned = true;
             m_catalog.add_library_playlist(item);
@@ -202,13 +202,13 @@ void MusiqApp::delete_playlist(std::string id) {
         return;
     }
 
-    const NavigationRoute route{"playlist", playlist_browse_id(id)};
+    NavigationRoute route{"playlist", playlist_browse_id(id)};
     m_tasks.enqueue(
         [session, id = std::move(id)] {
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).erase(id);
         },
-        [this, route](TaskOutcome<YoutubeResult<void>> outcome) {
+        [this, route = std::move(route)](TaskOutcome<YoutubeResult<void>> outcome) {
             const auto result = youtube_result(std::move(outcome));
             if (!result) {
                 m_playlist_editor->fail(result.error().message);
@@ -380,7 +380,7 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
 }
 
 void MusiqApp::add_playlist_track(std::string playlist_id, MusicItem track, std::shared_ptr<PlaylistAddStatus> status) {
-    const auto key = playlist_id + '\n' + track.endpoint.video_id;
+    auto key = playlist_id + '\n' + track.endpoint.video_id;
     if (!m_pending_playlist_additions.insert(key).second) return;
 
     *status = PlaylistAddStatus::Pending;
@@ -391,7 +391,7 @@ void MusiqApp::add_playlist_track(std::string playlist_id, MusicItem track, std:
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).add(request);
         },
-        [this, status, key, playlist_id = std::move(playlist_id), track = std::move(track),
+        [this, status = std::move(status), key = std::move(key), playlist_id = std::move(playlist_id), track = std::move(track),
          identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<MusicPlaylistEditResult>> outcome) mutable {
             m_pending_playlist_additions.erase(key);
             const auto result = youtube_result(std::move(outcome));
@@ -419,15 +419,16 @@ void MusiqApp::add_playlist_track(std::string playlist_id, MusicItem track, std:
 }
 
 void MusiqApp::remove_playlist_track(std::string playlist_id, MusicPlaylistRemoveRequest::Entry entry) {
-    const auto set_video_id = entry.set_video_id;
-    MusicPlaylistRemoveRequest request{.playlist_id = playlist_id, .entries = {std::move(entry)}};
-    const auto browse_id = playlist_browse_id(playlist_id);
+    auto set_video_id = entry.set_video_id;
+    auto browse_id = playlist_browse_id(playlist_id);
+    MusicPlaylistRemoveRequest request{.playlist_id = std::move(playlist_id), .entries = {}};
+    request.entries.push_back(std::move(entry));
     m_tasks.enqueue(
         [session = m_session.youtube(), request = std::move(request)] {
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).remove(request);
         },
-        [this, browse_id, set_video_id,
+        [this, browse_id = std::move(browse_id), set_video_id = std::move(set_video_id),
          identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<MusicPlaylistEditResult>> outcome) {
             if (identity != m_session.youtube().identity()) return;
             const auto view = m_playlists.find(browse_id);
