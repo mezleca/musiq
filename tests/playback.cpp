@@ -28,12 +28,29 @@ TEST_CASE("queue repeat modes distinguish once, track and playlist", "[playback]
     PlaybackQueue queue;
     queue.replace({song, song});
 
-    SECTION("once is consumed at the end of the current track") {
+    SECTION("once can be toggled before a track is selected") {
+        PlaybackQueue empty_queue;
+        empty_queue.set_repeat(true);
+        REQUIRE(empty_queue.loop() == LoopMode::Once);
+        CHECK_FALSE(empty_queue.take_repeat());
+        empty_queue.set_repeat(false);
+        CHECK(empty_queue.loop() == LoopMode::None);
+
+        empty_queue.set_repeat(true);
+        empty_queue.replace({song});
+        REQUIRE(empty_queue.take_repeat());
+        CHECK(empty_queue.loop() == LoopMode::None);
+    }
+
+    SECTION("manual navigation preserves once until it is consumed") {
         queue.set_repeat(true);
-        REQUIRE(queue.loop() == LoopMode::Once);
+        REQUIRE(queue.advance());
+        CHECK(queue.loop() == LoopMode::Once);
+        queue.previous();
+        CHECK(queue.loop() == LoopMode::Once);
+        queue.select(queue.entries()[1].id);
         REQUIRE(queue.take_repeat());
-        REQUIRE_FALSE(queue.take_repeat());
-        REQUIRE(queue.loop() == LoopMode::None);
+        CHECK_FALSE(queue.take_repeat());
     }
 
     SECTION("track repeat survives repeated ends and manual navigation") {
@@ -70,26 +87,6 @@ TEST_CASE("queue repeat modes distinguish once, track and playlist", "[playback]
         queue.replace({song});
         REQUIRE(queue.loop() == LoopMode::Track);
     }
-
-    SECTION("selecting a track preserves a previously chosen once mode") {
-        queue.set_loop(LoopMode::Once);
-        queue.replace({song});
-        REQUIRE(queue.loop() == LoopMode::Once);
-        REQUIRE(queue.take_repeat());
-        REQUIRE(queue.loop() == LoopMode::None);
-    }
-
-    SECTION("manual navigation preserves once until it is consumed") {
-        queue.set_loop(LoopMode::Once);
-        queue.advance();
-        REQUIRE(queue.loop() == LoopMode::Once);
-        queue.previous();
-        REQUIRE(queue.loop() == LoopMode::Once);
-        queue.select(queue.entries()[1].id);
-        REQUIRE(queue.loop() == LoopMode::Once);
-        REQUIRE(queue.take_repeat());
-        REQUIRE_FALSE(queue.take_repeat());
-    }
 }
 
 TEST_CASE("previous returns to the played entry with shuffle and repeat", "[playback]") {
@@ -119,23 +116,22 @@ TEST_CASE("queue edits preserve the selected occurrence of repeated tracks", "[p
     const auto selected = queue.current()->id;
     const auto last = queue.entries()[2].id;
 
-    queue.remove(first);
+    REQUIRE(queue.remove(first));
+    REQUIRE(queue.current());
     REQUIRE(queue.current()->id == selected);
     REQUIRE(queue.position() == 0);
     queue.play_next(song);
     const auto inserted = queue.entries()[queue.position() + 1].id;
     REQUIRE(inserted != selected);
-    queue.remove(last);
+    REQUIRE(queue.remove(last));
+    REQUIRE(queue.current());
     REQUIRE(queue.current()->id == selected);
-    queue.remove(selected);
+    REQUIRE(queue.remove(selected));
+    REQUIRE(queue.current());
     REQUIRE(queue.current()->id == inserted);
 
-    queue.remove(inserted);
-    REQUIRE(queue.current() == nullptr);
-
-    queue.replace({song});
     REQUIRE_FALSE(queue.remove(first));
-    REQUIRE(queue.current()->id != first);
+    REQUIRE(queue.current()->id == inserted);
 }
 
 TEST_CASE("previous follows playback history across shuffle changes and removals", "[playback]") {

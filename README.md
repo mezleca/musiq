@@ -22,7 +22,7 @@
 ## Building
 
 ### Required
-- python >= 3.10, git, cmake >= 3.25, ninja, clang >= 20, clang-format
+- python >= 3.10, git, cmake >= 3.29, ninja, clang >= 20, clang-format
 
 ### Linux
 - sqlite3, libmpv, gtk3, webkit2gtk 4.1, sdl3 >= 3.2, freetype2, fontconfig >= 2.12, curl / OpenSSL, libsystemd >= 238
