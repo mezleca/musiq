@@ -100,13 +100,14 @@ bool PlaybackQueue::remove(std::uint64_t id) {
     const auto entry = std::ranges::find(m_entries, id, &QueueEntry::id);
     if (entry == m_entries.end()) return false;
 
-    const auto position = static_cast<std::size_t>(entry - m_entries.begin());
+    const auto removed_position = static_cast<std::size_t>(entry - m_entries.begin());
     m_source.clear();
     m_entries.erase(entry);
 
-    // removing a row before the cursor shifts it down, removing the last row moves the cursor back
-    if (m_position > 0 && (position < m_position || m_position == m_entries.size())) {
+    if (removed_position < m_position) {
         --m_position;
+    } else if (m_position == m_entries.size() && !m_entries.empty()) {
+        m_position = m_entries.size() - 1;
     }
 
     // removing a visited entry can make two visits to the same row consecutive
