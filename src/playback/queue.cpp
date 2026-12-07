@@ -203,7 +203,7 @@ void PlaybackQueue::reset_visits() {
 }
 
 void PlaybackQueue::set_repeat(bool enabled) {
-    set_loop(enabled && current() ? LoopMode::Once : LoopMode::None);
+    set_loop(enabled ? LoopMode::Once : LoopMode::None);
 }
 
 void PlaybackQueue::set_loop(LoopMode mode) {

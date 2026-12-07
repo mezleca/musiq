@@ -98,7 +98,6 @@ PlayerBarOverlay::PlayerBarOverlay(
 
     m_random = &controls.add<MusiqIconButtonWidget>("icons/shuffle.svg");
     m_random->set_tooltip("Random");
-    m_random->set_enabled(false);
     m_random->on_click([this] { m_playback.queue().set_random(!m_playback.queue().random()); });
 
     m_previous = &controls.add<MusiqIconButtonWidget>("icons/skip-previous.svg");
@@ -121,7 +120,6 @@ PlayerBarOverlay::PlayerBarOverlay(
     m_next->set_enabled(false);
 
     m_repeat = &controls.add<MusiqIconButtonWidget>("icons/repeat.svg");
-    m_repeat->set_enabled(false);
     m_repeat->set_tooltip("Repeat this track once");
     m_repeat->on_click([this] { m_playback.queue().set_repeat(!m_playback.queue().repeat()); });
 
@@ -173,9 +171,7 @@ void PlayerBarOverlay::refresh() {
 
     m_previous->set_enabled(queue.can_go_previous());
     m_next->set_enabled(queue.can_advance());
-    m_random->set_enabled(queue.entries().size() > 1);
     m_random->set_selected(queue.random());
-    m_repeat->set_enabled(current != nullptr);
     m_repeat->set_selected(queue.repeat());
     m_repeat->set_tooltip(
         queue.loop() == LoopMode::Track      ? "Disable track repeat"
