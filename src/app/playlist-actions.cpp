@@ -1,5 +1,4 @@
 #include "app.hpp"
-#include "widgets/spinner.hpp"
 #include "../utils/media.hpp"
 #include "../utils/log.hpp"
 #include "../utils/path.hpp"
@@ -10,21 +9,14 @@
 #include <memory>
 #include <utility>
 #include <arbor/resources/texture-registry.hpp>
-#include <arbor/widgets/image.hpp>
 #include <arbor/widgets/text.hpp>
 
 using namespace ui;
 using namespace utils::media;
 
-enum class PlaylistAddStatus {
-    Idle,
-    Pending,
-    Succeeded
-};
-
 class PlaylistDestinationWidget final : public Widget {
 public:
-    PlaylistDestinationWidget(std::string title, TextureHandle check, std::shared_ptr<PlaylistAddStatus> status)
+    PlaylistDestinationWidget(std::string title, TextureHandle check, std::shared_ptr<ItemActionState> status)
         : Widget({}, StackDirection::Horizontal, "PlaylistDestination", InputMode::None), m_status(std::move(status)) {
         set_size({grow(), grow()});
         m_label = &add<TextWidget>(std::move(title));
@@ -33,66 +25,40 @@ public:
         m_label->set_overflow(TextOverflow::Ellipsis);
         m_label->set_input_mode(InputMode::None);
 
-        m_feedback = &add<Widget>("feedback", StackDirection::Horizontal, "PlaylistAddFeedback", InputMode::None);
-        m_feedback->set_layout({
-            .size = {grow(), grow()},
-            .placement = {.anchor = Anchor::Center, .origin = Anchor::Center},
-            .in_flow = false,
-        });
-        m_feedback->set_content_alignment(Anchor::Center);
-        m_feedback->set_opacity(0.0f, {0.0f});
-        m_spinner = &m_feedback->add<SpinnerWidget>();
-        m_check = &m_feedback->add<ImageWidget>(std::move(check));
-        m_check->set_input_mode(InputMode::None);
-        m_check->set_visible(false);
+        m_feedback = &add<ItemActionFeedback>(std::move(check));
     }
 
 private:
-    void apply_theme_defaults(const Theme& theme) override {
-        Widget::apply_theme_defaults(theme);
-        const auto size = px(theme.controls.font_size);
-        m_spinner->set_size({size, size});
-        m_check->set_size({size, size});
-    }
-
     void on_update(float) override {
         const auto& menu = static_cast<const ContextMenuWidget&>(*parent()->parent());
         if (!menu.is_open()) {
-            if (m_displayed != PlaylistAddStatus::Idle || *m_status != PlaylistAddStatus::Idle) {
-                *m_status = m_displayed = PlaylistAddStatus::Idle;
+            if (*m_status == ItemActionState::Succeeded) *m_status = ItemActionState::Idle;
+            if (m_displayed != ItemActionState::Idle) {
+                m_displayed = ItemActionState::Idle;
                 animator().cancel();
                 parent()->set_enabled(true);
                 m_label->set_opacity(1.0f, {0.0f});
-                m_feedback->set_opacity(0.0f, {0.0f});
+                m_feedback->set_state(ItemActionState::Idle, 0.0f);
             }
             return;
         }
         if (m_displayed == *m_status) return;
         m_displayed = *m_status;
-        const bool working = m_displayed == PlaylistAddStatus::Pending;
-        const bool done = m_displayed == PlaylistAddStatus::Succeeded;
-        if (working || done) {
-            m_spinner->set_visible(working);
-            m_check->set_visible(done);
-        }
-        parent()->set_enabled(!working && !done);
-        m_label->set_opacity(working || done ? 0.0f : 1.0f, {0.15f});
-        m_feedback->set_opacity(working || done ? 1.0f : 0.0f, {0.15f});
-        if (done) {
-            m_check->set_opacity(0.0f, {0.0f});
-            m_check->fade_in({0.15f});
+        const bool idle = m_displayed == ItemActionState::Idle;
+        parent()->set_enabled(idle);
+        m_label->set_opacity(idle ? 1.0f : 0.0f, {0.15f});
+        m_feedback->set_state(m_displayed);
+        if (m_displayed == ItemActionState::Succeeded) {
             animator().animate().delay(1.5f).end([status = m_status] {
-                if (*status == PlaylistAddStatus::Succeeded) *status = PlaylistAddStatus::Idle;
+                if (*status == ItemActionState::Succeeded) *status = ItemActionState::Idle;
             });
         }
     }
 
-    std::shared_ptr<PlaylistAddStatus> m_status;
+    std::shared_ptr<ItemActionState> m_status;
     TextWidget* m_label = nullptr;
-    Widget* m_feedback = nullptr;
-    SpinnerWidget* m_spinner = nullptr;
-    ImageWidget* m_check = nullptr;
-    PlaylistAddStatus m_displayed = PlaylistAddStatus::Idle;
+    ItemActionFeedback* m_feedback = nullptr;
+    ItemActionState m_displayed = ItemActionState::Idle;
 };
 
 struct PlaylistCreation {
@@ -145,6 +111,7 @@ void MusiqApp::create_playlist(PlaylistDraft&& draft) {
         },
         [this, identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<PlaylistCreation>> outcome) {
             if (identity != m_session.youtube().identity()) return;
+
             auto result = youtube_result(std::move(outcome));
             if (!result) {
                 m_playlist_editor->fail(result.error().message);
@@ -156,10 +123,11 @@ void MusiqApp::create_playlist(PlaylistDraft&& draft) {
             item.endpoint.browse_id = playlist_browse_id(result->id);
             item.playlist_owned = true;
             m_catalog.add_library_playlist(item);
-            m_playlist_editor->finish();
 
+            m_playlist_to_open = item.endpoint.browse_id;
+            m_playlist_items[m_playlist_to_open].media = std::move(item);
             const auto load = result->has_cover ? PlaylistLoad::NewlyCreatedWithCover : PlaylistLoad::NewlyCreated;
-            open_playlist(std::move(item), load);
+            playlist_view(m_playlist_to_open).load(m_session.youtube(), load);
         }
     );
 }
@@ -203,7 +171,14 @@ void MusiqApp::delete_playlist(std::string id) {
     }
 
     NavigationRoute route{"playlist", playlist_browse_id(id)};
+    auto& state = m_playlist_items[route.query].deletion;
+    if (state == ItemActionState::Pending) return;
+
+    state = ItemActionState::Pending;
+    m_sidebar->set_playlist_pending(route.query, true);
+
     m_tasks.enqueue(
+        m_playlist_writes,
         [session, id = std::move(id)] {
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).erase(id);
@@ -211,6 +186,8 @@ void MusiqApp::delete_playlist(std::string id) {
         [this, route = std::move(route)](TaskOutcome<YoutubeResult<void>> outcome) {
             const auto result = youtube_result(std::move(outcome));
             if (!result) {
+                m_playlist_items.at(route.query).deletion = ItemActionState::Idle;
+                m_sidebar->set_playlist_pending(route.query, false);
                 m_playlist_editor->fail(result.error().message);
                 return;
             }
@@ -299,8 +276,9 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
 
         if (context.library_entry && !album) {
             if (item.playlist_owned) {
-                add_menu_action(items, "Delete playlist", [this, id = item.endpoint.browse_id, title = item.title] {
-                    m_playlist_editor->show_delete(id, title);
+                add_menu_action(items, "Delete playlist", [this, item] {
+                    m_playlist_items.try_emplace(playlist_browse_id(item.endpoint.browse_id), PlaylistItem{.media = item});
+                    m_playlist_editor->show_delete(item.endpoint.browse_id, item.title);
                 });
             } else {
                 add_menu_action(items, "Remove from library", [this, item] { set_playlist_saved(item, false); });
@@ -354,10 +332,20 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
     for (const auto& playlist : m_catalog.library_playlists()) {
         if (!playlist.playlist_owned || is_liked_music_playlist(playlist.endpoint.browse_id)) continue;
 
-        const auto status = std::make_shared<PlaylistAddStatus>(PlaylistAddStatus::Idle);
+        auto& entry = m_playlist_items.try_emplace(playlist.endpoint.browse_id, PlaylistItem{.media = playlist}).first->second;
+        if (entry.deletion == ItemActionState::Pending) continue;
+
+        std::erase_if(entry.track_actions, [](const auto& action) { return action.second.expired(); });
+        auto& state = entry.track_actions[{video_id, {}}];
+        auto status = state.lock();
+        if (!status) {
+            status = std::make_shared<ItemActionState>(ItemActionState::Idle);
+            state = status;
+        }
+
         auto destination =
             ContextMenuItem::action(playlist.title, [this, id = playlist.endpoint.browse_id, track, status](ContextMenuWidget&) {
-                if (*status == PlaylistAddStatus::Idle) add_playlist_track(id, *track, status);
+                add_playlist_track(id, *track, status);
             });
         destination.close_on_activate = false;
         destination.build_content = [title = playlist.title, check, status](Widget& row) {
@@ -379,30 +367,31 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
     return items;
 }
 
-void MusiqApp::add_playlist_track(std::string playlist_id, MusicItem track, std::shared_ptr<PlaylistAddStatus> status) {
-    auto key = playlist_id + '\n' + track.endpoint.video_id;
-    if (!m_pending_playlist_additions.insert(key).second) return;
+void MusiqApp::add_playlist_track(std::string playlist_id, MusicItem track, std::shared_ptr<ItemActionState> status) {
+    const auto entry = m_playlist_items.find(playlist_id);
+    if (entry == m_playlist_items.end() || entry->second.deletion == ItemActionState::Pending || *status != ItemActionState::Idle)
+        return;
 
-    *status = PlaylistAddStatus::Pending;
+    *status = ItemActionState::Pending;
     MusicPlaylistAddRequest request{.playlist_id = playlist_id, .video_ids = {track.endpoint.video_id}};
 
     m_tasks.enqueue(
+        m_playlist_writes,
         [session = m_session.youtube(), request = std::move(request)] {
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).add(request);
         },
-        [this, status = std::move(status), key = std::move(key), playlist_id = std::move(playlist_id), track = std::move(track),
+        [this, status = std::move(status), playlist_id = std::move(playlist_id), track = std::move(track),
          identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<MusicPlaylistEditResult>> outcome) mutable {
-            m_pending_playlist_additions.erase(key);
             const auto result = youtube_result(std::move(outcome));
             if (!result) {
-                *status = PlaylistAddStatus::Idle;
+                *status = ItemActionState::Idle;
                 LOG_WARN("[playlist] add failed for {}: {}", playlist_id, result.error().message);
                 return;
             }
 
-            if (*status == PlaylistAddStatus::Pending) *status = PlaylistAddStatus::Succeeded;
-            if (identity != m_session.youtube().identity()) return;
+            *status = ItemActionState::Succeeded;
+            if (identity != m_session.youtube().identity() || !m_playlist_items.contains(playlist_id)) return;
 
             const auto view = m_playlists.find(playlist_id);
             if (view != m_playlists.end()) {
@@ -419,18 +408,35 @@ void MusiqApp::add_playlist_track(std::string playlist_id, MusicItem track, std:
 }
 
 void MusiqApp::remove_playlist_track(std::string playlist_id, MusicPlaylistRemoveRequest::Entry entry) {
-    auto set_video_id = entry.set_video_id;
     auto browse_id = playlist_browse_id(playlist_id);
+    const auto playlist = m_playlist_items.find(browse_id);
+    if (playlist == m_playlist_items.end() || playlist->second.deletion == ItemActionState::Pending ||
+        entry.set_video_id.empty()) {
+        return;
+    }
+
+    auto key = std::pair{entry.video_id, entry.set_video_id};
+    auto& action = playlist->second.track_actions[key];
+    if (!action.expired()) return;
+
+    auto status = std::make_shared<ItemActionState>(ItemActionState::Pending);
+    action = status;
+
     MusicPlaylistRemoveRequest request{.playlist_id = std::move(playlist_id), .entries = {}};
     request.entries.push_back(std::move(entry));
     m_tasks.enqueue(
+        m_playlist_writes,
         [session = m_session.youtube(), request = std::move(request)] {
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).remove(request);
         },
-        [this, browse_id = std::move(browse_id), set_video_id = std::move(set_video_id),
-         identity = m_session.youtube().identity()](TaskOutcome<YoutubeResult<MusicPlaylistEditResult>> outcome) {
-            if (identity != m_session.youtube().identity()) return;
+        [this, browse_id = std::move(browse_id), key = std::move(key),
+         status = std::move(status)](TaskOutcome<YoutubeResult<MusicPlaylistEditResult>> outcome) {
+            *status = ItemActionState::Idle;
+            const auto playlist = m_playlist_items.find(browse_id);
+            if (playlist == m_playlist_items.end()) return;
+
+            playlist->second.track_actions.erase(key);
             const auto view = m_playlists.find(browse_id);
             const auto result = youtube_result(std::move(outcome));
             if (!result) {
@@ -438,7 +444,7 @@ void MusiqApp::remove_playlist_track(std::string playlist_id, MusicPlaylistRemov
                 return;
             }
 
-            if (view != m_playlists.end()) view->second->remove_track(set_video_id);
+            if (view != m_playlists.end()) view->second->remove_track(key.second);
             refresh_playlist_cover(browse_id);
         }
     );

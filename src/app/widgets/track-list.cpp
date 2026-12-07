@@ -1,5 +1,6 @@
 #include "track-list.hpp"
 #include "catalog-card.hpp"
+#include "spinner.hpp"
 #include "text.hpp"
 #include "../../youtube/schema/common.hpp"
 #include <arbor/input/router.hpp>
@@ -26,7 +27,10 @@ TrackList::add_track(std::uint64_t key, const MusicItem& item, ThumbnailCache& t
         duration.configure_all_styles([](ui::Style& style) { style.padding_right(8.0f); });
     }
 
-    m_rows.emplace(key, TrackRow{item.endpoint.video_id, &card, m_update, loading});
+    if (m_pending_lookup && !loading) {
+        ItemActionFeedback::set_pending(card, m_pending_lookup(item.endpoint.video_id, item.playlist_set_video_id));
+    }
+    m_rows.emplace(key, TrackRow{item.endpoint.video_id, item.playlist_set_video_id, &card, m_update, loading});
     return card;
 }
 
@@ -40,7 +44,14 @@ MediaCardWidget* TrackList::find_track(std::uint64_t key, bool loading) {
     }
 
     row->second.last_update = m_update;
+    if (m_pending_lookup && !loading) {
+        ItemActionFeedback::set_pending(*row->second.card, m_pending_lookup(row->second.video_id, row->second.occurrence_id));
+    }
     return row->second.card;
+}
+
+void TrackList::set_pending_lookup(PendingLookup lookup) {
+    m_pending_lookup = std::move(lookup);
 }
 
 void TrackList::on_update(float) {

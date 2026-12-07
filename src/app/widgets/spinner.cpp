@@ -1,5 +1,6 @@
 #include "spinner.hpp"
 
+#include <arbor/widgets/image.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -37,4 +38,68 @@ SpinnerWidget::SpinnerWidget() : Widget("spinner", "SpinnerWidget", InputMode::N
 
 void SpinnerWidget::paint_content(const PaintContext& context) {
     paint_spinner(context.painter, context.content_rect, context.style.color().value);
+}
+
+ItemActionFeedback::ItemActionFeedback(TextureHandle check)
+    : Widget("item-action-feedback", StackDirection::Horizontal, "ItemActionFeedback", InputMode::None) {
+    set_layout({
+        .size = {grow(), grow()},
+        .placement = {.anchor = Anchor::Center, .origin = Anchor::Center, .offset = {}},
+        .in_flow = false,
+    });
+    set_content_alignment(Anchor::Center);
+    set_opacity(0.0f, {0.0f});
+    m_spinner = &add<SpinnerWidget>();
+    if (check) {
+        m_check = &add<ImageWidget>(std::move(check));
+        m_check->set_input_mode(InputMode::None);
+        m_check->set_visible(false);
+    }
+}
+
+void ItemActionFeedback::set_pending(Widget& owner, bool pending) {
+    const auto existing = std::ranges::find_if(owner.children(), [](const auto& child) {
+        return !child->removal_pending() && dynamic_cast<ItemActionFeedback*>(child.get());
+    });
+    auto* feedback = existing == owner.children().end() ? nullptr : static_cast<ItemActionFeedback*>(existing->get());
+    if (!feedback) {
+        if (!pending) return;
+        feedback = &owner.add<ItemActionFeedback>();
+    }
+    const auto state = pending ? ItemActionState::Pending : ItemActionState::Idle;
+    if (feedback->m_state == state) return;
+
+    owner.set_enabled(!pending);
+
+    for (const auto& child : owner.children()) {
+        if (child.get() == feedback) continue;
+        if (auto* widget = dynamic_cast<StyledNode*>(child.get())) {
+            widget->set_opacity(pending ? 0.0f : 1.0f, {0.15f});
+        }
+    }
+
+    feedback->set_state(state);
+}
+
+void ItemActionFeedback::set_state(ItemActionState state, float duration) {
+    m_state = state;
+    if (state != ItemActionState::Idle) {
+        m_spinner->set_visible(state == ItemActionState::Pending);
+        if (m_check) {
+            const bool succeeded = state == ItemActionState::Succeeded;
+            m_check->set_visible(succeeded);
+            if (succeeded && duration > 0.0f) {
+                m_check->set_opacity(0.0f, {0.0f});
+                m_check->fade_in({duration});
+            }
+        }
+    }
+    set_opacity(state == ItemActionState::Idle ? 0.0f : 1.0f, {duration});
+}
+
+void ItemActionFeedback::apply_theme_defaults(const Theme& theme) {
+    Widget::apply_theme_defaults(theme);
+    const auto size = px(theme.controls.font_size);
+    m_spinner->set_size({size, size});
+    if (m_check) m_check->set_size({size, size});
 }

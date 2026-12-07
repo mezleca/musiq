@@ -208,16 +208,9 @@ void MusiqApp::show_page(PlaylistLoad playlist_load) {
         entry->second->show(m_catalog.search_state());
         next = entry->second;
     } else if (route.page == "playlist") {
-        auto [entry, created] = m_playlists.try_emplace(route.query, nullptr);
-        if (created) {
-            entry->second = &m_pages->add<PlaylistOverlay>(
-                m_playlist_items.at(route.query), m_thumbnails, m_playback,
-                [this](const MusicPlaylist& playlist) { m_playlist_editor->show_edit(playlist); }, media_menu_handler()
-            );
-        }
-        auto* view = entry->second;
-        view->load(m_session.youtube(), playlist_load);
-        next = view;
+        auto& view = playlist_view(route.query);
+        view.load(m_session.youtube(), playlist_load);
+        next = &view;
     } else {
         next = m_settings_overlay;
     }
@@ -260,7 +253,12 @@ void MusiqApp::submit_search(std::string query) {
 
 void MusiqApp::update_catalog() {
     const auto changed = m_catalog.update();
-    if (changed.library) m_sidebar->set_playlists(m_catalog.library_playlists());
+    if (changed.library) {
+        m_sidebar->set_playlists(m_catalog.library_playlists(), [this](const MusicItem& item) {
+            const auto entry = m_playlist_items.find(item.endpoint.browse_id);
+            return entry != m_playlist_items.end() && entry->second.deletion == ItemActionState::Pending;
+        });
+    }
 
     if (changed.home && m_current_page == m_home) {
         m_home->show(m_catalog.home_state());
@@ -295,21 +293,44 @@ CatalogActions MusiqApp::catalog_actions() {
     };
 }
 
-void MusiqApp::open_playlist(MusicItem item, PlaylistLoad load) {
+PlaylistOverlay& MusiqApp::playlist_view(const std::string& id) {
+    auto [entry, created] = m_playlists.try_emplace(id, nullptr);
+    if (created) {
+        entry->second = &m_pages->add<PlaylistOverlay>(
+            m_playlist_items.at(id).media, m_thumbnails, m_playback,
+            [this](const MusicPlaylist& playlist) { m_playlist_editor->show_edit(playlist); }, media_menu_handler(),
+            [this, id](const std::string& video_id, const std::string& occurrence_id) {
+                if (occurrence_id.empty()) return false;
+
+                const auto& actions = m_playlist_items.at(id).track_actions;
+                const auto action = actions.find({video_id, occurrence_id});
+                const auto state = action == actions.end() ? nullptr : action->second.lock();
+                return state && *state == ItemActionState::Pending;
+            }
+        );
+    }
+    return *entry->second;
+}
+
+void MusiqApp::open_playlist(MusicItem item) {
     const auto id = item.endpoint.browse_id;
-    m_playlist_items.insert_or_assign(id, std::move(item));
+    auto& entry = m_playlist_items[id];
+    if (entry.deletion == ItemActionState::Pending) return;
+    entry.media = std::move(item);
 
     m_history.visit({"playlist", id});
-    show_page(load);
+    show_page();
 }
 
 void MusiqApp::show_on_playlist(const std::string& source, const MusicItem& track) {
+    const auto item = m_playlist_items.find(source);
+    if (item != m_playlist_items.end() && item->second.deletion == ItemActionState::Pending) return;
+
     const auto view = m_playlists.find(source);
     const bool already_open = view != m_playlists.end() && view->second == m_current_page;
     if (!already_open) {
-        const auto item = m_playlist_items.find(source);
         open_playlist(
-            item != m_playlist_items.end() ? item->second
+            item != m_playlist_items.end() ? item->second.media
                                            : MusicItem{.endpoint = {.browse_id = source, .page_type = "MUSIC_PAGE_TYPE_PLAYLIST"}}
         );
     }
@@ -319,6 +340,7 @@ void MusiqApp::show_on_playlist(const std::string& source, const MusicItem& trac
 
 void MusiqApp::update_playback() {
     bool refresh_library = false;
+    std::string ready_playlist;
 
     for (const auto& [browse_id, view] : m_playlists) {
         const auto change = view->poll();
@@ -328,6 +350,21 @@ void MusiqApp::update_playback() {
             m_catalog.remove_playlist(browse_id);
             refresh_library = true;
         }
+
+        if (browse_id == m_playlist_to_open && (change == PlaylistChange::Loaded || change == PlaylistChange::Failed)) {
+            m_playlist_editor->finish();
+            m_playlist_to_open.clear();
+            if (change == PlaylistChange::Loaded) {
+                ready_playlist = browse_id;
+            } else {
+                view->invalidate();
+            }
+        }
+    }
+
+    if (!ready_playlist.empty()) {
+        m_history.visit({"playlist", std::move(ready_playlist)});
+        show_page();
     }
 
     if (refresh_library) {

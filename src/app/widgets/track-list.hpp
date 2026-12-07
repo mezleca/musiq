@@ -14,6 +14,7 @@ struct MusicItem;
 
 struct TrackRow {
     std::string video_id;
+    std::string occurrence_id;
     MediaCardWidget* card;
     std::uint64_t last_update;
     bool loading;
@@ -21,6 +22,8 @@ struct TrackRow {
 
 class TrackList : public ui::VirtualLayout {
 public:
+    using PendingLookup = std::function<bool(const std::string&, const std::string&)>;
+
     explicit TrackList(std::string id = "tracks");
 
     MediaCardWidget&
@@ -30,11 +33,13 @@ public:
     void retain(const std::function<bool(std::uint64_t)>& keep);
     void clear_tracks();
     void set_current(std::string_view video_id);
+    void set_pending_lookup(PendingLookup lookup);
 
 private:
     void on_update(float dt) override;
 
     std::unordered_map<std::uint64_t, TrackRow> m_rows;
+    PendingLookup m_pending_lookup;
     std::string m_current;
     std::uint64_t m_update = 0;
 };

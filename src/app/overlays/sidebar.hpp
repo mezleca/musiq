@@ -18,7 +18,8 @@ public:
         std::function<void(MusicItem)> open_playlist = {}, std::function<void()> create_playlist = {}, MediaMenu menu = {}
     );
     void select(std::string_view id);
-    void set_playlists(const std::vector<MusicItem>& playlists);
+    void set_playlists(const std::vector<MusicItem>& playlists, const std::function<bool(const MusicItem&)>& pending = {});
+    void set_playlist_pending(std::string_view id, bool pending);
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;

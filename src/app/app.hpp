@@ -16,6 +16,7 @@
 #include "widgets/button.hpp"
 #include "widgets/catalog-results.hpp"
 #include "widgets/search-bar.hpp"
+#include "widgets/spinner.hpp"
 #include "widgets/user-profile.hpp"
 #include "../playback/controller.hpp"
 #include "../playback/mpv-player.hpp"
@@ -25,14 +26,19 @@
 #include <arbor/surface.hpp>
 #include <functional>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
-enum class PlaylistAddStatus;
+struct PlaylistItem {
+    MusicItem media;
+    ItemActionState deletion = ItemActionState::Idle;
+    // an empty occurrence id identifies an addition, which targets a video rather than an existing row
+    std::map<std::pair<std::string, std::string>, std::weak_ptr<ItemActionState>> track_actions{};
+};
 
 class MusiqApp {
 public:
@@ -69,14 +75,15 @@ private:
     ui::ContextMenuItems media_menu(const MusicItem& item, MediaMenuContext context);
     void update_playback();
     void update_tracks(ui::Node& root);
-    void open_playlist(MusicItem item, PlaylistLoad load = PlaylistLoad::Normal);
+    void open_playlist(MusicItem item);
+    PlaylistOverlay& playlist_view(const std::string& id);
     void show_on_playlist(const std::string& source, const MusicItem& track);
     void save_playlist(PlaylistDraft draft);
     void create_playlist(PlaylistDraft&& draft);
     void edit_playlist(PlaylistDraft&& draft);
     void delete_playlist(std::string id);
     void set_playlist_saved(MusicItem item, bool saved);
-    void add_playlist_track(std::string playlist_id, MusicItem track, std::shared_ptr<PlaylistAddStatus> status);
+    void add_playlist_track(std::string playlist_id, MusicItem track, std::shared_ptr<ItemActionState> status);
     void remove_playlist_track(std::string playlist_id, MusicPlaylistRemoveRequest::Entry entry);
     void refresh_playlist(const std::string& playlist_id);
     void refresh_playlist_cover(std::string browse_id);
@@ -90,7 +97,8 @@ private:
     SettingsOverlay* m_settings_overlay = nullptr;
     ChannelPickerOverlay* m_channel_picker = nullptr;
     PlaylistEditorOverlay* m_playlist_editor = nullptr;
-    std::unordered_set<std::string> m_pending_playlist_additions;
+    TaskScope m_playlist_writes;
+    std::string m_playlist_to_open;
     MediaContextMenu* m_context_menu = nullptr;
     NavigationHistory m_history;
     TaskQueue& m_tasks = TaskQueue::instance();
@@ -98,7 +106,7 @@ private:
     CatalogResultsWidget* m_home = nullptr;
     std::unordered_map<std::string, CatalogResultsWidget*> m_searches;
     std::unordered_map<std::string, PlaylistOverlay*> m_playlists;
-    std::unordered_map<std::string, MusicItem> m_playlist_items;
+    std::unordered_map<std::string, PlaylistItem> m_playlist_items;
     std::vector<NavigationRoute> m_page_order;
     ui::Container* m_pages = nullptr;
     ui::Container* m_current_page = nullptr;

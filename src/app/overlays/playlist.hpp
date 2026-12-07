@@ -25,7 +25,8 @@ class PlaylistOverlay final : public ui::Container {
 public:
     explicit PlaylistOverlay(
         MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback,
-        std::function<void(const MusicPlaylist&)> edit_playlist = {}, MediaMenu menu = {}
+        std::function<void(const MusicPlaylist&)> edit_playlist = {}, MediaMenu menu = {},
+        TrackList::PendingLookup pending_track = {}
     );
     void load(const YoutubeMusicSession& session, PlaylistLoad mode = PlaylistLoad::Normal);
     void invalidate();

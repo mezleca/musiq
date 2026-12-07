@@ -44,7 +44,7 @@ public:
     }
 
     void draw() override {
-        if (m_owner.subtree_input_state().hovered || input_state().focused) {
+        if (enabled() && (m_owner.subtree_input_state().hovered || input_state().focused)) {
             MusiqIconButtonWidget::draw();
         }
     }

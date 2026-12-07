@@ -1,6 +1,7 @@
 #include "sidebar.hpp"
 #include "../widgets/button.hpp"
 #include "../widgets/options.hpp"
+#include "../widgets/spinner.hpp"
 #include "../widgets/text.hpp"
 #include "../../youtube/schema/common.hpp"
 
@@ -103,7 +104,15 @@ void SideBarOverlay::select(std::string_view id) {
     m_selected_option = option;
 }
 
-void SideBarOverlay::set_playlists(const std::vector<MusicItem>& playlists) {
+void SideBarOverlay::set_playlist_pending(std::string_view id, bool pending) {
+    if (auto* option = static_cast<OptionsWidget*>(m_playlists->find(id))) {
+        ItemActionFeedback::set_pending(*option, pending);
+    }
+}
+
+void SideBarOverlay::set_playlists(
+    const std::vector<MusicItem>& playlists, const std::function<bool(const MusicItem&)>& pending
+) {
     std::unordered_map<std::string_view, OptionsWidget*> remaining;
     std::vector<OptionsWidget*> ordered;
 
@@ -119,6 +128,7 @@ void SideBarOverlay::set_playlists(const std::vector<MusicItem>& playlists) {
         const auto existing = remaining.find(item.endpoint.browse_id);
         if (existing != remaining.end()) {
             existing->second->set_playlist(item);
+            ItemActionFeedback::set_pending(*existing->second, pending && pending(item));
             ordered.push_back(existing->second);
             remaining.erase(existing);
             continue;
@@ -145,6 +155,7 @@ void SideBarOverlay::set_playlists(const std::vector<MusicItem>& playlists) {
                 &option, Anchor::CenterRight
             );
         }
+        ItemActionFeedback::set_pending(option, pending && pending(item));
     }
 
     for (const auto& [id, option] : remaining) {

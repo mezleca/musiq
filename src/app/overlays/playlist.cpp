@@ -38,7 +38,7 @@ protected:
 
 PlaylistOverlay::PlaylistOverlay(
     MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback,
-    std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenu menu
+    std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenu menu, TrackList::PendingLookup pending_track
 )
     : Container("playlist", StackDirection::Vertical), m_item(std::move(item)), m_thumbnails(thumbnails), m_playback(playback),
       m_edit_playlist(std::move(edit_playlist)), m_menu(std::move(menu)) {
@@ -107,6 +107,7 @@ PlaylistOverlay::PlaylistOverlay(
     m_tracks->set_item_height(TrackHeight);
     m_tracks->set_spacing(TrackSpacing);
     m_tracks->set_overscan(2);
+    m_tracks->set_pending_lookup(std::move(pending_track));
     m_tracks->set_items(0, [this](std::size_t index) -> Node& {
         const auto& playlist = m_browser.playlist();
         const bool loading = index >= playlist.tracks.size();
