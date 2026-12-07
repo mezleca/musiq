@@ -1,15 +1,6 @@
-file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
-    "${PROJECT_SOURCE_DIR}/src/*.cpp"
-)
-list(FILTER TEST_SOURCES EXCLUDE REGEX "/src/main\\.cpp$|/(webview|media)/(linux|windows)/")
-
-if(WIN32)
-    list(APPEND TEST_SOURCES "${PROJECT_SOURCE_DIR}/src/webview/windows/impl.cpp")
-else()
-    list(APPEND TEST_SOURCES "${PROJECT_SOURCE_DIR}/src/webview/linux/impl.cpp")
-    list(APPEND TEST_SOURCES "${PROJECT_SOURCE_DIR}/src/media/linux/session.cpp")
-endif()
+file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+list(APPEND TEST_SOURCES ${SOURCES})
+list(REMOVE_ITEM TEST_SOURCES "${PROJECT_SOURCE_DIR}/src/main.cpp")
 
 add_executable(tests ${TEST_SOURCES})
 

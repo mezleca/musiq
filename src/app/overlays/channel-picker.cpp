@@ -1,8 +1,11 @@
 #include "channel-picker.hpp"
+#include "../theme.hpp"
 #include "../widgets/button.hpp"
 #include "../widgets/text.hpp"
 #include "../../youtube/session.hpp"
 
+#include <algorithm>
+#include <ranges>
 #include <utility>
 
 using namespace ui;
@@ -12,6 +15,7 @@ ChannelPickerOverlay::ChannelPickerOverlay(Node& anchor, std::function<void(std:
     set_type_name("ChannelPickerOverlay");
     set_size({px(320), fit()});
     set_spacing(8.0f);
+    set_input_mode(InputMode::Blocker);
     set_visible(false);
 
     add<MusiqText>("Choose your YouTube channel", FontWeight::Bold, 22.0f);
@@ -27,10 +31,9 @@ void ChannelPickerOverlay::apply_theme_defaults(const Theme& theme) {
 
     configure_all_styles([&theme](Style& style) {
         style.padding({12.0f});
-        style.background_color(theme.background_secondary_color);
+        style.background_color(navigation_control_background(theme.background_secondary_color));
         style.border(BorderEdge{.size = 1.0f, .type = BorderType::Solid});
         style.border_radius(theme.metrics.popup_rounding);
-        style.border_thickness(1.0f);
         style.border_color(theme.border_color);
     });
 }
@@ -43,11 +46,21 @@ void ChannelPickerOverlay::show(const std::vector<MusicIdentity>& identities, bo
 }
 
 void ChannelPickerOverlay::refresh(const std::vector<MusicIdentity>& identities, bool failed) {
-    m_channels->clear();
+    auto buttons = m_channels->children() | std::views::filter([](const auto& node) { return !node->removal_pending(); });
+    const bool reuse = std::ranges::equal(buttons, identities, [](const auto& button, const MusicIdentity& identity) {
+        return button->id() == identity.data_sync_id;
+    });
+    if (!reuse) m_channels->clear();
 
+    auto existing = buttons.begin();
     for (const auto& identity : identities) {
         auto label = identity.name;
         if (!identity.handle.empty()) label += "  " + identity.handle;
+
+        if (reuse) {
+            static_cast<MusiqButtonWidget*>((*existing++).get())->set_text(std::move(label));
+            continue;
+        }
 
         auto& button = m_channels->add<MusiqButtonWidget>(std::move(label), LayoutSize{grow(), fit()});
         button.set_id(identity.data_sync_id);

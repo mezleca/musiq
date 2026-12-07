@@ -16,10 +16,10 @@ SideBarOverlay::SideBarOverlay(
     std::function<void()> create_playlist, MediaMenu menu
 )
     : ResizableContainer("sidebar"), m_thumbnails(thumbnails), m_navigate(std::move(navigate)),
-      m_open_playlist(std::move(open_playlist)), m_create_playlist(std::move(create_playlist)), m_menu(std::move(menu)) {
+      m_open_playlist(std::move(open_playlist)), m_menu(std::move(menu)) {
     set_type_name("SideBarOverlay");
     set_resize(ResizeAxes::X);
-    set_size({px(280), grow()});
+    set_size({{px(280), percent(10), percent(50)}, grow()});
     set_spacing(16.0f);
 
     m_options = &add<Container>("musiq-options", StackDirection::Vertical);
@@ -40,8 +40,8 @@ SideBarOverlay::SideBarOverlay(
 
     auto& create = header.add<MusiqIconButtonWidget>("icons/plus.svg", 28.0f);
     create.set_tooltip("Create playlist");
-    create.on_click([this] {
-        if (m_create_playlist) m_create_playlist();
+    create.on_click([create_playlist = std::move(create_playlist)] {
+        if (create_playlist) create_playlist();
     });
 
     m_playlists = &add<Container>("user-playlists", StackDirection::Vertical);

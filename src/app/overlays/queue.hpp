@@ -9,6 +9,7 @@ class PlaybackController;
 class ThumbnailCache;
 class MusiqText;
 class MusiqIconButtonWidget;
+class SpinnerWidget;
 
 class QueueOverlay final : public ModalOverlay {
 public:
@@ -22,6 +23,7 @@ private:
     MediaMenu m_menu;
     TrackList* m_tracks;
     MusiqText* m_status;
+    SpinnerWidget* m_loading;
     ui::Container* m_more_row = nullptr;
     MusiqIconButtonWidget* m_more = nullptr;
 };

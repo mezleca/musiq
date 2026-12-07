@@ -41,6 +41,11 @@ void MusiqApp::authenticate(std::string token, std::string identity) {
 }
 
 void MusiqApp::choose_channel() {
+    if (m_channel_picker->visible()) {
+        m_channel_picker->close_popup();
+        return;
+    }
+
     m_channel_picker->show(m_session.youtube().identities());
     if (m_session.state() == SessionState::LoadingChannels) return;
     m_session.load_channels([this](SessionAction action, YoutubeResult<void> result) {
@@ -186,20 +191,14 @@ void MusiqApp::update_profile() {
 }
 
 void MusiqApp::refresh_profile() {
-    auto& profile = *m_profile;
-    m_settings_overlay->set_authenticated(m_session.youtube().user().has_value());
-    if (!m_session.youtube().user()) {
-        profile.clear_user();
+    const auto& user = m_session.youtube().user();
+    m_settings_overlay->set_authenticated(user.has_value());
+    if (!user) {
+        m_profile->clear_user();
         return;
     }
 
-    const auto& user = *m_session.youtube().user();
-    ui::Texture* avatar = nullptr;
-
-    const auto bytes = MusiqCache::instance().get("auth.avatar:" + user.avatar_url);
-    if (!bytes.empty()) {
-        avatar = m_runtime.textures().add("profile:" + user.avatar_url, std::string_view(bytes));
-    }
-
-    profile.set_user(user.name, avatar);
+    const auto bytes = MusiqCache::instance().get("auth.avatar:" + user->avatar_url);
+    auto* avatar = bytes.empty() ? nullptr : m_runtime.textures().add("profile:" + user->avatar_url, std::string_view(bytes));
+    m_profile->set_user(avatar);
 }

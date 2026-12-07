@@ -9,6 +9,7 @@ struct CatalogPageState;
 class MusiqText;
 class ThumbnailCache;
 class CatalogTilesWidget;
+class SpinnerWidget;
 struct MusicItem;
 struct MusicPage;
 
@@ -20,6 +21,8 @@ struct CatalogActions {
 
 class CatalogResultsWidget final : public ui::Container {
 public:
+    static constexpr float NavigationBackgroundTarget = 11.0f;
+
     CatalogResultsWidget(
         std::string id, std::string title, ThumbnailCache& thumbnails, CatalogActions actions, bool home = false
     );
@@ -35,6 +38,7 @@ private:
     ThumbnailCache& m_thumbnails;
     CatalogActions m_actions;
     MusiqText* m_status;
+    SpinnerWidget* m_loading;
     ui::Container* m_rows;
     std::shared_ptr<const MusicPage> m_page;
     const bool m_home;

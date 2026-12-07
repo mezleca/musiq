@@ -24,8 +24,6 @@
 #include <SDL3/SDL_video.h>
 #include <arbor/runtime.hpp>
 #include <arbor/surface.hpp>
-#include <functional>
-#include <filesystem>
 #include <map>
 #include <memory>
 #include <string_view>
@@ -39,6 +37,8 @@ struct PlaylistItem {
     // an empty occurrence id identifies an addition, which targets a video rather than an existing row
     std::map<std::pair<std::string, std::string>, std::weak_ptr<ItemActionState>> track_actions{};
 };
+
+class ContentGradient;
 
 class MusiqApp {
 public:
@@ -67,6 +67,8 @@ private:
     void navigate(std::string_view page);
     void show_page(PlaylistLoad playlist_load = PlaylistLoad::Normal);
     void prune_pages();
+    void update_navigation_appearance();
+    void set_navigation_background_opacity(float opacity);
     void submit_search(std::string query);
 
     void update_catalog();
@@ -110,6 +112,8 @@ private:
     std::vector<NavigationRoute> m_page_order;
     ui::Container* m_pages = nullptr;
     ui::Container* m_current_page = nullptr;
+    ContentGradient* m_content_gradient = nullptr;
+    ui::Widget* m_navigation = nullptr;
     MusiqButtonWidget* m_back = nullptr;
     MusiqButtonWidget* m_forward = nullptr;
     SearchBarWidget* m_search_bar = nullptr;

@@ -1,5 +1,6 @@
 #include "search-bar.hpp"
 #include "button.hpp"
+#include "../theme.hpp"
 #include "../../utils/path.hpp"
 #include "../../utils/text.hpp"
 #include "../../youtube/schema/catalog.hpp"
@@ -32,17 +33,11 @@ protected:
 
     void apply_theme_defaults(const Theme& theme) override {
         TextInputWidget::apply_theme_defaults(theme);
-        configure_all_styles([](Style& style) { style.font_size(16.0f); });
+        configure_all_styles([](Style& style) { style.font_size(17.0f); });
 
         frame().set_size({grow(), grow()});
         frame().set_spacing(12.0f);
-        frame().configure_all_styles([&theme](Style& style) {
-            style.padding({8.0f, 6.0f, 8.0f, 6.0f});
-            style.background_color(theme.background_secondary_color);
-            style.border_radius(theme.controls.rounding);
-            style.border_thickness(1.0f);
-            style.border_color(theme.border_color);
-        });
+        frame().configure_all_styles([&theme](Style& style) { style_navigation_control(style, theme); });
 
         frame().style(StyleType::FOCUS).border_color(theme.accent_color);
         frame().style(StyleType::ACTIVE).border_color(theme.accent_color);
@@ -74,7 +69,7 @@ protected:
         LayerContainer::apply_theme_defaults(theme);
         configure_all_styles([&theme](Style& style) {
             style.padding({8.0f});
-            style.background_color(theme.background_secondary_color);
+            style.background_color(navigation_control_background(theme.background_secondary_color));
             style.border_radius(theme.controls.rounding);
             style.border_thickness(1.0f);
             style.border_color(theme.border_color);
@@ -95,6 +90,7 @@ public:
         const auto background = selected ? theme.header_background_color : theme.transparent;
         configure_all_styles([background](Style& style) { style.background_color(background); });
         style(StyleType::HOVER).background_color(theme.controls.hover_color);
+        style(StyleType::ACTIVE).background_color(theme.controls.hover_color);
     }
 
 protected:
@@ -105,7 +101,7 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqButtonWidget::apply_theme_defaults(theme);
         configure_all_styles([](Style& style) {
-            style.font_size(16.0f);
+            style.font_size(17.0f);
             style.padding({8.0f, 12.0f, 8.0f, 12.0f});
             style.border_thickness(0.0f);
             style.border_radius(6.0f);

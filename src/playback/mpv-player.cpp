@@ -2,6 +2,7 @@
 #include "../utils/log.hpp"
 
 #include <algorithm>
+#include <format>
 #include <stdexcept>
 
 static void check_mpv(int result) {
@@ -53,6 +54,15 @@ void MpvPlayer::command(const char** arguments) {
 }
 
 void MpvPlayer::load(AudioSource source) {
+    // let mpv read HLS segments directly because the range reader needs a fixed file size
+    if (source.hls) {
+        m_stream.clear();
+        const auto options = std::format("user-agent=%{}%{}", source.user_agent.size(), source.user_agent);
+        const char* arguments[] = {"loadfile", source.url.c_str(), "replace", "-1", options.c_str(), nullptr};
+        load_command(arguments);
+        return;
+    }
+
     const auto uri = m_stream.open(std::move(source));
     const char* arguments[] = {"loadfile", uri.c_str(), "replace", nullptr};
     load_command(arguments);
@@ -139,12 +149,13 @@ bool MpvPlayer::update() {
             }
             case MPV_EVENT_END_FILE: {
                 const auto& end = *static_cast<mpv_event_end_file*>(event->data);
-                // load_file resets m_entry_id, so an end event from the replaced entry does not match
+                // the old file can finish while its replacement is starting
                 if (end.playlist_entry_id != m_entry_id) break;
                 m_state.loaded = false;
                 m_state.buffering = false;
                 if (end.reason == MPV_END_FILE_REASON_ERROR) m_state.error = mpv_error_string(end.error);
-                // truncated streams may be reported as EOF, which must never advance the queue
+
+                // truncated streams may be reported as EOF
                 if (m_stream.failed()) m_state.error = "audio fetch failed after 3 retries";
                 m_state.ended = end.reason == MPV_END_FILE_REASON_EOF && m_state.error.empty();
                 break;

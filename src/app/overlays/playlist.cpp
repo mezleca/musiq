@@ -1,8 +1,10 @@
 #include "playlist.hpp"
+#include "../theme.hpp"
 #include "../../utils/media.hpp"
 #include "../widgets/catalog-card.hpp"
 #include "../widgets/text.hpp"
 #include "../widgets/media-cover.hpp"
+#include "../widgets/spinner.hpp"
 #include "../../playback/controller.hpp"
 
 #include <algorithm>
@@ -19,20 +21,22 @@ static constexpr float PlaylistSpacing = 16.0f;
 
 class PlaylistControlWidget final : public MusiqIconButtonWidget {
 public:
-    explicit PlaylistControlWidget(std::string icon) : MusiqIconButtonWidget(std::move(icon), 42.0f) {}
+    explicit PlaylistControlWidget(std::string icon) : MusiqIconButtonWidget(std::move(icon), 34.0f) {
+        set_size({px(44), px(34)});
+    }
 
 protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
 
         configure_all_styles([&theme](Style& style) {
-            style.background_color(theme.transparent);
-            style.color(theme.accent_color);
-            style.padding({4.0f, 0.0f, 4.0f, 0.0f});
+            style.background_color(theme.controls.background_color);
+            style.padding({10.0f, 5.0f});
+            style.border_radius(theme.controls.rounding);
         });
 
-        style(StyleType::HOVER).color(theme.accent_hover_color);
-        style(StyleType::DISABLED).color(theme.text_secondary_color);
+        style(StyleType::HOVER).background_color(theme.controls.hover_color);
+        style(StyleType::ACTIVE).background_color(theme.controls.active_color);
     }
 };
 
@@ -41,33 +45,31 @@ PlaylistOverlay::PlaylistOverlay(
     std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenu menu, TrackList::PendingLookup pending_track
 )
     : Container("playlist", StackDirection::Vertical), m_item(std::move(item)), m_thumbnails(thumbnails), m_playback(playback),
-      m_edit_playlist(std::move(edit_playlist)), m_menu(std::move(menu)) {
+      m_menu(std::move(menu)) {
     set_type_name("PlaylistOverlay");
     set_size({grow(), grow()});
     set_spacing(PlaylistSpacing);
     set_scrollable(true);
     set_visible(false);
 
-    m_backdrop = &add<Container>("playlist-backdrop");
-    m_backdrop->set_layout({.in_flow = false});
-    m_backdrop->set_input_mode(InputMode::None);
-
     auto& header = add<Container>("details", StackDirection::Horizontal);
     header.set_size({grow(), fit()});
-    header.set_spacing(24.0f);
-    header.set_content_alignment(Anchor::CenterLeft);
-    header.configure_all_styles([](Style& style) { style.padding({20.0f, 28.0f, 20.0f, 14.0f}); });
-    m_header = &header;
-    m_cover = &header.add<MediaCoverWidget>(m_thumbnails, 180.0f, m_item.thumbnails, true);
+    header.set_spacing(20.0f);
+    header.set_content_alignment(Anchor::TopLeft);
+    header.configure_all_styles([](Style& style) { style.padding({20.0f, NavigationHeight + 8.0f, 20.0f, 0.0f}); });
+    m_cover = &header.add<MediaCoverWidget>(m_thumbnails, 208.0f, m_item.thumbnails, true);
 
     auto& details = header.add<Container>("info", StackDirection::Vertical);
-    details.set_size({grow(), fit()});
+    details.set_size({grow(), grow()});
     details.set_spacing(8.0f);
-    details.configure_all_styles([](Style& style) { style.padding_right(50.0f); });
-    m_title = &details.add<MusiqText>(m_item.title, FontWeight::Bold, 30.0f);
-    m_author = &details.add<MusiqText>(media_artist(m_item));
-    m_details = &details.add<MusiqText>("");
-    m_description = &details.add<MusiqText>("");
+
+    auto& metadata = details.add<Container>("metadata", StackDirection::Vertical);
+    metadata.set_size({grow(), grow()});
+    metadata.set_spacing(8.0f);
+    m_title = &metadata.add<MusiqText>(m_item.title, FontWeight::Bold, 30.0f);
+    m_author = &metadata.add<MusiqText>(media_artist(m_item));
+    m_details = &metadata.add<MusiqText>("");
+    m_description = &metadata.add<MusiqText>("");
 
     for (auto* text : {m_title, m_author, m_details, m_description}) {
         text->set_size({grow(), fit()});
@@ -75,8 +77,12 @@ PlaylistOverlay::PlaylistOverlay(
     }
 
     auto& controls = details.add<Container>("controls", StackDirection::Horizontal);
-    controls.set_size({fit(), fit()});
+    m_controls = &controls;
+    controls.set_size({grow(), fit()});
     controls.set_spacing(8.0f);
+    controls.configure_all_styles([](Style& style) { style.padding_bottom(5.0f); });
+    controls.set_enabled(false);
+    controls.set_opacity(0.0f, {0.0f});
 
     m_play = &controls.add<PlaylistControlWidget>("icons/play.svg");
     m_play->set_enabled(false);
@@ -88,18 +94,17 @@ PlaylistOverlay::PlaylistOverlay(
         }
     });
 
-    m_edit = &header.add<PlaylistControlWidget>("icons/edit.svg");
-    m_edit->set_layout({
-        .size = {px(42), px(42)},
-        .placement = {.anchor = Anchor::TopRight, .origin = Anchor::TopRight, .offset = {}},
-        .in_flow = false,
-    });
+    m_edit = &controls.add<PlaylistControlWidget>("icons/edit.svg");
     m_edit->set_visible(false);
-    m_edit->on_click([this] {
-        if (m_edit_playlist) m_edit_playlist(m_browser.playlist());
+    m_edit->on_click([this, edit_playlist = std::move(edit_playlist)] {
+        if (edit_playlist) edit_playlist(m_browser.playlist());
     });
 
     m_status = &add<MusiqText>("");
+    m_loading = &add<SpinnerWidget>();
+
+    m_loading->set_size({grow(), px(24)});
+    m_loading->set_visible(false);
 
     m_tracks = &add<TrackList>();
     m_tracks->set_size({grow(), fit()});
@@ -175,6 +180,8 @@ PlaylistOverlay::PlaylistOverlay(
 
 void PlaylistOverlay::invalidate() {
     m_browser.invalidate();
+    m_controls->set_enabled(false);
+    m_controls->set_opacity(0.0f, {0.0f});
 }
 
 bool PlaylistOverlay::append_added_track(MusicItem track) {
@@ -197,6 +204,11 @@ void PlaylistOverlay::update_cover(const std::vector<MusicThumbnail>& thumbnails
     m_cover->set_thumbnails(thumbnails.empty() ? m_item.thumbnails : thumbnails);
 }
 
+Color PlaylistOverlay::gradient_color() const {
+    const auto& theme = surface().theme();
+    return interpolate_color(theme.background_color, m_cover->accent().value_or(theme.background_secondary_color), 0.55f);
+}
+
 bool PlaylistOverlay::editable() const {
     return playlist().owned && !is_liked_music_playlist(m_item.endpoint.browse_id);
 }
@@ -207,20 +219,35 @@ void PlaylistOverlay::load(const YoutubeMusicSession& session, PlaylistLoad mode
         return;
     }
 
+    m_controls->set_enabled(false);
+    m_controls->set_opacity(0.0f, {0.0f});
+
     if (mode != PlaylistLoad::Reload) {
-        m_tracks->clear_tracks();
-        m_recommended_tracks->clear_tracks();
         scroll().seek_to({}, ScrollBehavior::Instant);
-        m_play->set_enabled(false);
+        refresh();
+    } else {
+        m_status->set_visible(false);
+        m_loading->set_visible(true);
     }
 }
 
 PlaylistChange PlaylistOverlay::poll() {
     const auto change = m_browser.poll(m_item);
-    if (change == PlaylistChange::Loaded) m_tracks->clear_tracks();
+    if (change == PlaylistChange::None) return change;
 
-    if (change != PlaylistChange::None) refresh();
+    if (change == PlaylistChange::Recommendations) {
+        m_recommended_tracks->clear_tracks();
+        refresh_recommendations();
+        return change;
+    }
 
+    if (change == PlaylistChange::Loaded) {
+        m_tracks->clear_tracks();
+        m_recommended_tracks->clear_tracks();
+        m_controls->set_enabled(true);
+        m_controls->fade_in({0.22f});
+    }
+    refresh();
     return change;
 }
 
@@ -251,12 +278,15 @@ void PlaylistOverlay::reveal_track(const MusicItem& track, ScrollBehavior behavi
 }
 
 void PlaylistOverlay::draw_children() {
-    const auto scale = dpi_scale();
-    auto backdrop_height = m_header->layout().intrinsic_size().y / scale + PlaylistSpacing + TrackHeight;
-    if (m_status->visible()) backdrop_height += m_status->layout().intrinsic_size().y / scale + PlaylistSpacing;
-    m_backdrop->set_size({grow(), px(backdrop_height)});
-
-    if (const auto accent = m_cover->accent(); accent && accent != m_cover_accent) update_backdrop();
+    const auto play_background = gradient_color();
+    if (m_play->style().background_color().value != play_background) {
+        const auto& controls = surface().theme().controls;
+        m_play->style().background_color(play_background);
+        m_play->style(StyleType::FOCUS).background_color(play_background);
+        const auto hover = interpolate_color(play_background, controls.hover_color, 0.35f);
+        m_play->style(StyleType::HOVER).background_color(hover);
+        m_play->style(StyleType::ACTIVE).background_color(hover);
+    }
 
     Container::draw_children();
 
@@ -314,12 +344,18 @@ void PlaylistOverlay::refresh() {
 
     refresh_track_count();
 
-    m_status->set_text(loading ? "Loading..." : m_browser.error());
-    m_status->set_visible(!m_status->empty());
+    m_loading->set_visible(loading);
+    m_status->set_text(m_browser.error());
+    m_status->set_visible(!loading && !m_status->empty());
 
+    refresh_recommendations();
+}
+
+void PlaylistOverlay::refresh_recommendations() {
     const auto& recommendations_error = m_browser.recommendations_error();
     m_recommended_section->set_visible(
-        !loading && !playlist.continuation && (!m_browser.recommendations().empty() || !recommendations_error.empty())
+        (!m_browser.loading() || m_browser.appending()) && !m_browser.playlist().continuation &&
+        (!m_browser.recommendations().empty() || !recommendations_error.empty())
     );
     m_recommended_status->set_text(recommendations_error);
     m_recommended_status->set_visible(!m_recommended_status->empty());
@@ -335,10 +371,6 @@ void PlaylistOverlay::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
     configure_all_styles([](Style& style) { style.padding({12.0f, 0.0f}); });
 
-    const auto clear_background = [&theme](Style& style) { style.background_color(theme.transparent); };
-    m_header->configure_all_styles(clear_background);
-    m_tracks->configure_all_styles(clear_background);
-
     m_cover->configure_all_styles([](Style& style) {
         style.box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
     });
@@ -346,20 +378,4 @@ void PlaylistOverlay::apply_theme_defaults(const Theme& theme) {
     m_recommended_section->configure_all_styles([](Style& style) {
         style.margin({0.0f, 20.0f, 0.0f, 24.0f}).padding({12.0f, 0.0f});
     });
-
-    update_backdrop();
-}
-
-void PlaylistOverlay::update_backdrop() {
-    if (const auto accent = m_cover->accent()) m_cover_accent = accent;
-
-    const auto& theme = surface().theme();
-    const auto accent = m_cover_accent.value_or(theme.background_secondary_color);
-    const auto top = interpolate_color(theme.background_color, accent, 0.55f);
-
-    const auto color = top.rgba();
-    const auto transparent = rgba(color.x, color.y, color.z, 0.0f);
-    const auto background = gradient(GradientType::Linear, {{0.0f, top}, {1.0f, transparent}}, {0.0f, 0.0f}, {0.0f, 1.0f});
-
-    m_backdrop->configure_all_styles([&background](Style& style) { style.background_color(background); });
 }

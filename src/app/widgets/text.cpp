@@ -10,7 +10,7 @@ MusiqText::MusiqText(std::string text, FontWeight weight, float size)
 
 void MusiqText::apply_theme_defaults(const Theme& theme) {
     TextWidget::apply_theme_defaults(theme);
-    configure_all_styles([this](Style& style) { style.font_weight(m_weight).font_size(m_size); });
+    configure_all_styles([this](Style& style) { style.font_weight(m_weight).font_size(m_size + 1.0f); });
 }
 
 MusiqSecondaryText::MusiqSecondaryText(std::string text) : TextWidget(std::move(text)) {
@@ -19,5 +19,5 @@ MusiqSecondaryText::MusiqSecondaryText(std::string text) : TextWidget(std::move(
 }
 
 void MusiqSecondaryText::apply_theme_defaults(const Theme& theme) {
-    configure_all_styles([&theme](Style& style) { style.color(theme.text_secondary_color).font_size(14.0f); });
+    configure_all_styles([&theme](Style& style) { style.color(theme.text_secondary_color).font_size(15.0f); });
 }

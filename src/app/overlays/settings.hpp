@@ -11,6 +11,8 @@ class SettingsDropdown;
 
 class SettingsOverlay final : public ui::Container {
 public:
+    static constexpr float NavigationBackgroundTarget = 11.0f;
+
     SettingsOverlay(
         ui::FontRegistry& fonts, std::function<void()> log_out, std::function<void(int)> volume_changed,
         std::function<void()> clear_cookies, std::function<void()> fonts_changed, PlaybackQueue& queue
@@ -30,7 +32,6 @@ private:
 
     MusiqText* m_status;
     MusiqText* m_volume_text;
-    MusiqText* m_scale_text;
     SettingsDropdown* m_repeat_mode;
     ui::Container* m_account;
     double m_volume = 80;

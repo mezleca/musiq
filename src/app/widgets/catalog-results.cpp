@@ -1,4 +1,6 @@
 #include "catalog-results.hpp"
+#include "../theme.hpp"
+#include "spinner.hpp"
 #include "text.hpp"
 #include "catalog-card.hpp"
 #include "channel-card.hpp"
@@ -97,24 +99,32 @@ CatalogResultsWidget::CatalogResultsWidget(
     : Container(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(std::move(actions)), m_home(home) {
     set_type_name("CatalogResultsWidget");
     set_size({grow(), grow()});
-    set_spacing(16.0f);
+    set_scrollable(true);
+
+    auto& header = add<Container>("header", StackDirection::Vertical);
+    header.set_size({grow(), fit()});
+    header.set_spacing(16.0f);
+    header.configure_all_styles([](Style& style) { style.padding_top(NavigationHeight); });
 
     if (!title.empty()) {
-        auto& heading = add<MusiqText>(std::move(title), FontWeight::Bold, 22.0f);
+        auto& heading = header.add<MusiqText>(std::move(title), FontWeight::Bold, 22.0f);
         heading.set_size({grow(), fit()});
         heading.set_overflow(TextOverflow::Ellipsis);
     }
 
-    m_status = &add<MusiqText>("");
+    m_status = &header.add<MusiqText>("");
+    m_loading = &header.add<SpinnerWidget>();
+
+    m_loading->set_size({grow(), px(24)});
+    m_loading->set_visible(false);
 
     m_rows = &add<Container>("results", StackDirection::Vertical);
-    m_rows->set_size({grow(), grow()});
+    m_rows->set_size({grow(), fit()});
     m_rows->set_spacing(24.0f);
-    m_rows->set_scrollable(true);
 }
 
 bool CatalogResultsWidget::near_bottom() const {
-    return m_rows->layout().size().y > 0.0f && m_rows->scroll().max().y - m_rows->scroll().position().y < 400.0f;
+    return layout().size().y > 0.0f && scroll().max().y - scroll().position().y < 400.0f;
 }
 
 void CatalogResultsWidget::show(const CatalogPageState& state) {
@@ -123,7 +133,7 @@ void CatalogResultsWidget::show(const CatalogPageState& state) {
         m_singleton_playlists = nullptr;
         m_page = state.page;
         m_shelf_count = 0;
-        m_rows->scroll().seek_to({0.0f, 0.0f}, ScrollBehavior::Instant);
+        scroll().seek_to({0.0f, 0.0f}, ScrollBehavior::Instant);
     }
 
     rebuild();
@@ -144,18 +154,16 @@ void CatalogResultsWidget::show(const CatalogPageState& state) {
         m_rows->remove(*loading);
     }
 
-    std::string status;
-
-    if (!state.error.empty()) {
-        status = state.error;
-    } else if (state.loading) {
-        if (state.page) status = "Loading...";
-    } else if (!state.page) {
-        status = "Type a query and press Enter.";
-    } else if (!m_page || std::ranges::none_of(m_page->shelves, [](const MusicShelf& shelf) { return !shelf.items.empty(); })) {
-        status = "No results found.";
+    auto status = state.error;
+    if (status.empty() && !state.loading) {
+        if (!m_page) {
+            status = "Type a query and press Enter.";
+        } else if (std::ranges::none_of(m_page->shelves, [](const MusicShelf& shelf) { return !shelf.items.empty(); })) {
+            status = "No results found.";
+        }
     }
 
+    m_loading->set_visible(state.loading && m_page && state.error.empty());
     m_status->set_text(std::move(status));
     m_status->set_visible(!m_status->empty());
 }

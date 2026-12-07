@@ -40,6 +40,7 @@ void QueueButtonWidget::apply_theme_defaults(const Theme& theme) {
             .border_color(theme.border_color);
     });
     style(StyleType::HOVER).background_color(theme.controls.hover_color);
+    style(StyleType::ACTIVE).background_color(theme.controls.hover_color);
 }
 
 PlayerBarOverlay::PlayerBarOverlay(

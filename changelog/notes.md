@@ -1,7 +1,20 @@
 # Unreleased
-- TrackList: improve feedback for removing a track
-- Playlist: improve feedback from creating and removing a playlist
+- **Navigation:** fixed and reworked the whole navigation design
+    - simplified profile widget (icon only)
+    - fixed being able to click on stuff behind the navigation bar
+    - fixed being able to hover tracks behind the channel selector
+    - fixed profile not closing properly after being opened
+
+- **Playlist:** a bunch of feedback and design improvements
+    - improve feedback from creating and removing a playlist
+    - redesign the whole control section
+    - move edit icon to controls
+
+- Session: log more errors
+- Sidebar: set width bounds to 10% min - 50% max
+- TrackList: improve feedback from removing a track
 - PlayerBarOverlay: allow user interaction with "random" and "repeat" without a loaded track
+- Playback: refresh the anonymous visitor id and retry direct audio once before falling back to ytdlp
 
 # v0.9.0
 - PlaylistOverlay: ensure virtual list size follows track count instead of updating at the end of the scroll

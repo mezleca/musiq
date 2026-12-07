@@ -15,7 +15,7 @@ MusiqButtonWidget::MusiqButtonWidget(std::string text, LayoutSize size) : Button
 
 void MusiqButtonWidget::apply_theme_defaults(const Theme& theme) {
     ButtonWidget::apply_theme_defaults(theme);
-    configure_all_styles([](Style& style) { style.font_size(14.0f); });
+    configure_all_styles([](Style& style) { style.font_size(15.0f); });
 }
 
 void MusiqDangerButtonWidget::apply_theme_defaults(const Theme& theme) {
@@ -23,7 +23,7 @@ void MusiqDangerButtonWidget::apply_theme_defaults(const Theme& theme) {
     style(StyleType::DEFAULT).background_color(theme.accent_color).color(rgb(255, 255, 255));
     style(StyleType::FOCUS).background_color(theme.accent_color).color(rgb(255, 255, 255));
     style(StyleType::HOVER).background_color(theme.accent_hover_color).color(rgb(255, 255, 255));
-    style(StyleType::ACTIVE).background_color(theme.accent_color).color(rgb(255, 255, 255));
+    style(StyleType::ACTIVE).background_color(theme.accent_hover_color).color(rgb(255, 255, 255));
 }
 
 MusiqIconButtonWidget::MusiqIconButtonWidget(std::string icon_path, float size, float icon_size)
@@ -46,7 +46,9 @@ void MusiqIconButtonWidget::apply_theme_defaults(const Theme& theme) {
             .border_radius(8.0f);
     });
 
-    style(StyleType::HOVER).background_color(m_selected ? theme.transparent : theme.controls.hover_color);
+    const auto hover = m_selected ? theme.transparent : theme.controls.hover_color;
+    style(StyleType::HOVER).background_color(hover);
+    style(StyleType::ACTIVE).background_color(hover);
     load_icon();
 
     style(StyleType::DISABLED).color(theme.text_secondary_color);

@@ -33,7 +33,6 @@ private:
     OptionsWidget* m_selected_option = nullptr;
     std::function<void(std::string_view)> m_navigate;
     std::function<void(MusicItem)> m_open_playlist;
-    std::function<void()> m_create_playlist;
     MediaMenu m_menu;
     std::string m_selected_id = "home";
 };

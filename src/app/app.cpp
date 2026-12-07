@@ -12,14 +12,74 @@
 #include <arbor/backends/opengl/texture-loader.hpp>
 #include <arbor/backends/sdl/backend.hpp>
 #include <arbor/layout/container.hpp>
-#include <memory>
-#include <utility>
+#include <algorithm>
 #include <cstdlib>
+#include <memory>
+#include <optional>
+#include <utility>
 
 static constexpr size_t MAX_PAGES = 8;
 
 using namespace ui;
 using namespace utils::media;
+
+class NavigationHistoryButton final : public MusiqIconButtonWidget {
+public:
+    explicit NavigationHistoryButton(std::string icon) : MusiqIconButtonWidget(std::move(icon), 36.0f) {
+        set_size({px(36), px(34)});
+    }
+
+protected:
+    void apply_theme_defaults(const Theme& theme) override {
+        MusiqIconButtonWidget::apply_theme_defaults(theme);
+        style(StyleType::HOVER).background_color(theme.transparent);
+        style(StyleType::ACTIVE).background_color(theme.transparent);
+    }
+};
+
+class ContentGradient final : public Container {
+public:
+    explicit ContentGradient(float height) : Container("content-gradient") {
+        set_layout({.size = {grow(), px(height)}, .in_flow = false});
+        set_input_mode(InputMode::None);
+    }
+
+    void set_color(std::optional<Color> color) {
+        if (m_target == color) return;
+
+        m_target = color;
+        const auto current = m_color.rgba();
+        if (color && current.w == 0.0f) {
+            const auto target = color->rgba();
+            m_color = rgba(target.x, target.y, target.z, 0.0f);
+        }
+
+        animator().cancel();
+        animator().animate().to(m_color, color.value_or(rgba(current.x, current.y, current.z, 0.0f)), {0.22f});
+    }
+
+protected:
+    void on_update(float) override {
+        if (m_painted_color == m_color) return;
+
+        m_painted_color = m_color;
+        const auto color = m_color.rgba();
+        const auto background = gradient(
+            GradientType::Linear,
+            {{0.0f, m_color},
+             {0.32f, rgba(color.x, color.y, color.z, color.w * 0.7f)},
+             {0.68f, rgba(color.x, color.y, color.z, color.w * 0.22f)},
+             {1.0f, rgba(color.x, color.y, color.z, 0.0f)}},
+            {0.0f, 0.0f}, {0.0f, 1.0f}
+        );
+        configure_all_styles([&background](Style& style) { style.background_color(background); });
+    }
+
+private:
+    std::optional<Color> m_target;
+    Color m_color = rgba(0, 0, 0, 0);
+    Color m_painted_color = m_color;
+};
 
 static RuntimeConfig make_runtime_config() {
     return {
@@ -57,8 +117,9 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
     auto& content = main.add<Container>("content", StackDirection::Vertical);
     content.set_size({grow(), grow()});
 
-    build_navigation(content);
+    m_content_gradient = &content.add<ContentGradient>(PlaylistOverlay::NavigationGradientHeight);
     build_pages(content);
+    build_navigation(content);
     build_player();
     m_playback.on_queue_change([this] {
         m_queue_overlay->refresh(true);
@@ -102,14 +163,26 @@ void MusiqApp::apply_fonts() {
 }
 
 void MusiqApp::build_navigation(Container& content) {
-    auto& navigation = content.add<Container>("navigation", StackDirection::Horizontal);
-
-    navigation.set_size({grow(), px(80)});
+    auto& navigation = content.add<Widget>("navigation", StackDirection::Horizontal);
+    m_navigation = &navigation;
+    navigation.set_layout({.size = {grow(), px(NavigationHeight)}, .in_flow = false});
     navigation.set_content_alignment(Anchor::CenterLeft);
     navigation.set_spacing(8.0f);
-    navigation.configure_all_styles([](Style& style) { style.padding({16.0f}); });
+    navigation.configure_all_styles([](Style& style) { style.padding({16.0f, 8.0f}).blur(15.0f); });
+    navigation.on_event([](UiEvent& event) {
+        if (event.type != EventType::Scroll && contains(EventMask::Pointer, event_mask(event.type))) {
+            event.stop_propagation();
+        }
+    });
 
-    m_back = &navigation.add<MusiqIconButtonWidget>("icons/chevron-left.svg", 36.0f);
+    auto& history = navigation.add<Container>("history", StackDirection::Horizontal);
+    history.set_size({fit(), fit()});
+    history.set_content_alignment(Anchor::CenterLeft);
+    history.set_spacing(8.0f);
+    const auto& theme = m_surface.theme();
+    history.configure_all_styles([&theme](Style& style) { style_navigation_control(style, theme); });
+
+    m_back = &history.add<NavigationHistoryButton>("icons/chevron-left.svg");
     m_back->set_enabled(false);
     m_back->on_click([this] {
         if (m_history.back()) {
@@ -117,7 +190,7 @@ void MusiqApp::build_navigation(Container& content) {
         }
     });
 
-    m_forward = &navigation.add<MusiqIconButtonWidget>("icons/chevron-right.svg", 36.0f);
+    m_forward = &history.add<NavigationHistoryButton>("icons/chevron-right.svg");
     m_forward->set_enabled(false);
     m_forward->on_click([this] {
         if (m_history.forward()) {
@@ -125,18 +198,56 @@ void MusiqApp::build_navigation(Container& content) {
         }
     });
 
+    auto center_width = grow(4);
+    center_width.maximum = px(800);
     m_search_bar = &navigation.add<SearchBarWidget>(
         [this](std::string query) { submit_search(std::move(query)); },
         [this](std::string query) { m_catalog.suggest(std::move(query)); }
     );
+    m_search_bar->set_size({center_width, fit()});
 
     m_navigation_title = &navigation.add<MusiqText>("", FontWeight::Bold, 22.0f);
-    m_navigation_title->set_size({{px(0), px(800)}, fit()});
-    m_navigation_title->set_alignment({0.0f, 0.5f});
+    m_navigation_title->set_layout({
+        .size = {fit(), fit()},
+        .placement = {.anchor = Anchor::Center, .origin = Anchor::Center, .offset = {}},
+        .in_flow = false,
+    });
+    m_navigation_title->set_alignment({0.5f, 0.5f});
     m_navigation_title->set_visible(false);
 
     navigation.add<Container>("profile-spacer").set_size({grow(), px(1)});
     m_profile = &navigation.add<UserProfileWidget>([this] { sign_in(); }, [this] { choose_channel(); });
+    m_profile->on_event(EventType::PointerDown, [this](UiEvent& event) {
+        if (event.button != PointerButton::Left || !m_channel_picker->visible()) return;
+
+        // consume the press before the native popup dismisses it and the release becomes a new click
+        m_channel_picker->close_popup();
+        event.prevent_default();
+        event.stop_propagation();
+    });
+}
+
+void MusiqApp::update_navigation_appearance() {
+    const auto scroll_y = m_current_page->scroll().position().y / dpi_scale();
+    auto background_target = m_current_page == m_settings_overlay ? SettingsOverlay::NavigationBackgroundTarget
+                                                                  : CatalogResultsWidget::NavigationBackgroundTarget;
+
+    if (const auto* playlist = dynamic_cast<const PlaylistOverlay*>(m_current_page)) {
+        background_target = PlaylistOverlay::NavigationBackgroundTarget;
+        m_content_gradient->set_color(playlist->gradient_color());
+        const auto fade = std::clamp(scroll_y / PlaylistOverlay::NavigationGradientHeight, 0.0f, 1.0f);
+        m_content_gradient->set_opacity(1.0f - fade, {0.0f});
+    } else {
+        m_content_gradient->set_color(std::nullopt);
+    }
+
+    set_navigation_background_opacity(std::clamp(scroll_y / background_target, 0.0f, 1.0f));
+}
+
+void MusiqApp::set_navigation_background_opacity(float opacity) {
+    const auto color = m_surface.theme().background_color.rgba();
+    const auto background = rgba(color.x, color.y, color.z, color.w * opacity);
+    m_navigation->configure_all_styles([&background](Style& style) { style.background_color(background); });
 }
 
 void MusiqApp::build_pages(Container& content) {
@@ -445,6 +556,7 @@ void MusiqApp::initialize() {
             update_shortcuts();
             update_catalog();
             update_playback();
+            update_navigation_appearance();
 
             m_surface.update(ImGui::GetIO().DeltaTime);
             m_surface.draw();

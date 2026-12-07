@@ -12,8 +12,8 @@ class ThumbnailCache;
 class PlaybackController;
 class MediaCoverWidget;
 class MusiqText;
-class MusiqButtonWidget;
 class MusiqIconButtonWidget;
+class SpinnerWidget;
 
 struct PlaylistTrackReveal {
     std::string video_id;
@@ -23,6 +23,9 @@ struct PlaylistTrackReveal {
 
 class PlaylistOverlay final : public ui::Container {
 public:
+    static constexpr float NavigationGradientHeight = 400.0f;
+    static constexpr float NavigationBackgroundTarget = NavigationGradientHeight - 20.0f;
+
     explicit PlaylistOverlay(
         MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback,
         std::function<void(const MusicPlaylist&)> edit_playlist = {}, MediaMenu menu = {},
@@ -36,6 +39,7 @@ public:
     PlaylistChange poll();
     void update_playback();
     bool editable() const;
+    ui::Color gradient_color() const;
     void show_action_error(std::string message);
     void reveal_track(const MusicItem& track, ui::ScrollBehavior behavior);
     const MusicPlaylist& playlist() const {
@@ -48,8 +52,8 @@ protected:
 
 private:
     void refresh();
+    void refresh_recommendations();
     void refresh_track_count();
-    void update_backdrop();
     void play(std::size_t start);
 
     MusicItem m_item;
@@ -57,21 +61,19 @@ private:
     PlaybackController& m_playback;
     PlaylistBrowser m_browser;
     std::optional<PlaylistTrackReveal> m_track_reveal;
-    ui::Container* m_header;
-    ui::Container* m_backdrop;
-    std::optional<ui::Color> m_cover_accent;
+    ui::Container* m_controls;
     MediaCoverWidget* m_cover;
     MusiqText* m_title;
     MusiqText* m_author;
     MusiqText* m_details;
     MusiqText* m_description;
     MusiqText* m_status;
+    SpinnerWidget* m_loading;
     MusiqIconButtonWidget* m_play;
     MusiqIconButtonWidget* m_edit;
     TrackList* m_tracks;
     ui::Container* m_recommended_section;
     MusiqText* m_recommended_status;
     TrackList* m_recommended_tracks;
-    std::function<void(const MusicPlaylist&)> m_edit_playlist;
     MediaMenu m_menu;
 };

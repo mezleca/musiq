@@ -1,6 +1,21 @@
 #include "theme.hpp"
 
+#include <arbor/style/style.hpp>
+
 using namespace ui;
+
+Color navigation_control_background(const Color& background, float opacity) {
+    const auto color = background.rgba();
+    return rgba(color.x, color.y, color.z, color.w * opacity);
+}
+
+void style_navigation_control(Style& style, const Theme& theme) {
+    style.padding({8.0f, 6.0f})
+        .background_color(navigation_control_background(theme.background_secondary_color))
+        .border(BorderEdge{1.0f, BorderType::Solid})
+        .border_color(theme.border_color)
+        .border_radius(theme.controls.rounding);
+}
 
 Theme musiq_theme() {
     Theme theme;
@@ -26,7 +41,7 @@ Theme musiq_theme() {
     theme.button_active_color = rgb(40, 40, 40);
     theme.controls.background_color = rgb(33, 33, 33);
     theme.controls.hover_color = rgb(45, 45, 45);
-    theme.controls.active_color = rgb(55, 55, 55);
+    theme.controls.active_color = theme.controls.hover_color;
     theme.controls.border_color = theme.border_color;
     theme.controls.mark_color = theme.accent_color;
     theme.controls.rounding = 4.0f;

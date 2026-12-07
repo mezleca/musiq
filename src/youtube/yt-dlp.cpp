@@ -71,7 +71,10 @@ static YoutubeResult<AudioSource> read_source(asio::io_context& io, process::pop
         }
     }
 
-    return AudioSource{data.at("url").get<std::string>(), std::move(user_agent), data.at("filesize").get<std::int64_t>()};
+    const auto protocol = data.value("protocol", std::string{});
+    const bool hls = protocol == "m3u8" || protocol == "m3u8_native";
+    const auto size = hls ? 0 : data.at("filesize").get<std::int64_t>();
+    return AudioSource{data.at("url").get<std::string>(), std::move(user_agent), size, hls};
 }
 
 YoutubeResult<AudioSource>
@@ -87,7 +90,8 @@ dlp::resolve(const YoutubeMusicSession& session, const std::string& video_id, co
             io, process::filesystem::path(tools.executable.native()),
             {"--ignore-config", "--no-warnings", "--no-playlist", "--socket-timeout", "10", "--retries", "1",
              "--extractor-retries", "1", "--js-runtimes", runtime, "--config-locations", "-", "--format",
-             "bestaudio[protocol=https][filesize>0]", "--dump-single-json", "https://www.youtube.com/watch?v=" + video_id}
+             "bestaudio[protocol=https][filesize>0]/bestaudio[protocol=m3u8_native]/bestaudio[protocol=m3u8]",
+             "--dump-single-json", "https://www.youtube.com/watch?v=" + video_id}
         );
         const auto config = authentication_config(session);
         asio::write(child.get_stdin(), asio::buffer(config));

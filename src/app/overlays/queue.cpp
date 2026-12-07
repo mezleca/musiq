@@ -1,4 +1,5 @@
 #include "queue.hpp"
+#include "../widgets/spinner.hpp"
 #include "../widgets/button.hpp"
 #include "../widgets/catalog-card.hpp"
 #include "../widgets/text.hpp"
@@ -23,7 +24,7 @@ protected:
             style.background_color(theme.accent_color).color(rgb(255, 255, 255)).border_radius(20.0f);
         });
         style(StyleType::HOVER).background_color(theme.accent_hover_color);
-        style(StyleType::ACTIVE).background_color(theme.accent_color);
+        style(StyleType::ACTIVE).background_color(theme.accent_hover_color);
     }
 };
 
@@ -43,6 +44,10 @@ QueueOverlay::QueueOverlay(PlaybackController& playback, ThumbnailCache& thumbna
     close.on_click([this] { set_visible(false); });
 
     m_status = &panel.add<MusiqText>("");
+    m_loading = &panel.add<SpinnerWidget>();
+
+    m_loading->set_size({grow(), px(24)});
+    m_loading->set_visible(false);
 
     m_tracks = &panel.add<TrackList>();
     m_tracks->set_size({grow(), grow()});
@@ -118,17 +123,15 @@ void QueueOverlay::refresh(bool entries_changed) {
         m_tracks->set_items(entries.size() + 1);
     }
 
-    std::string status;
-    if (!m_playback.error().empty()) {
-        status = m_playback.error();
-    } else if (m_playback.loading()) {
-        status = "Loading tracks...";
-    } else if (entries.empty()) {
-        status = "The queue is empty.";
-    } else {
-        status = std::format("{} tracks", entries.size());
+    auto status = m_playback.error();
+    const bool loading = status.empty() && m_playback.loading();
+    if (status.empty() && !loading) {
+        status = entries.empty() ? "The queue is empty." : std::format("{} tracks", entries.size());
     }
+
+    m_loading->set_visible(loading);
     m_status->set_text(std::move(status));
+    m_status->set_visible(!loading);
 
     if (m_more) {
         m_more->set_enabled(current && !m_playback.page_loading());

@@ -25,6 +25,7 @@ protected:
 private:
     ThumbnailCache& m_thumbnails;
     std::string m_url;
+    std::optional<ui::Color> m_accent;
     std::shared_ptr<ThumbnailRequest> m_download;
     const float m_size;
     const bool m_preserve_aspect;

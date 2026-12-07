@@ -34,11 +34,12 @@ void MediaCoverWidget::set_thumbnails(std::span<const MusicThumbnail> thumbnails
     if (m_url.empty()) {
         set_texture(nullptr);
         m_has_texture = false;
+        m_accent.reset();
     }
 }
 
 std::optional<Color> MediaCoverWidget::accent() const {
-    return m_thumbnails.accent(m_url);
+    return m_accent;
 }
 
 void MediaCoverWidget::apply_theme_defaults(const Theme& theme) {
@@ -77,6 +78,7 @@ void MediaCoverWidget::draw_before() {
     }
 
     m_has_texture = static_cast<bool>(image);
+    m_accent = m_thumbnails.accent(m_url);
     set_texture(std::move(image));
     m_loaded = true;
 }

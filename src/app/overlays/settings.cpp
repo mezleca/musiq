@@ -1,4 +1,5 @@
 #include "settings.hpp"
+#include "../theme.hpp"
 #include "../widgets/text.hpp"
 #include "../widgets/button.hpp"
 #include "../widgets/slider.hpp"
@@ -96,6 +97,7 @@ SettingsOverlay::SettingsOverlay(
     }
 
     m_status = &add<MusiqText>("Changes are saved automatically.");
+    m_status->configure_all_styles([](Style& style) { style.margin_top(NavigationHeight); });
 
     auto& appearance = add<SettingsSectionWidget>("appearance");
     appearance.add<MusiqText>("Appearance", FontWeight::Bold, 22.0f);
@@ -106,12 +108,14 @@ SettingsOverlay::SettingsOverlay(
     scale_row.set_size({grow(), fit()});
     scale_row.set_spacing(12.0f);
     scale_row.set_content_alignment(Anchor::CenterLeft);
+
     auto& scale = scale_row.add<MusiqSliderWidget>(m_interface_scale);
+    auto& scale_text = scale_row.add<MusiqText>(std::format("{:.2f}x", m_interface_scale));
+
     scale.set_range(0.75, 1.5);
     scale.set_commit_on_release(true);
-    m_scale_text = &scale_row.add<MusiqText>(std::format("{:.2f}x", m_interface_scale));
-    scale.on_change([this] {
-        m_scale_text->set_text(std::format("{:.2f}x", m_interface_scale));
+    scale.on_change([this, &scale_text] {
+        scale_text.set_text(std::format("{:.2f}x", m_interface_scale));
         save_scale();
     });
 
@@ -128,9 +132,11 @@ SettingsOverlay::SettingsOverlay(
     }
 
     auto& main_font = appearance.add<DropdownWidget>(m_main_font, std::move(main_options), "Main font");
+    auto& fallback_font = appearance.add<DropdownWidget>(m_fallback_font, std::move(fallback_options), "Fallback font");
+
     main_font.set_size({grow(), fit()});
     main_font.on_select([this] { save_fonts(); });
-    auto& fallback_font = appearance.add<DropdownWidget>(m_fallback_font, std::move(fallback_options), "Fallback font");
+
     fallback_font.set_size({grow(), fit()});
     fallback_font.on_select([this] { save_fonts(); });
 
@@ -142,8 +148,10 @@ SettingsOverlay::SettingsOverlay(
     row.set_size({grow(), fit()});
     row.set_spacing(12.0f);
     row.set_content_alignment(Anchor::CenterLeft);
+
     auto& volume = row.add<MusiqSliderWidget>(m_volume);
     m_volume_text = &row.add<MusiqText>(std::format("{}%", static_cast<int>(m_volume)));
+
     volume.on_change([this] { save_volume(); });
 
     auto& playback = add<SettingsSectionWidget>("playback");
@@ -292,9 +300,8 @@ void SettingsOverlay::save_scale() {
 void SettingsOverlay::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
-    configure_all_styles([&theme](Style& style) {
+    configure_all_styles([](Style& style) {
         style.padding({12.0f, 16.0f});
-        style.background_color(theme.background_color);
         style.border_radius(0.0f);
     });
 }

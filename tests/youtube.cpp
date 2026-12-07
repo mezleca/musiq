@@ -6,6 +6,7 @@
 #include "../src/youtube/queue.hpp"
 #include "../src/youtube/schema/player.hpp"
 #include "../src/youtube/session.hpp"
+#include "../src/youtube/stream.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
@@ -146,6 +147,19 @@ TEST_CASE("authenticated account selection flow", "[youtube][endpoint]") {
     REQUIRE(session.user());
     REQUIRE(session.user()->name == "Local User");
     REQUIRE(session.identities().size() == 1);
+}
+
+TEST_CASE("direct playback refreshes a rejected visitor before falling back", "[youtube][endpoint]") {
+    auto config = test_config();
+    config.web_url += "/visitor-recovery";
+    const YoutubeMusicSession session;
+    YoutubeMediaStream stream(std::move(config));
+    stream.warm_up();
+
+    const auto audio = stream.resolve(session, "visitor-recovery");
+    REQUIRE(audio);
+    CHECK(audio->url == "https://example.com/direct-audio");
+    CHECK(audio->size == 1234);
 }
 
 TEST_CASE("authenticated playlist read and continuation flow", "[youtube][endpoint]") {
