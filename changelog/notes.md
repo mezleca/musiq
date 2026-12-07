@@ -1,3 +1,8 @@
+# Unreleased
+- TrackList: improve feedback for removing a track
+- Playlist: improve feedback from creating and removing a playlist
+- PlayerBarOverlay: allow user interaction with "random" and "repeat" without a loaded track
+
 # v0.9.0
 - PlaylistOverlay: ensure virtual list size follows track count instead of updating at the end of the scroll
 - Playlist: added "Save to Library" option (context menu)
