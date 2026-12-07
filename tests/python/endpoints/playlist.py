@@ -56,7 +56,11 @@ class PlaylistEndpoint(Endpoint):
         if request.get("playlistId") != "PLlocal-created":
             return False
 
-        if request.get("actions") == [{
+        actions = request.get("actions")
+        if not isinstance(actions, list) or not all(isinstance(action, dict) for action in actions):
+            return False
+
+        if actions == [{
             "action": "ACTION_REMOVE_CUSTOM_THUMBNAIL",
             "deletedCustomThumbnail": {
                 "name": "studio_square_thumbnail",
@@ -65,28 +69,33 @@ class PlaylistEndpoint(Endpoint):
         }]:
             return True
 
-        for action in request.get("actions", []):
+        for action in actions:
             kind = action.get("action")
             if kind == "ACTION_ADD_VIDEO" and action.get("addedVideoId") == "video-id":
                 return True
             if kind == "ACTION_REMOVE_VIDEO" and action.get("removedVideoId") == "video-id" and action.get("setVideoId") == "set-video-id":
                 return True
-            if kind == "ACTION_SET_PLAYLIST_NAME" and action.get("playlistName") == "Renamed playlist":
-                continue
-            if kind == "ACTION_SET_PLAYLIST_DESCRIPTION" and action.get("playlistDescription") == "Local description":
-                continue
-            if kind == "ACTION_SET_PLAYLIST_PRIVACY" and action.get("playlistPrivacy") == "PUBLIC":
-                continue
-            if kind == "ACTION_SET_CUSTOM_THUMBNAIL" and action.get("addedCustomThumbnail", {}).get("playlistScottyEncryptedBlobId") == "local-blob":
-                continue
 
-        actions = {action.get("action") for action in request.get("actions", [])}
-        return actions == {
-            "ACTION_SET_PLAYLIST_NAME",
-            "ACTION_SET_PLAYLIST_DESCRIPTION",
-            "ACTION_SET_PLAYLIST_PRIVACY",
-            "ACTION_SET_CUSTOM_THUMBNAIL",
+        required = {
+            "ACTION_SET_PLAYLIST_NAME": ("playlistName", "Renamed playlist"),
+            "ACTION_SET_PLAYLIST_DESCRIPTION": ("playlistDescription", "Local description"),
+            "ACTION_SET_PLAYLIST_PRIVACY": ("playlistPrivacy", "PUBLIC"),
+            "ACTION_SET_CUSTOM_THUMBNAIL": ("playlistScottyEncryptedBlobId", "local-blob"),
         }
+        validated = set()
+        for action in actions:
+            kind = action.get("action")
+            if not isinstance(kind, str) or kind not in required:
+                return False
+
+            fields = action.get("addedCustomThumbnail") if kind == "ACTION_SET_CUSTOM_THUMBNAIL" else action
+            field, expected = required[kind]
+            if not isinstance(fields, dict) or fields.get(field) != expected:
+                return False
+
+            validated.add(kind)
+
+        return validated == required.keys()
 
 ENDPOINTS = (
     PlaylistLibraryEndpoint("POST", "/youtubei/v1/like/like", "playlist-library.json"),
