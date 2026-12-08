@@ -1,4 +1,4 @@
-# Unreleased
+# v0.10.0
 - **Navigation:**
     - reworked profile widget (icon only)
     - fixed being able to click behind the navigation bar
