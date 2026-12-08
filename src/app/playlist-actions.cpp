@@ -242,26 +242,13 @@ void MusiqApp::set_playlist_saved(MusicItem item, bool saved) {
     );
 }
 
-MediaMenu MusiqApp::media_menu_handler() {
-    return [this](const MusicItem& item, MediaMenuContext context, ImVec2 position) {
-        auto items = media_menu(item, context);
-        if (items.empty()) {
-            return false;
-        }
-
-        m_context_menu->set_items(std::move(items));
-        m_context_menu->open_at(position, context.active_track);
-        return true;
-    };
-}
-
 ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext context) {
     ContextMenuItems items;
     const bool signed_in = m_session.youtube().user().has_value();
 
-    if (is_playlist_card(item)) {
+    if (is_playlist_destination(item.endpoint)) {
         const bool album = is_album(item.endpoint);
-        add_menu_action(items, album ? "Open album" : "Open playlist", [this, item] { open_playlist(item); });
+        add_menu_action(items, album ? "Open album" : "Open playlist", [this, item] { m_media_actions.open(item); });
         if (!signed_in || is_liked_music_playlist(item.endpoint.browse_id)) return items;
 
         const auto view = m_playlists.find(item.endpoint.browse_id);
@@ -311,6 +298,13 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
         add_menu_action(items, "Add to queue", [this, track] { m_playback.queue().append(*track); });
     } else if (context.queue_entry_id != 0) {
         add_menu_action(items, "Remove from queue", [this, id = context.queue_entry_id] { m_playback.remove(id); });
+    }
+
+    if (const auto* release = media_album(item)) {
+        MusicItem album;
+        album.title = release->text;
+        album.endpoint = release->endpoint;
+        add_menu_action(items, "Open album", [this, album = std::move(album)] { m_media_actions.open(album); });
     }
 
     if (context.active_track) {

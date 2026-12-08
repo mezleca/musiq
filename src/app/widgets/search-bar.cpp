@@ -37,7 +37,7 @@ protected:
 
         frame().set_size({grow(), grow()});
         frame().set_spacing(12.0f);
-        frame().configure_all_styles([&theme](Style& style) { style_navigation_control(style, theme); });
+        frame().configure_all_styles([&theme](Style& style) { MusiqTheme::style_navigation_control(style, theme); });
 
         frame().style(StyleType::FOCUS).border_color(theme.accent_color);
         frame().style(StyleType::ACTIVE).border_color(theme.accent_color);
@@ -69,7 +69,7 @@ protected:
         LayerContainer::apply_theme_defaults(theme);
         configure_all_styles([&theme](Style& style) {
             style.padding({8.0f});
-            style.background_color(navigation_control_background(theme.background_secondary_color));
+            style.background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
             style.border_radius(theme.controls.rounding);
             style.border_thickness(1.0f);
             style.border_color(theme.border_color);

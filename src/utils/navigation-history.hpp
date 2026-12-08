@@ -9,6 +9,7 @@
 struct NavigationRoute {
     std::string page = "home";
     std::string query;
+    std::string params{};
 
     bool operator==(const NavigationRoute&) const = default;
 };

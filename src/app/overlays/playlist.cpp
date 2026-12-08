@@ -40,12 +40,67 @@ protected:
     }
 };
 
+class playlistDescriptionWidget final : public Container {
+public:
+    playlistDescriptionWidget() : Container("description", StackDirection::Vertical) {
+        set_size({grow(), fit()});
+        set_spacing(4.0f);
+        set_visible(false);
+
+        m_text = &add<MusiqText>("", FontWeight::Regular, FontSize);
+        m_text->set_wrap_available();
+        m_text->configure_all_styles([](Style& style) { style.overflow(Overflow::Clip); });
+
+        m_more = &add<musiqLinkText>("More");
+        m_more->set_visible(false);
+        expand(false);
+    }
+
+    void set_text(const std::string& text) {
+        if (m_text->text() == text) return;
+
+        m_text->set_text(text);
+        set_visible(!text.empty());
+        expand(false);
+    }
+
+protected:
+    void event(UiEvent& event) override {
+        if (event.type == EventType::Click && event.target == m_more) {
+            event.stop_propagation();
+            expand(!m_expanded);
+        }
+    }
+
+    void draw_children() override {
+        Container::draw_children();
+        m_more->set_visible(m_expanded || m_text->text_overflows());
+    }
+
+private:
+    void expand(bool expanded) {
+        m_expanded = expanded;
+        auto height = fit();
+        if (!expanded) height.maximum = px(PreviewHeight);
+
+        m_text->set_size({grow(), height});
+        m_text->set_overflow(expanded ? TextOverflow::Clip : TextOverflow::Ellipsis);
+        m_more->set_text(expanded ? "Less" : "More");
+    }
+
+    static constexpr float FontSize = 16.0f;
+    static constexpr float PreviewHeight = FontSize + 1.0f;
+    MusiqText* m_text;
+    MusiqText* m_more;
+    bool m_expanded = false;
+};
+
 PlaylistOverlay::PlaylistOverlay(
-    MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback,
-    std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenu menu, TrackList::PendingLookup pending_track
+    MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
+    std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu, TrackList::PendingLookup pending_track
 )
     : Container("playlist", StackDirection::Vertical), m_item(std::move(item)), m_thumbnails(thumbnails), m_playback(playback),
-      m_menu(std::move(menu)) {
+      m_menu(menu) {
     set_type_name("PlaylistOverlay");
     set_size({grow(), grow()});
     set_spacing(PlaylistSpacing);
@@ -56,31 +111,33 @@ PlaylistOverlay::PlaylistOverlay(
     header.set_size({grow(), fit()});
     header.set_spacing(20.0f);
     header.set_content_alignment(Anchor::TopLeft);
-    header.configure_all_styles([](Style& style) { style.padding({20.0f, NavigationHeight + 8.0f, 20.0f, 0.0f}); });
+    header.configure_all_styles([](Style& style) { style.padding({20.0f, 8.0f, 20.0f, 0.0f}); });
     m_cover = &header.add<MediaCoverWidget>(m_thumbnails, 208.0f, m_item.thumbnails, true);
 
     auto& details = header.add<Container>("info", StackDirection::Vertical);
     details.set_size({grow(), grow()});
-    details.set_spacing(8.0f);
 
     auto& metadata = details.add<Container>("metadata", StackDirection::Vertical);
-    metadata.set_size({grow(), grow()});
+    metadata.set_size({grow(), fit()});
     metadata.set_spacing(8.0f);
     m_title = &metadata.add<MusiqText>(m_item.title, FontWeight::Bold, 30.0f);
     m_author = &metadata.add<MusiqText>(media_artist(m_item));
     m_details = &metadata.add<MusiqText>("");
-    m_description = &metadata.add<MusiqText>("");
+    m_description = &metadata.add<playlistDescriptionWidget>();
 
-    for (auto* text : {m_title, m_author, m_details, m_description}) {
+    for (auto* text : {m_title, m_author, m_details}) {
         text->set_size({grow(), fit()});
         text->set_overflow(TextOverflow::Ellipsis);
     }
+
+    // the spacer consumes spare cover height without constraining an expanded description
+    details.add<Container>("controls-spacer").set_size({grow(), grow()});
 
     auto& controls = details.add<Container>("controls", StackDirection::Horizontal);
     m_controls = &controls;
     controls.set_size({grow(), fit()});
     controls.set_spacing(8.0f);
-    controls.configure_all_styles([](Style& style) { style.padding_bottom(5.0f); });
+    controls.configure_all_styles([](Style& style) { style.padding({0.0f, 8.0f, 0.0f, 5.0f}); });
     controls.set_enabled(false);
     controls.set_opacity(0.0f, {0.0f});
 
@@ -106,7 +163,7 @@ PlaylistOverlay::PlaylistOverlay(
     m_loading->set_size({grow(), px(24)});
     m_loading->set_visible(false);
 
-    m_tracks = &add<TrackList>();
+    m_tracks = &add<TrackList>(links);
     m_tracks->set_size({grow(), fit()});
     m_tracks->set_scrollable(false);
     m_tracks->set_item_height(TrackHeight);
@@ -131,13 +188,14 @@ PlaylistOverlay::PlaylistOverlay(
         const auto& item = playlist.tracks[index];
         auto& card = m_tracks->add_track(index, item, m_thumbnails, false, index + 1);
         card.on_click([this, index] { play(index); });
-        if (m_menu) {
-            attach_context_menu(card, [this, index](ImVec2 position) {
-                const auto& current = m_browser.playlist();
-                if (index >= current.tracks.size()) return false;
-                return m_menu(current.tracks[index], {.playlist_id = editable() ? current.id : std::string_view{}}, position);
-            });
-        }
+        attach_context_menu(card, [this, index](ImVec2 position) {
+            const auto& current = m_browser.playlist();
+            if (index >= current.tracks.size()) return false;
+
+            return m_menu.open_media_menu(
+                current.tracks[index], {.playlist_id = editable() ? current.id : std::string_view{}}, position
+            );
+        });
 
         return card;
     });
@@ -150,7 +208,7 @@ PlaylistOverlay::PlaylistOverlay(
     recommended_title.configure_all_styles([](Style& style) { style.padding({8.0f, 0.0f}); });
 
     m_recommended_status = &m_recommended_section->add<MusiqText>("");
-    m_recommended_tracks = &m_recommended_section->add<TrackList>();
+    m_recommended_tracks = &m_recommended_section->add<TrackList>(links);
     m_recommended_tracks->set_size({grow(), fit()});
     m_recommended_tracks->set_scrollable(false);
     m_recommended_tracks->set_item_height(TrackHeight);
@@ -164,13 +222,10 @@ PlaylistOverlay::PlaylistOverlay(
         auto& card = m_recommended_tracks->add_track(index, item, m_thumbnails);
         card.on_click([this, index] { m_playback.play(m_browser.recommendations()[index]); });
 
-        if (m_menu) {
-            attach_context_menu(card, [this, index](ImVec2 position) {
-                const auto& recommendations = m_browser.recommendations();
-                if (index >= recommendations.size()) return false;
-                return m_menu(recommendations[index], {}, position);
-            });
-        }
+        attach_context_menu(card, [this, index](ImVec2 position) {
+            const auto& recommendations = m_browser.recommendations();
+            return index < recommendations.size() && m_menu.open_media_menu(recommendations[index], {}, position);
+        });
 
         return card;
     });
@@ -336,7 +391,6 @@ void PlaylistOverlay::refresh() {
 
     m_author->set_visible(!m_author->empty());
     m_details->set_visible(!m_details->empty());
-    m_description->set_visible(!m_description->empty());
 
     m_play->set_enabled(!playlist.tracks.empty());
     m_edit->set_visible(editable());
@@ -376,6 +430,6 @@ void PlaylistOverlay::apply_theme_defaults(const Theme& theme) {
     });
 
     m_recommended_section->configure_all_styles([](Style& style) {
-        style.margin({0.0f, 20.0f, 0.0f, 24.0f}).padding({12.0f, 0.0f});
+        style.margin({0.0f, 20.0f, 0.0f, 24.0f}).padding({12.0f, 0.0f, 12.0f, 10.0f});
     });
 }

@@ -10,7 +10,7 @@
 struct MusicItem;
 
 struct MediaMenuContext {
-    std::string_view playlist_id;
+    std::string_view playlist_id{};
     std::uint64_t queue_entry_id = 0;
     bool library_entry = false;
     bool active_track = false;
@@ -26,7 +26,12 @@ private:
     bool m_above = false;
 };
 
-using MediaMenu = std::function<bool(const MusicItem&, MediaMenuContext, ImVec2)>;
+class MediaMenuHandler {
+public:
+    virtual ~MediaMenuHandler() = default;
+    virtual bool open_media_menu(const MusicItem& item, MediaMenuContext context, ImVec2 position) = 0;
+};
+
 using OpenMenu = std::function<bool(ImVec2)>;
 
 void add_menu_action(ui::ContextMenuItems& items, std::string label, std::function<void()> run);

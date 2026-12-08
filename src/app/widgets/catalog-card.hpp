@@ -6,10 +6,14 @@
 
 struct MusicItem;
 class ThumbnailCache;
+class MediaLinkHandler;
+class PlaybackController;
 
 class MediaCardWidget final : public MusiqButtonWidget {
 public:
-    MediaCardWidget(const MusicItem& item, ThumbnailCache& thumbnails, bool loading = false, std::size_t number = 0);
+    MediaCardWidget(
+        const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool loading = false, std::size_t number = 0
+    );
     void set_selected(bool selected);
 
 protected:
@@ -23,7 +27,8 @@ private:
 class CatalogTileWidget final : public MusiqButtonWidget {
 public:
     explicit CatalogTileWidget(
-        const MusicItem& item, ThumbnailCache& thumbnails, OpenMenu menu = {}, std::function<void()> play = {}
+        const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu,
+        PlaybackController& playback
     );
 
 protected:

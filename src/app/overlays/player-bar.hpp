@@ -13,6 +13,9 @@ class PlaybackController;
 class MpvPlayer;
 class SpinnerWidget;
 class MusiqSliderWidget;
+class MediaLinkHandler;
+class mediaBylineWidget;
+struct MusicItem;
 
 class QueueButtonWidget final : public MusiqIconButtonWidget {
 public:
@@ -26,7 +29,7 @@ class PlayerBarOverlay final : public ui::Container {
 public:
     PlayerBarOverlay(
         ThumbnailCache& thumbnails, MpvPlayer& player, PlaybackController& playback, std::function<void(int)> volume_changed,
-        MediaMenu menu = {}
+        MediaLinkHandler& links, MediaMenuHandler& menu
     );
     void refresh();
     void set_volume(int volume) {
@@ -40,7 +43,7 @@ private:
     MpvPlayer& m_player;
     PlaybackController& m_playback;
     MusiqText* m_title;
-    MusiqText* m_artist;
+    mediaBylineWidget* m_byline;
     MusiqText* m_duration;
     MusiqText* m_position;
     MusiqText* m_status;

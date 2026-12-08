@@ -14,6 +14,7 @@ public:
 
     // returns details and one track page, further pages are fetched explicitly through more()
     YoutubeResult<MusicPlaylist> get(std::string_view playlist_id, const MusicRequestOptions& options = {}) const;
+    YoutubeResult<MusicPlaylist> get_album(const MusicBrowseRequest& request, const MusicRequestOptions& options = {}) const;
     YoutubeResult<MusicPlaylistPage> more(const MusicContinuation& continuation) const;
     YoutubeResult<MusicPlaylistRecommendations>
     recommendations(std::string_view playlist_id, const MusicContinuation& continuation) const;
@@ -32,5 +33,7 @@ public:
     update(const MusicPlaylistUpdateRequest& request, const MusicRequestOptions& options = {}) const;
 
 private:
+    YoutubeResult<MusicPlaylist>
+    read(std::string_view kind, std::string_view id, json body, const MusicRequestOptions& options) const;
     const YoutubeMusicClient& m_client;
 };

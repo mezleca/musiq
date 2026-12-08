@@ -112,10 +112,7 @@ void from_json(const json& data, MusicPlaylistEditResult& value) {
     }
 }
 
-static const json* find_playlist_shelf(const json& data) {
-    const json::json_pointer continuation("/continuationContents/musicPlaylistShelfContinuation");
-    if (data.contains(continuation)) return &data.at(continuation);
-
+static const json* find_track_shelf(const json& data, std::string_view renderer) {
     static const auto paths = {
         json::json_pointer("/contents/twoColumnBrowseResultsRenderer/secondaryContents/sectionListRenderer/contents"),
         json::json_pointer("/contents/singleColumnBrowseResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer/contents")
@@ -123,12 +120,19 @@ static const json* find_playlist_shelf(const json& data) {
     for (const auto& path : paths) {
         if (!data.contains(path)) continue;
         for (const auto& section : data.at(path)) {
-            const auto shelf = section.find("musicPlaylistShelfRenderer");
+            const auto shelf = section.find(renderer);
             if (shelf != section.end()) return &*shelf;
         }
     }
 
     return nullptr;
+}
+
+static const json* find_playlist_shelf(const json& data) {
+    const json::json_pointer continuation("/continuationContents/musicPlaylistShelfContinuation");
+    if (data.contains(continuation)) return &data.at(continuation);
+
+    return find_track_shelf(data, "musicPlaylistShelfRenderer");
 }
 
 static const json& playlist_shelf(const json& data) {
@@ -289,6 +293,8 @@ void from_json(const json& data, MusicPlaylist& value) {
 
     const auto* shelf = find_playlist_shelf(data);
     const auto* header = playlist_header(data, playlist);
+    // album tracks use a regular shelf and the surrounding carousels contain other releases
+    if (!shelf && header && !playlist.owned) shelf = find_track_shelf(data, "musicShelfRenderer");
     if (!shelf && !header) throw std::invalid_argument("missing playlist tracks and header");
     if (shelf) playlist.id = shelf->value("playlistId", shelf->value("targetId", std::string{}));
 

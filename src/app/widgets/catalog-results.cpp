@@ -4,16 +4,90 @@
 #include "text.hpp"
 #include "catalog-card.hpp"
 #include "channel-card.hpp"
+#include "media-cover.hpp"
+#include "../../playback/controller.hpp"
 #include "track-list.hpp"
 #include "../../youtube/catalog-browser.hpp"
 #include "../../utils/media.hpp"
 
+#include <arbor/surface.hpp>
 #include <utility>
 
 using namespace ui;
 using namespace utils::media;
 
 static constexpr float HomeTrackWidth = 260.0f;
+
+class channelTabButton final : public MusiqButtonWidget {
+public:
+    channelTabButton(std::string title, std::optional<MusicBrowseRequest> request, CatalogBrowser& browser)
+        : MusiqButtonWidget(std::move(title)), m_browser(browser), m_request(std::move(request)) {}
+
+    void update_selection(const std::optional<MusicBrowseRequest>& request) {
+        const bool selected = m_request == request;
+        if (m_selected == selected) return;
+        m_selected = selected;
+        set_open_style(selected);
+    }
+
+protected:
+    void click_event(UiEvent& event) override {
+        MusiqButtonWidget::click_event(event);
+        m_browser.select_channel_section(m_request);
+    }
+
+    void apply_theme_defaults(const Theme& theme) override {
+        MusiqButtonWidget::apply_theme_defaults(theme);
+        configure_all_styles([&theme](Style& style) {
+            style.background_color(theme.transparent)
+                .border_thickness(0.0f)
+                .font_size(17.0f)
+                .color(theme.text_secondary_color, Transition)
+                .padding({8.0f, 6.0f});
+            style.variables().set("line_width", FloatValue{0.0f, Transition});
+            style.variables().set("line_alpha", FloatValue{0.0f, Transition});
+        });
+        const auto show_line = [this](StyleType state, float alpha) {
+            auto& variables = style(state).variables();
+            variables.set("line_width", FloatValue{1.0f, Transition});
+            variables.set("line_alpha", FloatValue{alpha, Transition});
+        };
+        show_line(StyleType::HOVER, 0.4f);
+        show_line(StyleType::ACTIVE, 1.0f);
+        style(StyleType::ACTIVE).color(theme.accent_color, Transition);
+    }
+
+    void input_state_changed() override {
+        MusiqButtonWidget::input_state_changed();
+        if (m_selected) set_open_style(true);
+    }
+
+    void draw_after() override {
+        MusiqButtonWidget::draw_after();
+        const auto& variables = computed_style().variables();
+        const auto* width = variables.get<FloatValue>("line_width");
+        const auto* alpha = variables.get<FloatValue>("line_alpha");
+        if (!width || !alpha || alpha->value <= 0.0f) return;
+
+        const auto rect = layout().visual_rect();
+        const float progress = width->value;
+        const float eased_width = progress * progress * (3.0f - 2.0f * progress);
+        const float half_width = rect.size().x * eased_width * 0.5f;
+        const float center = (rect.min.x + rect.max.x) * 0.5f;
+        auto color = surface().theme().accent_color.rgba();
+        color.w *= alpha->value;
+        ImGui::GetWindowDrawList()->AddRectFilled(
+            {center - half_width, rect.max.y - 2.0f * dpi_scale()}, {center + half_width, rect.max.y},
+            ImGui::ColorConvertFloat4ToU32(color)
+        );
+    }
+
+private:
+    static constexpr float Transition = 0.3f;
+    CatalogBrowser& m_browser;
+    std::optional<MusicBrowseRequest> m_request;
+    bool m_selected = false;
+};
 
 enum class CatalogCardLayout {
     Track,
@@ -23,10 +97,8 @@ enum class CatalogCardLayout {
 
 static void bind_track(MediaCardWidget& card, const MusicItem& item, const CatalogActions& actions) {
     card.set_enabled(is_playable(item));
-    card.on_click([&item, &actions] { actions.play(item); });
-    if (actions.menu) {
-        attach_context_menu(card, [&item, &actions](ImVec2 position) { return actions.menu(item, {}, position); });
-    }
+    card.on_click([&item, &actions] { actions.playback.play(item); });
+    attach_context_menu(card, [&item, &actions](ImVec2 position) { return actions.menu.open_media_menu(item, {}, position); });
 }
 
 class CatalogTracksWidget final : public TrackList {
@@ -35,7 +107,7 @@ public:
         std::shared_ptr<const MusicPage> page, std::size_t shelf, std::size_t first, std::size_t count,
         ThumbnailCache& thumbnails, const CatalogActions& actions
     )
-        : TrackList("tracks") {
+        : TrackList(actions.links) {
         set_size({grow(), fit()});
         set_spacing(2.0f);
 
@@ -70,21 +142,11 @@ public:
 
     void append(const MusicItem& item) {
         if (is_channel(item.endpoint)) {
-            add<ChannelCardWidget>(item, m_thumbnails, true);
+            add<ChannelCardWidget>(item, m_thumbnails, m_actions.links, true);
             return;
         }
 
-        OpenMenu open;
-        if (m_actions.menu) {
-            open = [this, &item](ImVec2 position) { return m_actions.menu(item, {}, position); };
-        }
-
-        const bool playlist = is_playlist_card(item);
-        std::function<void()> play_playlist;
-        if (playlist) play_playlist = [this, &item] { m_actions.play_playlist(item); };
-        auto& card = add<CatalogTileWidget>(item, m_thumbnails, std::move(open), std::move(play_playlist));
-        card.set_enabled(playlist || is_playable(item));
-        card.on_click([this, &item] { m_actions.play(item); });
+        add<CatalogTileWidget>(item, m_thumbnails, m_actions.links, m_actions.menu, m_actions.playback);
     }
 
 private:
@@ -94,22 +156,44 @@ private:
 };
 
 CatalogResultsWidget::CatalogResultsWidget(
-    std::string id, std::string title, ThumbnailCache& thumbnails, CatalogActions actions, bool home
+    std::string id, ThumbnailCache& thumbnails, CatalogActions actions, CatalogLayout layout
 )
-    : Container(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(std::move(actions)), m_home(home) {
+    : Container(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(std::move(actions)),
+      m_layout(layout) {
     set_type_name("CatalogResultsWidget");
     set_size({grow(), grow()});
     set_scrollable(true);
 
     auto& header = add<Container>("header", StackDirection::Vertical);
     header.set_size({grow(), fit()});
-    header.set_spacing(16.0f);
-    header.configure_all_styles([](Style& style) { style.padding_top(NavigationHeight); });
+    header.set_spacing(m_layout == CatalogLayout::Channel ? 8.0f : 16.0f);
+    if (m_layout == CatalogLayout::Search) {
+        header.configure_all_styles([](Style& style) { style.padding_top(8.0f); });
+    }
 
-    if (!title.empty()) {
-        auto& heading = header.add<MusiqText>(std::move(title), FontWeight::Bold, 22.0f);
-        heading.set_size({grow(), fit()});
-        heading.set_overflow(TextOverflow::Ellipsis);
+    if (m_layout == CatalogLayout::Channel) {
+        m_channel_header = &header.add<Container>("channel-details", StackDirection::Horizontal);
+        m_channel_header->set_size({grow(), fit()});
+        m_channel_header->set_spacing(20.0f);
+        m_channel_header->configure_all_styles([](Style& style) { style.padding_top(20.0f); });
+        m_channel_cover = &m_channel_header->add<MediaCoverWidget>(m_thumbnails, 208.0f);
+
+        auto& details = m_channel_header->add<Container>("metadata", StackDirection::Vertical);
+        details.set_size({grow(), fit()});
+        details.set_spacing(8.0f);
+        m_channel_title = &details.add<MusiqText>("", FontWeight::Bold, 30.0f);
+        m_channel_audience = &details.add<MusiqText>("", FontWeight::Regular, 14.0f);
+        for (auto* text : {m_channel_title, m_channel_audience}) {
+            text->set_size({grow(), fit()});
+            text->set_overflow(TextOverflow::Ellipsis);
+        }
+        m_channel_header->set_visible(false);
+        m_channel_tabs = &header.add<Container>("channel-tabs", StackDirection::Horizontal);
+        m_channel_tabs->set_size({grow(), fit()});
+        m_channel_tabs->set_spacing(4.0f);
+        m_channel_tabs->set_wrap(StackWrap::Wrap);
+        m_channel_tabs->set_visible(false);
+        set_spacing(12.0f);
     }
 
     m_status = &header.add<MusiqText>("");
@@ -127,7 +211,45 @@ bool CatalogResultsWidget::near_bottom() const {
     return layout().size().y > 0.0f && scroll().max().y - scroll().position().y < 400.0f;
 }
 
+std::optional<Color> CatalogResultsWidget::gradient_color() const {
+    return m_channel_overview && m_channel_overview->channel_header ? m_channel_cover->accent() : std::nullopt;
+}
+
+void CatalogResultsWidget::show_channel(CatalogBrowser& browser) {
+    const auto& overview = browser.channel_state().page;
+    // section responses may omit the channel header and section links, so only an overview change replaces them
+    if (m_channel_overview != overview) {
+        m_channel_overview = overview;
+        const auto* channel = overview && overview->channel_header ? &*overview->channel_header : nullptr;
+        m_channel_header->set_visible(channel != nullptr);
+        if (channel) {
+            m_channel_cover->set_thumbnails(channel->thumbnails);
+            m_channel_title->set_text(channel->title);
+            m_channel_audience->set_text(channel->subscribers.empty() ? channel->monthly_listeners : channel->subscribers);
+            m_channel_audience->set_visible(!m_channel_audience->empty());
+        } else {
+            m_channel_cover->set_thumbnails({});
+        }
+
+        m_channel_tabs->clear();
+        m_channel_tabs->set_visible(overview != nullptr);
+        if (overview) {
+            m_channel_tabs->add<channelTabButton>("Overview", std::nullopt, browser);
+            for (const auto& shelf : overview->shelves) {
+                if (shelf.browse && !shelf.title.empty()) {
+                    m_channel_tabs->add<channelTabButton>(shelf.title, shelf.browse, browser);
+                }
+            }
+        }
+    }
+    for (const auto& tab : m_channel_tabs->children()) {
+        static_cast<channelTabButton&>(*tab).update_selection(browser.channel_section());
+    }
+    show(browser.channel_content());
+}
+
 void CatalogResultsWidget::show(const CatalogPageState& state) {
+    // pagination appends shelves to the existing page, so m_shelf_count still marks the first unrendered shelf
     if (m_page != state.page) {
         m_rows->clear();
         m_singleton_playlists = nullptr;
@@ -140,7 +262,7 @@ void CatalogResultsWidget::show(const CatalogPageState& state) {
 
     if (state.loading && !m_page) {
         if (m_rows->find("loading") == nullptr) {
-            auto& tracks = m_rows->add<TrackList>("loading");
+            auto& tracks = m_rows->add<TrackList>(m_actions.links, "loading");
             tracks.set_size({grow(), fit()});
             tracks.set_spacing(2.0f);
             tracks.set_items(12, [&tracks, this](std::size_t index) -> Node& {
@@ -156,9 +278,11 @@ void CatalogResultsWidget::show(const CatalogPageState& state) {
 
     auto status = state.error;
     if (status.empty() && !state.loading) {
-        if (!m_page) {
+        if (!m_page && m_layout != CatalogLayout::Channel) {
             status = "Type a query and press Enter.";
-        } else if (std::ranges::none_of(m_page->shelves, [](const MusicShelf& shelf) { return !shelf.items.empty(); })) {
+        } else if (m_page && std::ranges::none_of(m_page->shelves, [](const MusicShelf& shelf) {
+                       return !shelf.items.empty();
+                   })) {
             status = "No results found.";
         }
     }
@@ -174,7 +298,7 @@ void CatalogResultsWidget::rebuild() {
     }
 
     const auto add_track = [this](Container& parent, const MusicItem& item) -> MediaCardWidget& {
-        auto& card = parent.add<MediaCardWidget>(item, m_thumbnails);
+        auto& card = parent.add<MediaCardWidget>(item, m_thumbnails, m_actions.links);
         card.set_id(item.endpoint.video_id);
         bind_track(card, item, m_actions);
         return card;
@@ -190,7 +314,7 @@ void CatalogResultsWidget::rebuild() {
 
         if (!shelf.carousel && shelf.title.empty() && shelf.items.size() == 1 && !shelf.continuation) {
             const auto* item = &shelf.items.front();
-            if (is_playlist_card(*item)) {
+            if (is_playlist_destination(item->endpoint)) {
                 if (m_singleton_playlists) {
                     m_singleton_playlists->append(*item);
                 } else {
@@ -199,7 +323,7 @@ void CatalogResultsWidget::rebuild() {
             } else {
                 m_singleton_playlists = nullptr;
                 if (is_channel(item->endpoint)) {
-                    m_rows->add<ChannelCardWidget>(*item, m_thumbnails);
+                    m_rows->add<ChannelCardWidget>(*item, m_thumbnails, m_actions.links);
                 } else {
                     add_track(*m_rows, *item);
                 }
@@ -218,13 +342,13 @@ void CatalogResultsWidget::rebuild() {
             section.add<MusiqText>(shelf.title, FontWeight::Bold, 22.0f);
         }
 
-        if (shelf.carousel && !m_home) {
+        if (shelf.carousel && m_layout == CatalogLayout::Search) {
             section.add<CatalogTilesWidget>(m_page, shelf_index, 0, shelf.items.size(), m_thumbnails, m_actions);
             continue;
         }
 
         const auto card_layout = [&shelf](const MusicItem& item) {
-            if (is_playlist_card(item) || (shelf.carousel && item.endpoint.video_id.empty())) {
+            if (is_playlist_destination(item.endpoint) || (shelf.carousel && item.endpoint.video_id.empty())) {
                 return CatalogCardLayout::Tile;
             }
             return is_channel(item.endpoint) ? CatalogCardLayout::Channel : CatalogCardLayout::Track;
@@ -243,9 +367,9 @@ void CatalogResultsWidget::rebuild() {
                 section.add<CatalogTilesWidget>(m_page, shelf_index, first, end - first, m_thumbnails, m_actions);
             } else if (layout == CatalogCardLayout::Channel) {
                 for (auto index = first; index < end; ++index) {
-                    section.add<ChannelCardWidget>(shelf.items[index], m_thumbnails);
+                    section.add<ChannelCardWidget>(shelf.items[index], m_thumbnails, m_actions.links);
                 }
-            } else if (m_home && end - first > 1) {
+            } else if (m_layout != CatalogLayout::Search && end - first > 1) {
                 for (auto index = first; index < end; index += 2) {
                     auto& row = section.add<Container>("tracks", StackDirection::Horizontal);
                     row.set_size({grow(), fit()});
@@ -270,6 +394,11 @@ void CatalogResultsWidget::rebuild() {
 void CatalogResultsWidget::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
-    configure_all_styles([](Style& style) { style.padding({12.0f, 0.0f}); });
-    m_rows->configure_all_styles([](Style& style) { style.padding({0.0f, 12.0f}); });
+    const float inset = m_layout == CatalogLayout::Channel ? 32.0f : 24.0f;
+    configure_all_styles([inset](Style& style) { style.padding({inset, 0.0f}); });
+    if (m_channel_cover) {
+        m_channel_cover->configure_all_styles([](Style& style) {
+            style.box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
+        });
+    }
 }

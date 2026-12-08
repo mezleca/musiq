@@ -97,7 +97,6 @@ SettingsOverlay::SettingsOverlay(
     }
 
     m_status = &add<MusiqText>("Changes are saved automatically.");
-    m_status->configure_all_styles([](Style& style) { style.margin_top(NavigationHeight); });
 
     auto& appearance = add<SettingsSectionWidget>("appearance");
     appearance.add<MusiqText>("Appearance", FontWeight::Bold, 22.0f);

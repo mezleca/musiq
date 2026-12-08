@@ -43,7 +43,7 @@ void MusicPage::group_search_results() {
             auto* group = &other;
             if (is_album(endpoint))
                 group = &albums;
-            else if (utils::media::is_playlist_card(item))
+            else if (utils::media::is_playlist_destination(endpoint))
                 group = &playlists;
             else if (!endpoint.video_id.empty())
                 group = endpoint.music_video ? &videos : &songs;
@@ -90,6 +90,50 @@ static std::vector<MusicItem> catalog_items(const json& contents) {
     return items;
 }
 
+static std::optional<MusicBrowseRequest> shelf_browse(const json& renderer) {
+    static const auto paths = {
+        json::json_pointer(
+            "/header/musicCarouselShelfBasicHeaderRenderer/moreContentButton/buttonRenderer/navigationEndpoint/browseEndpoint"
+        ),
+        json::json_pointer("/header/musicCarouselShelfBasicHeaderRenderer/title/runs/0/navigationEndpoint/browseEndpoint"),
+        json::json_pointer("/title/runs/0/navigationEndpoint/browseEndpoint"),
+    };
+    for (const auto& path : paths) {
+        if (!renderer.contains(path)) continue;
+        const auto& endpoint = renderer.at(path);
+        auto id = endpoint.value("browseId", std::string{});
+        if (!id.empty()) return MusicBrowseRequest{std::move(id), endpoint.value("params", std::string{})};
+    }
+    return std::nullopt;
+}
+
+static std::optional<MusicChannelHeader> channel_header(const json& data) {
+    static const auto paths = {
+        json::json_pointer("/header/musicImmersiveHeaderRenderer"),
+        json::json_pointer("/header/musicVisualHeaderRenderer"),
+    };
+    static const json::json_pointer subscribers("/subscriptionButton/subscribeButtonRenderer/subscriberCountText");
+    static const json::json_pointer long_subscribers("/subscriptionButton/subscribeButtonRenderer/longSubscriberCountText");
+    static const json::json_pointer thumbnails("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails");
+    for (const auto& path : paths) {
+        if (!data.contains(path)) continue;
+        const auto& renderer = data.at(path);
+        MusicChannelHeader header;
+        if (renderer.contains("title")) header.title = music_text(renderer.at("title"));
+        if (renderer.contains(long_subscribers)) {
+            header.subscribers = music_text(renderer.at(long_subscribers));
+        } else if (renderer.contains(subscribers)) {
+            header.subscribers = music_text(renderer.at(subscribers));
+        }
+        if (renderer.contains("monthlyListenerCount")) {
+            header.monthly_listeners = music_text(renderer.at("monthlyListenerCount"));
+        }
+        if (renderer.contains(thumbnails)) renderer.at(thumbnails).get_to(header.thumbnails);
+        return header;
+    }
+    return std::nullopt;
+}
+
 static void append_shelf(const json& entry, std::vector<MusicShelf>& shelves) {
     const auto section = entry.find("itemSectionRenderer");
     if (section != entry.end()) {
@@ -117,19 +161,25 @@ static void append_shelf(const json& entry, std::vector<MusicShelf>& shelves) {
         const auto renderer = entry.find(key);
         if (renderer == entry.end()) continue;
 
+        const auto items = renderer->find(std::string_view(key) == "gridRenderer" ? "items" : "contents");
+        if (items == renderer->end()) return;
+
+        static const json::json_pointer carousel_title("/header/musicCarouselShelfBasicHeaderRenderer/title");
+        static const json::json_pointer grid_title("/header/gridHeaderRenderer/title");
         MusicShelf shelf;
         shelf.carousel = std::string_view(key) == "musicCarouselShelfRenderer";
         const auto title = renderer->find("title");
-        const json::json_pointer carousel_title("/header/musicCarouselShelfBasicHeaderRenderer/title");
         if (title != renderer->end()) {
             shelf.title = music_text(*title);
         } else if (renderer->contains(carousel_title)) {
             shelf.title = music_text(renderer->at(carousel_title));
+        } else if (renderer->contains(grid_title)) {
+            shelf.title = music_text(renderer->at(grid_title));
         }
-        const auto& items = renderer->at(std::string_view(key) == "gridRenderer" ? "items" : "contents");
-        shelf.items = catalog_items(items);
+        shelf.items = catalog_items(*items);
         shelf.continuation = music_continuation(*renderer);
-        if (!shelf.continuation && !items.empty()) shelf.continuation = music_continuation_item(items.back());
+        if (!shelf.continuation && !items->empty()) shelf.continuation = music_continuation_item(items->back());
+        shelf.browse = shelf_browse(*renderer);
         shelves.push_back(std::move(shelf));
         return;
     }
@@ -137,6 +187,7 @@ static void append_shelf(const json& entry, std::vector<MusicShelf>& shelves) {
 
 void from_json(const json& data, MusicPage& value) {
     MusicPage page;
+    page.channel_header = channel_header(data);
     bool found = false;
     const auto append_sections = [&page](const json& entries) {
         for (const auto& entry : entries) {
@@ -158,7 +209,7 @@ void from_json(const json& data, MusicPage& value) {
         if (!data.contains(pointer)) continue;
         found = true;
         const auto& section = data.at(pointer);
-        append_sections(section.at("contents"));
+        if (const auto contents = section.find("contents"); contents != section.end()) append_sections(*contents);
         auto continuation = music_continuation(section);
         if (continuation && !page.continuation) page.continuation = std::move(continuation);
     }
@@ -201,7 +252,12 @@ void from_json(const json& data, MusicPage& value) {
 
 void from_json(const json& data, MusicSuggestions& value) {
     MusicSuggestions suggestions;
-    for (const auto& entry : data.at("contents")) {
+    const auto contents = data.find("contents");
+    if (contents == data.end() || contents->is_null()) {
+        value = {};
+        return;
+    }
+    for (const auto& entry : *contents) {
         const auto section = entry.find("searchSuggestionsSectionRenderer");
         if (section == entry.end()) continue;
         for (const auto& item : section->at("contents")) {

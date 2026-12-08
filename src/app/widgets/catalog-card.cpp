@@ -1,7 +1,10 @@
 #include "catalog-card.hpp"
 #include "text.hpp"
 #include "media-cover.hpp"
+#include "media-link.hpp"
 #include "placeholder.hpp"
+#include "../media-link-handler.hpp"
+#include "../../playback/controller.hpp"
 #include "../../utils/media.hpp"
 #include "../../youtube/schema/common.hpp"
 #include <arbor/surface.hpp>
@@ -40,7 +43,9 @@ static void add_card_cover(Container& container, const MusicItem& item, Thumbnai
     }
 }
 
-MediaCardWidget::MediaCardWidget(const MusicItem& item, ThumbnailCache& thumbnails, bool loading, std::size_t number)
+MediaCardWidget::MediaCardWidget(
+    const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool loading, std::size_t number
+)
     : MusiqButtonWidget("", {grow(), fit()}), m_numbered(number != 0) {
     set_type_name("MediaCardWidget");
     set_direction(StackDirection::Horizontal);
@@ -62,7 +67,11 @@ MediaCardWidget::MediaCardWidget(const MusicItem& item, ThumbnailCache& thumbnai
     details.set_spacing(m_numbered ? 2.0f : 4.0f);
 
     add_card_text(details, item.title, FontWeight::Bold, "title", loading);
-    add_card_text(details, media_artist(item), FontWeight::Regular, "artist", loading);
+    if (loading) {
+        add_card_text(details, "", FontWeight::Regular, "artist", true);
+    } else {
+        details.add<mediaBylineWidget>(links).set_item(item);
+    }
 }
 
 void MediaCardWidget::apply_theme_defaults(const Theme& theme) {
@@ -133,7 +142,10 @@ private:
     Widget& m_owner;
 };
 
-CatalogTileWidget::CatalogTileWidget(const MusicItem& item, ThumbnailCache& thumbnails, OpenMenu menu, std::function<void()> play)
+CatalogTileWidget::CatalogTileWidget(
+    const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu,
+    PlaybackController& playback
+)
     : MusiqButtonWidget("", {px(176), fit()}) {
     set_type_name("CatalogTileWidget");
     set_direction(StackDirection::Vertical);
@@ -142,16 +154,25 @@ CatalogTileWidget::CatalogTileWidget(const MusicItem& item, ThumbnailCache& thum
     cover.set_size({px(176), px(176)});
     cover.add<MediaCoverWidget>(thumbnails, 176.0f, item.thumbnails);
     auto& overlay = cover.add<PlaylistCoverOverlay>(*this);
-    if (menu) attach_context_menu(*this, std::move(menu), &overlay);
-    if (play) {
+    attach_context_menu(*this, [&item, &menu](ImVec2 position) { return menu.open_media_menu(item, {}, position); }, &overlay);
+
+    const bool can_open = links.supports(item.endpoint);
+    set_enabled(can_open || is_playable(item));
+    if (can_open) {
+        on_click([&item, &links] { links.open(item); });
+    } else {
+        on_click([&item, &playback] { playback.play(item); });
+    }
+
+    if (is_playlist_destination(item.endpoint)) {
         auto& button = overlay.add<PlaylistPlayButton>(*this);
         button.set_layout({
             .size = {px(24), px(24)},
             .placement = {.anchor = Anchor::BottomRight, .origin = Anchor::BottomRight, .offset = {}},
             .in_flow = false,
         });
-        button.on_event(EventType::Click, [play = std::move(play)](UiEvent& event) {
-            play();
+        button.on_event(EventType::Click, [&item, &playback](UiEvent& event) {
+            playback.play_playlist(item);
             event.stop_propagation();
         });
     }
@@ -161,7 +182,8 @@ CatalogTileWidget::CatalogTileWidget(const MusicItem& item, ThumbnailCache& thum
     details.set_spacing(4.0f);
     add_card_text(details, item.title, FontWeight::Bold, "title", false);
     add_card_text(
-        details, is_playlist_card(item) ? playlist_subtitle(item) : media_artist(item), FontWeight::Regular, "metadata", false
+        details, is_playlist_destination(item.endpoint) ? playlist_subtitle(item) : media_artist(item), FontWeight::Regular,
+        "metadata", false
     );
 }
 

@@ -15,6 +15,8 @@
 #include "overlays/sidebar.hpp"
 #include "widgets/button.hpp"
 #include "widgets/catalog-results.hpp"
+#include "media-actions.hpp"
+#include "theme.hpp"
 #include "widgets/search-bar.hpp"
 #include "widgets/spinner.hpp"
 #include "widgets/user-profile.hpp"
@@ -47,6 +49,7 @@ public:
     void initialize();
 
 private:
+    friend class MediaActions;
     void apply_fonts();
     void build_navigation(ui::Container& content);
     void build_pages(ui::Container& content);
@@ -73,7 +76,6 @@ private:
 
     void update_catalog();
     CatalogActions catalog_actions();
-    MediaMenu media_menu_handler();
     ui::ContextMenuItems media_menu(const MusicItem& item, MediaMenuContext context);
     void update_playback();
     void update_tracks(ui::Node& root);
@@ -92,6 +94,7 @@ private:
     void update_playlist_cover(const std::string& browse_id, const std::vector<MusicThumbnail>& thumbnails);
     void update_shortcuts();
 
+    MediaActions m_media_actions{*this};
     MusiqSession m_session;
     SideBarOverlay* m_sidebar = nullptr;
     UserProfileWidget* m_profile = nullptr;
@@ -106,6 +109,7 @@ private:
     TaskQueue& m_tasks = TaskQueue::instance();
     CatalogBrowser m_catalog;
     CatalogResultsWidget* m_home = nullptr;
+    CatalogResultsWidget* m_channel = nullptr;
     std::unordered_map<std::string, CatalogResultsWidget*> m_searches;
     std::unordered_map<std::string, PlaylistOverlay*> m_playlists;
     std::unordered_map<std::string, PlaylistItem> m_playlist_items;
@@ -124,6 +128,7 @@ private:
     PlayerBarOverlay* m_player_bar = nullptr;
     QueueOverlay* m_queue_overlay = nullptr;
 
+    MusiqTheme m_theme;
     ui::Runtime m_runtime;
     ui::Surface m_surface;
     bool m_fonts_changed = false;

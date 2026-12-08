@@ -21,11 +21,13 @@ protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
     void draw_before() override;
     void paint_content(const ui::PaintContext& context) override;
+    void set_texture(ui::TextureHandle texture);
 
 private:
     ThumbnailCache& m_thumbnails;
     std::string m_url;
     std::optional<ui::Color> m_accent;
+    ui::Color m_placeholder;
     std::shared_ptr<ThumbnailRequest> m_download;
     const float m_size;
     const bool m_preserve_aspect;

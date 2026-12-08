@@ -1,6 +1,5 @@
 #include "thumbnails.hpp"
 #include "../../utils/media.hpp"
-#include "../../utils/path.hpp"
 #include "../../utils/log.hpp"
 
 #include <arbor/backends/opengl/texture-loader.hpp>
@@ -96,7 +95,7 @@ std::shared_ptr<ThumbnailRequest> ThumbnailCache::request(const std::string& url
 
 TextureHandle
 ThumbnailCache::resolve(TextureRegistry& textures, const std::string& url, std::shared_ptr<ThumbnailRequest>& pending) {
-    if (url.empty()) return textures.acquire("missing-artwork", utils::path::from_resources("icons/missing.svg"));
+    if (url.empty()) return {};
     if (pending && !pending->complete) return {};
 
     if (auto image = textures.find_handle("thumbnail:" + url)) {
@@ -117,7 +116,7 @@ ThumbnailCache::resolve(TextureRegistry& textures, const std::string& url, std::
     }
 
     pending.reset();
-    return textures.acquire("missing-artwork", utils::path::from_resources("icons/missing.svg"));
+    return {};
 }
 
 std::optional<Color> ThumbnailCache::accent(const std::string& url) const {

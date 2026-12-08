@@ -10,9 +10,9 @@
 
 using namespace utils::media;
 
-bool utils::media::is_playlist_card(const MusicItem& item) {
-    return item.endpoint.video_id.empty() && (is_album(item.endpoint) || item.endpoint.page_type == "MUSIC_PAGE_TYPE_PLAYLIST" ||
-                                              item.endpoint.browse_id.starts_with("VL"));
+bool utils::media::is_playlist_destination(const MusicEndpoint& endpoint) {
+    return endpoint.video_id.empty() &&
+           (is_album(endpoint) || endpoint.page_type == "MUSIC_PAGE_TYPE_PLAYLIST" || endpoint.browse_id.starts_with("VL"));
 }
 
 std::string utils::media::subtitle_part(const MusicItem& item, int index) {
@@ -42,10 +42,23 @@ std::string utils::media::media_artist(const MusicItem& item) {
 
     auto first = subtitle_part(item);
     if (first == "Song" || first == "Video" || first == "Album" || first == "EP" || first == "Single" || first == "Playlist") {
-        return subtitle_part(item, 1);
+        first = subtitle_part(item, 1);
     }
 
+    if (first.size() == 4 && first.find_first_not_of("0123456789") == std::string::npos) return {};
+    if (const auto* album = media_album(item); album && first == album->text) return {};
+
     return first;
+}
+
+const MusicTextRun* utils::media::media_album(const MusicItem& item) {
+    const auto album_link = [](const MusicTextRun& run) {
+        return !run.text.empty() && !run.endpoint.browse_id.empty() && is_album(run.endpoint);
+    };
+    if (album_link(item.album)) return &item.album;
+
+    const auto album = std::ranges::find_if(item.subtitle, album_link);
+    return album == item.subtitle.end() ? nullptr : &*album;
 }
 
 const MusicThumbnail* utils::media::select_thumbnail(std::span<const MusicThumbnail> thumbnails, float pixel_size) {

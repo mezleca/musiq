@@ -31,7 +31,7 @@ void ChannelPickerOverlay::apply_theme_defaults(const Theme& theme) {
 
     configure_all_styles([&theme](Style& style) {
         style.padding({12.0f});
-        style.background_color(navigation_control_background(theme.background_secondary_color));
+        style.background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
         style.border(BorderEdge{.size = 1.0f, .type = BorderType::Solid});
         style.border_radius(theme.metrics.popup_rounding);
         style.border_color(theme.border_color);

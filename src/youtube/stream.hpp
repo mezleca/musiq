@@ -19,14 +19,17 @@ public:
     explicit YoutubeMediaStream(YoutubeMusicConfig config = {});
     static const MusicFormat* select_audio_format(const MusicStreamingData& data);
     void warm_up();
+    YoutubeResult<AudioSource> resolve_direct(const std::string& video_id);
     YoutubeResult<AudioSource> resolve(const YoutubeMusicSession& session, const std::string& video_id);
 
 private:
-    YoutubeResult<std::string> visitor_data(const YoutubeMusicClient& client, std::string_view rejected = {});
+    YoutubeResult<std::string> visitor_data(const YoutubeMusicClient& client);
+    void reject_visitor(std::string_view visitor, bool retry_exhausted);
 
     YoutubeMusicConfig m_config;
     std::mutex m_mutex;
     std::string m_visitor_data;
     std::chrono::steady_clock::time_point m_visitor_expires;
     std::chrono::steady_clock::time_point m_visitor_recovery_after;
+    bool m_visitor_rejected = false;
 };

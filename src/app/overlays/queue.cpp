@@ -28,8 +28,10 @@ protected:
     }
 };
 
-QueueOverlay::QueueOverlay(PlaybackController& playback, ThumbnailCache& thumbnails, MediaMenu menu)
-    : ModalOverlay("queue"), m_playback(playback), m_thumbnails(thumbnails), m_menu(std::move(menu)) {
+QueueOverlay::QueueOverlay(
+    PlaybackController& playback, ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu
+)
+    : ModalOverlay("queue"), m_playback(playback), m_thumbnails(thumbnails), m_menu(menu) {
     set_type_name("QueueOverlay");
     auto& panel = content();
     panel.set_size({{px(0), px(680)}, percent(75)});
@@ -49,7 +51,7 @@ QueueOverlay::QueueOverlay(PlaybackController& playback, ThumbnailCache& thumbna
     m_loading->set_size({grow(), px(24)});
     m_loading->set_visible(false);
 
-    m_tracks = &panel.add<TrackList>();
+    m_tracks = &panel.add<TrackList>(links);
     m_tracks->set_size({grow(), grow()});
     m_tracks->set_spacing(6.0f);
     m_tracks->set_overscan(2);
@@ -77,15 +79,11 @@ QueueOverlay::QueueOverlay(PlaybackController& playback, ThumbnailCache& thumbna
         auto& card = m_tracks->add_track(entry.id, entry.media, m_thumbnails);
         card.on_click([this, id = entry.id] { m_playback.queue().select(id); });
 
-        if (m_menu) {
-            attach_context_menu(card, [this, id = entry.id](ImVec2 position) {
-                const auto& entries = m_playback.queue().entries();
-                const auto found = std::ranges::find(entries, id, &QueueEntry::id);
-                if (found == entries.end()) return false;
-
-                return m_menu(found->media, {.playlist_id = {}, .queue_entry_id = id}, position);
-            });
-        }
+        attach_context_menu(card, [this, id = entry.id](ImVec2 position) {
+            const auto& entries = m_playback.queue().entries();
+            const auto found = std::ranges::find(entries, id, &QueueEntry::id);
+            return found != entries.end() && m_menu.open_media_menu(found->media, {.queue_entry_id = id}, position);
+        });
 
         auto& remove = card.add<MusiqIconButtonWidget>("icons/close.svg");
         remove.on_event(EventType::Click, [this, id = entry.id](UiEvent& event) {

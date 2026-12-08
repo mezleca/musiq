@@ -1,7 +1,6 @@
 #include "playlist-browser.hpp"
 #include "client.hpp"
 #include "playlists.hpp"
-#include "catalog.hpp"
 #include "../utils/media.hpp"
 #include "../utils/log.hpp"
 
@@ -15,26 +14,20 @@ YoutubeResult<MusicPlaylist> read_playlist(const YoutubeMusicClient& client, con
         return YoutubeMusicPlaylists(client).get(item.endpoint.browse_id);
     }
 
-    // albums have no playlist id, browse the endpoint and flatten its shelves into one track list
-    auto page = YoutubeMusicCatalog(client).browse({item.endpoint.browse_id, item.endpoint.params});
-    if (!page) return std::unexpected(std::move(page.error()));
+    auto album = YoutubeMusicPlaylists(client).get_album({item.endpoint.browse_id, item.endpoint.params});
+    if (!album) return album;
 
-    MusicPlaylist result;
-    result.title = item.title;
-    result.thumbnails = item.thumbnails;
-    result.author.text = media_artist(item);
-    result.continuation = std::move(page->continuation);
-
-    for (auto& shelf : page->shelves) {
-        if (!result.continuation && shelf.continuation) result.continuation = std::move(shelf.continuation);
-        for (auto& track : shelf.items) {
-            if (track.thumbnails.empty()) track.thumbnails = result.thumbnails;
-            if (track.subtitle.empty() && !result.author.text.empty()) track.subtitle = {result.author};
-            result.tracks.push_back(std::move(track));
-        }
+    if (album->title.empty()) album->title = item.title;
+    if (album->thumbnails.empty()) album->thumbnails = item.thumbnails;
+    if (album->author.text.empty()) album->author.text = media_artist(item);
+    for (auto& track : album->tracks) {
+        // album shelves can omit artwork and release links because both belong to the page header
+        if (track.thumbnails.empty()) track.thumbnails = album->thumbnails;
+        if (track.album.endpoint.browse_id.empty()) track.album = {album->title, item.endpoint};
+        if (!album->author.text.empty() && media_artist(track).empty()) track.subtitle = {album->author};
     }
 
-    return result;
+    return album;
 }
 
 PlaylistBrowser::PlaylistBrowser(YoutubeMusicConfig config) : m_config(std::move(config)) {}

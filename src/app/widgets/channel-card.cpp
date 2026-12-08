@@ -1,6 +1,7 @@
 #include "channel-card.hpp"
 #include "media-cover.hpp"
 #include "text.hpp"
+#include "../media-link-handler.hpp"
 
 #include <utility>
 
@@ -21,15 +22,17 @@ private:
     float m_radius;
 };
 
-ChannelCardWidget::ChannelCardWidget(const MusicItem& item, ThumbnailCache& thumbnails, bool tile)
-    : Container("channel", tile ? StackDirection::Vertical : StackDirection::Horizontal) {
+ChannelCardWidget::ChannelCardWidget(const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool tile)
+    : Container("channel", tile ? StackDirection::Vertical : StackDirection::Horizontal), m_item(item), m_links(links) {
     set_type_name("ChannelCardWidget");
     set_size({tile ? px(192.0f) : grow(), fit()});
     set_content_alignment(tile ? Anchor::TopCenter : Anchor::CenterLeft);
     set_input_mode(InputMode::Target);
     set_spacing(tile ? 8.0f : 12.0f);
-    configure_all_styles([](Style& style) { style.padding({8.0f}).cursor(ImGuiMouseCursor_NotAllowed); });
-
+    const bool can_open = m_links.supports(item.endpoint);
+    configure_all_styles([can_open](Style& style) {
+        style.padding({8.0f}).cursor(can_open ? ImGuiMouseCursor_Hand : ImGuiMouseCursor_NotAllowed);
+    });
     add<ChannelAvatarWidget>(thumbnails, tile ? 168.0f : 60.0f, item.thumbnails);
 
     auto& details = add<Container>("details", StackDirection::Vertical);
@@ -49,4 +52,11 @@ ChannelCardWidget::ChannelCardWidget(const MusicItem& item, ThumbnailCache& thum
         subtitle = item.endpoint.page_type == "MUSIC_PAGE_TYPE_USER_CHANNEL" ? "Profile" : "Artist";
     }
     details.add<MusiqSecondaryText>(std::move(subtitle)).set_alignment(alignment);
+}
+
+void ChannelCardWidget::event(UiEvent& event) {
+    if (event.type == EventType::Click && m_links.supports(m_item.endpoint)) {
+        event.stop_propagation();
+        m_links.open(m_item);
+    }
 }

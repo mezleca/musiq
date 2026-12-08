@@ -9,13 +9,14 @@
 
 class OptionsWidget;
 class ThumbnailCache;
+class MediaLinkHandler;
 struct MusicItem;
 
 class SideBarOverlay final : public ui::ResizableContainer {
 public:
     explicit SideBarOverlay(
-        ThumbnailCache& thumbnails, std::function<void(std::string_view)> navigate = {},
-        std::function<void(MusicItem)> open_playlist = {}, std::function<void()> create_playlist = {}, MediaMenu menu = {}
+        ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu,
+        std::function<void(std::string_view)> navigate, std::function<void()> create_playlist
     );
     void select(std::string_view id);
     void set_playlists(const std::vector<MusicItem>& playlists, const std::function<bool(const MusicItem&)>& pending = {});
@@ -32,7 +33,7 @@ private:
     ThumbnailCache& m_thumbnails;
     OptionsWidget* m_selected_option = nullptr;
     std::function<void(std::string_view)> m_navigate;
-    std::function<void(MusicItem)> m_open_playlist;
-    MediaMenu m_menu;
+    MediaLinkHandler& m_links;
+    MediaMenuHandler& m_menu;
     std::string m_selected_id = "home";
 };

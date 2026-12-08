@@ -3,11 +3,28 @@
 #include "common.hpp"
 #include "continuation.hpp"
 
+// ref: https://ytmusicapi.readthedocs.io/en/stable/reference/browsing.html
+struct MusicBrowseRequest {
+    std::string browse_id;
+    std::string params;
+
+    bool operator==(const MusicBrowseRequest&) const = default;
+};
+
 struct MusicShelf {
     std::string title;
     std::vector<MusicItem> items;
     std::optional<MusicContinuation> continuation;
     bool carousel = false;
+    // the section links can share an ID and differ only in params
+    std::optional<MusicBrowseRequest> browse;
+};
+
+struct MusicChannelHeader {
+    std::string title;
+    std::string subscribers;
+    std::string monthly_listeners;
+    std::vector<MusicThumbnail> thumbnails;
 };
 
 struct MusicPage {
@@ -17,17 +34,12 @@ struct MusicPage {
 
     std::vector<MusicShelf> shelves;
     std::optional<MusicContinuation> continuation;
+    std::optional<MusicChannelHeader> channel_header;
 };
 
 // ref: https://ytmusicapi.readthedocs.io/en/stable/reference/search.html#ytmusicapi.YTMusic.search
 struct MusicSearchRequest {
     std::string query;
-    std::string params;
-};
-
-// ref: https://ytmusicapi.readthedocs.io/en/stable/reference/browsing.html#ytmusicapi.YTMusic.get_home
-struct MusicBrowseRequest {
-    std::string browse_id;
     std::string params;
 };
 

@@ -48,9 +48,7 @@ protected:
         MediaCoverWidget::apply_theme_defaults(theme);
 
         configure_all_styles([&theme](Style& style) {
-            style.background_color(theme.background_tertiary_color)
-                .border_radius(theme.controls.rounding)
-                .cursor(ImGuiMouseCursor_Hand);
+            style.border_radius(theme.controls.rounding).cursor(ImGuiMouseCursor_Hand);
         });
 
         style(StyleType::DISABLED).cursor(ImGuiMouseCursor_Arrow);

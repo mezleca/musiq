@@ -1,19 +1,24 @@
 # Unreleased
-
 - **Navigation:**
-    - simplified profile widget (icon only)
-    - fixed being able to click on stuff behind the navigation bar
-    - fixed being able to hover tracks behind the channel selector
+    - reworked profile widget (icon only)
+    - fixed being able to click behind the navigation bar
+    - fixed being able to hover behind the channel selector
     - fixed profile not closing properly after being opened
 - **Playlist:**
     - improve feedback from creating and removing a playlist
-    - redesign the whole control section
-    - move edit icon to controls
-- **Session:** log more errors
+    - reworked the whole control section
+    - show correct playlist description
+    - fixed some albums not loading the cover properly
+- **PlayerBarOverlay:**
+    - allow user interaction with "random" and "repeat" without a loaded track
+    - support opening artist, albums and singles from the current track
+- **Overlay:** added overlay for artist and profile
+- **Search Suggestion:** fixed parser error on empty responses
+- **Session:** preserve the current session when switching channels fails
 - **Sidebar:** set width bounds to 10% min - 50% max
 - **TrackList:** improve feedback from removing a track
-- **PlayerBarOverlay:** allow user interaction with "random" and "repeat" without a loaded track
-- **Playback:** refresh the anonymous visitor id and retry direct audio once before falling back to ytdlp
+- **Track:** open artist profiles from track links and albums from the context menu
+- **Playback:** retire rejected anonymous visitor IDs and retry direct audio once before falling back to yt-dlp
 
 # v0.9.0
 - PlaylistOverlay: ensure virtual list size follows track count instead of updating at the end of the scroll

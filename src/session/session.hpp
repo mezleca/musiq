@@ -8,6 +8,7 @@
 
 enum class SessionAction {
     SignIn,
+    SelectChannel,
     Refresh,
     Channels
 };
@@ -30,7 +31,8 @@ public:
     }
 
     bool restore(const json& data);
-    void authenticate(std::string token, std::string identity, Completion completion);
+    void authenticate(std::string cookies, Completion completion);
+    void select_channel(std::string identity, Completion completion);
     void refresh(Completion completion);
     void load_channels(Completion completion);
     void logout();

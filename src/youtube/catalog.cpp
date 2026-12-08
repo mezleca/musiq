@@ -36,6 +36,10 @@ YoutubeResult<MusicPage> YoutubeMusicCatalog::more(const MusicContinuation& cont
         return youtube_error(YoutubeErrorKind::Authentication, "continuation belongs to another channel");
     }
 
+    if (continuation.route == MusicRoute::Browse && continuation.in_body) {
+        return page(MusicRoute::Browse, "browse", {{"continuation", continuation.token}}, continuation.request_options());
+    }
+
     return page(
         continuation.route, continuation.route == MusicRoute::Search ? "search" : "browse", json::object(),
         continuation.request_options(), {{"ctoken", continuation.token}, {"continuation", continuation.token}, {"type", "next"}}

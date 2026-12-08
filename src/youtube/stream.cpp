@@ -3,10 +3,12 @@
 #include "schema/player.hpp"
 #include "session.hpp"
 #include "yt-dlp.hpp"
+#include "../utils/log.hpp"
 
 #include <utility>
 
 static constexpr auto VisitorLifetime = std::chrono::minutes(30);
+static constexpr auto VisitorRecoveryDelay = std::chrono::minutes(1);
 
 static const MusicFormat* best_audio_format(const std::vector<MusicFormat>& formats) {
     const MusicFormat* best = nullptr;
@@ -37,42 +39,67 @@ void YoutubeMediaStream::warm_up() {
     if (!visitor) return;
 
     const std::lock_guard lock(m_mutex);
-    if (m_visitor_expires > std::chrono::steady_clock::now()) return;
+    if (m_visitor_rejected || m_visitor_expires > std::chrono::steady_clock::now()) return;
 
     m_visitor_data = std::move(visitor->visitor_data);
     m_visitor_expires = std::chrono::steady_clock::now() + VisitorLifetime;
 }
 
-YoutubeResult<std::string> YoutubeMediaStream::visitor_data(const YoutubeMusicClient& client, std::string_view rejected) {
+YoutubeResult<std::string> YoutubeMediaStream::visitor_data(const YoutubeMusicClient& client) {
     // track resolutions share one anonymous bootstrap and serialize its refresh
     const std::lock_guard lock(m_mutex);
     const auto now = std::chrono::steady_clock::now();
-    if (!m_visitor_data.empty() && now < m_visitor_expires && (rejected != m_visitor_data || now < m_visitor_recovery_after)) {
-        return m_visitor_data;
+    if (!m_visitor_rejected && now < m_visitor_expires) return m_visitor_data;
+    if (now < m_visitor_recovery_after) {
+        return youtube_error(YoutubeErrorKind::Api, "visitor recovery is on cooldown");
     }
 
-    // a burst of rejected tracks should share one recovery attempt
-    if (!rejected.empty()) m_visitor_recovery_after = now + std::chrono::minutes(1);
-
+    // share one recovery attempt across tracks and keep the rejected ID to detect an unchanged bootstrap
+    if (m_visitor_rejected) m_visitor_recovery_after = now + VisitorRecoveryDelay;
     auto visitor = client.visitor_data();
     if (!visitor) return std::unexpected(std::move(visitor.error()));
+    if (m_visitor_rejected && visitor->visitor_data == m_visitor_data) {
+        return youtube_error(YoutubeErrorKind::Api, "bootstrap returned the rejected visitor again");
+    }
 
     m_visitor_data = std::move(visitor->visitor_data);
     m_visitor_expires = std::chrono::steady_clock::now() + VisitorLifetime;
+    m_visitor_rejected = false;
+    m_visitor_recovery_after = {};
     return m_visitor_data;
 }
 
+void YoutubeMediaStream::reject_visitor(std::string_view visitor, bool retry_exhausted) {
+    const std::lock_guard lock(m_mutex);
+    // a late rejection must not invalidate a replacement fetched by another track
+    if (visitor != m_visitor_data) return;
+
+    m_visitor_rejected = true;
+    if (retry_exhausted) m_visitor_recovery_after = std::chrono::steady_clock::now() + VisitorRecoveryDelay;
+}
+
 YoutubeResult<AudioSource> YoutubeMediaStream::resolve(const YoutubeMusicSession& session, const std::string& video_id) {
+    auto source = resolve_direct(video_id);
+    if (source) return source;
+
+    auto fallback = dlp::resolve(session, video_id, source.error().message);
+    if (!fallback) fallback.error().message += "; direct audio: " + source.error().message;
+    return fallback;
+}
+
+YoutubeResult<AudioSource> YoutubeMediaStream::resolve_direct(const std::string& video_id) {
+    const YoutubeMusicSession session;
     const YoutubeMusicClient client(session, m_config);
     auto visitor = visitor_data(client);
-    if (!visitor) return dlp::resolve(session, video_id, "visitor bootstrap failed: " + visitor.error().message);
+    if (!visitor) return youtube_error(YoutubeErrorKind::Api, "visitor bootstrap failed: " + visitor.error().message);
 
     std::string reason;
     for (int attempt = 0; attempt < 2; ++attempt) {
         auto player = client.player({video_id, {}, {}, {}}, {MusicClient::VisionOs, MusicAuth::Anonymous, *visitor});
+        const auto http_status = player ? 0 : player.error().status;
         if (!player) {
             reason = player.error().message;
-            if (player.error().status) reason += " (HTTP " + std::to_string(player.error().status) + ")";
+            if (http_status) reason += " (HTTP " + std::to_string(http_status) + ")";
         } else if (player->status == "OK") {
             if (player->streaming_data) {
                 if (const auto* format = select_audio_format(*player->streaming_data)) {
@@ -87,18 +114,22 @@ YoutubeResult<AudioSource> YoutubeMediaStream::resolve(const YoutubeMusicSession
             if (!player->reason.empty()) reason += ": " + player->reason;
         }
 
+        // the player can reject the visitor with HTTP 400 before returning playability data
         const bool rejected =
-            player ? player->status == "LOGIN_REQUIRED" : player.error().status == 401 || player.error().status == 403;
-        if (attempt != 0 || !rejected) break;
+            player ? player->status == "LOGIN_REQUIRED" : http_status == 400 || http_status == 401 || http_status == 403;
+        if (!rejected) break;
 
-        auto refreshed = visitor_data(client, *visitor);
+        reject_visitor(*visitor, attempt != 0);
+        if (attempt != 0) break;
+
+        auto refreshed = visitor_data(client);
         if (!refreshed) {
             reason += "; visitor refresh failed: " + refreshed.error().message;
             break;
         }
-        if (*refreshed == *visitor) break;
+        LOG_INFO("[player] retrying direct audio after refreshing the visitor: {}", reason);
         visitor = std::move(refreshed);
     }
 
-    return dlp::resolve(session, video_id, reason);
+    return youtube_error(YoutubeErrorKind::Api, std::move(reason));
 }

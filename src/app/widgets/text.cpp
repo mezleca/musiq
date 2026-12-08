@@ -21,3 +21,14 @@ MusiqSecondaryText::MusiqSecondaryText(std::string text) : TextWidget(std::move(
 void MusiqSecondaryText::apply_theme_defaults(const Theme& theme) {
     configure_all_styles([&theme](Style& style) { style.color(theme.text_secondary_color).font_size(15.0f); });
 }
+
+musiqLinkText::musiqLinkText(std::string text) : MusiqText(std::move(text)) {
+    set_input_mode(InputMode::Target);
+}
+
+void musiqLinkText::apply_theme_defaults(const Theme& theme) {
+    MusiqText::apply_theme_defaults(theme);
+    configure_all_styles([](Style& style) { style.cursor(ImGuiMouseCursor_Hand); });
+    style(StyleType::HOVER).color(theme.accent_color);
+    style(StyleType::ACTIVE).color(theme.accent_color);
+}

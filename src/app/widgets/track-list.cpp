@@ -10,13 +10,13 @@
 #include <string>
 #include <utility>
 
-TrackList::TrackList(std::string id) : VirtualLayout(std::move(id), 64.0f) {
+TrackList::TrackList(MediaLinkHandler& links, std::string id) : VirtualLayout(std::move(id), 64.0f), m_links(links) {
     set_type_name("TrackList");
 }
 
 MediaCardWidget&
 TrackList::add_track(std::uint64_t key, const MusicItem& item, ThumbnailCache& thumbnails, bool loading, std::size_t number) {
-    auto& card = add<MediaCardWidget>(item, thumbnails, loading, number);
+    auto& card = add<MediaCardWidget>(item, thumbnails, m_links, loading, number);
     card.set_id(std::to_string(key));
     card.set_selected(!m_current.empty() && m_current == item.endpoint.video_id);
 

@@ -1,21 +1,22 @@
 #include "player-bar.hpp"
-#include "../../utils/media.hpp"
 #include "../widgets/text.hpp"
 #include "../widgets/media-cover.hpp"
+#include "../widgets/media-link.hpp"
 #include "../widgets/spinner.hpp"
 #include "../widgets/slider.hpp"
 #include "../../playback/queue.hpp"
 #include "../../playback/mpv-player.hpp"
 #include "../../playback/controller.hpp"
 #include "../../database/settings.hpp"
+#include "../../youtube/schema/common.hpp"
 #include <arbor/surface.hpp>
 
 #include <utility>
+#include <algorithm>
 #include <format>
 #include <cmath>
 
 using namespace ui;
-using namespace utils::media;
 
 static std::string playback_time(double seconds) {
     const auto total = static_cast<int>(std::max(0.0, seconds));
@@ -45,7 +46,7 @@ void QueueButtonWidget::apply_theme_defaults(const Theme& theme) {
 
 PlayerBarOverlay::PlayerBarOverlay(
     ThumbnailCache& thumbnails, MpvPlayer& player, PlaybackController& playback, std::function<void(int)> volume_changed,
-    MediaMenu menu
+    MediaLinkHandler& links, MediaMenuHandler& menu
 )
     : Container("player-bar", StackDirection::Horizontal), m_player(player), m_playback(playback) {
     set_type_name("PlayerBarOverlay");
@@ -62,14 +63,11 @@ PlayerBarOverlay::PlayerBarOverlay(
     m_selection->set_spacing(10.0f);
     m_selection->set_visible(false);
 
-    if (menu) {
-        attach_context_menu(*m_selection, [this, menu = std::move(menu)](ImVec2) {
-            const auto* current = m_playback.queue().current();
-            const ImVec2 position{m_selection->layout().visual_rect().min.x, layout().visual_rect().min.y};
-            return current &&
-                   menu(current->media, {.playlist_id = {}, .queue_entry_id = current->id, .active_track = true}, position);
-        });
-    }
+    attach_context_menu(*m_selection, [this, &menu](ImVec2) {
+        const auto* current = m_playback.queue().current();
+        const ImVec2 position{m_selection->layout().visual_rect().min.x, layout().visual_rect().min.y};
+        return current && menu.open_media_menu(current->media, {.queue_entry_id = current->id, .active_track = true}, position);
+    });
 
     m_cover = &m_selection->add<MediaCoverWidget>(thumbnails, 64.0f);
 
@@ -78,11 +76,11 @@ PlayerBarOverlay::PlayerBarOverlay(
     details.set_spacing(4.0f);
 
     m_title = &details.add<MusiqText>("", FontWeight::Bold);
-    m_artist = &details.add<MusiqText>("");
+    m_byline = &details.add<mediaBylineWidget>(links);
     m_status = &details.add<MusiqText>("");
     m_status->set_visible(false);
 
-    for (auto* text : {m_title, m_artist, m_status}) {
+    for (auto* text : {m_title, m_status}) {
         text->set_size({grow(), fit()});
         text->set_overflow(TextOverflow::Ellipsis);
     }
@@ -161,7 +159,7 @@ void PlayerBarOverlay::refresh() {
         m_selection->set_visible(current != nullptr);
         if (current) {
             m_title->set_text(current->media.title);
-            m_artist->set_text(media_artist(current->media));
+            m_byline->set_item(current->media);
             m_cover->set_thumbnails(current->media.thumbnails);
         }
 

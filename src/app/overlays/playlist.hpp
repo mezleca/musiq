@@ -14,6 +14,7 @@ class MediaCoverWidget;
 class MusiqText;
 class MusiqIconButtonWidget;
 class SpinnerWidget;
+class playlistDescriptionWidget;
 
 struct PlaylistTrackReveal {
     std::string video_id;
@@ -23,12 +24,11 @@ struct PlaylistTrackReveal {
 
 class PlaylistOverlay final : public ui::Container {
 public:
-    static constexpr float NavigationGradientHeight = 400.0f;
-    static constexpr float NavigationBackgroundTarget = NavigationGradientHeight - 20.0f;
+    static constexpr float NavigationBackgroundTarget = 380.0f;
 
     explicit PlaylistOverlay(
-        MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback,
-        std::function<void(const MusicPlaylist&)> edit_playlist = {}, MediaMenu menu = {},
+        MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
+        std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu,
         TrackList::PendingLookup pending_track = {}
     );
     void load(const YoutubeMusicSession& session, PlaylistLoad mode = PlaylistLoad::Normal);
@@ -66,7 +66,7 @@ private:
     MusiqText* m_title;
     MusiqText* m_author;
     MusiqText* m_details;
-    MusiqText* m_description;
+    playlistDescriptionWidget* m_description;
     MusiqText* m_status;
     SpinnerWidget* m_loading;
     MusiqIconButtonWidget* m_play;
@@ -75,5 +75,5 @@ private:
     ui::Container* m_recommended_section;
     MusiqText* m_recommended_status;
     TrackList* m_recommended_tracks;
-    MediaMenu m_menu;
+    MediaMenuHandler& m_menu;
 };

@@ -14,13 +14,20 @@ bool MusiqSession::running() const {
            m_state == SessionState::LoadingChannels;
 }
 
-void MusiqSession::authenticate(std::string token, std::string identity, Completion completion) {
+void MusiqSession::authenticate(std::string cookies, Completion completion) {
     run(
         SessionAction::SignIn,
-        [token = std::move(token), identity = std::move(identity)](YoutubeMusicSession& session) mutable {
-            return session.identities().empty() ? session.authenticate(std::move(token), identity)
-                                                : session.select_identity(identity);
+        [cookies = std::move(cookies)](YoutubeMusicSession& session) mutable {
+            return session.authenticate(std::move(cookies), {});
         },
+        std::move(completion)
+    );
+}
+
+void MusiqSession::select_channel(std::string identity, Completion completion) {
+    run(
+        SessionAction::SelectChannel,
+        [identity = std::move(identity)](YoutubeMusicSession& session) { return session.select_identity(identity); },
         std::move(completion)
     );
 }
@@ -50,6 +57,7 @@ void MusiqSession::run(
 
     switch (action) {
         case SessionAction::SignIn:
+        case SessionAction::SelectChannel:
             m_state = SessionState::Authenticating;
             break;
         case SessionAction::Refresh:

@@ -21,3 +21,11 @@ public:
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
 };
+
+class musiqLinkText : public MusiqText {
+public:
+    explicit musiqLinkText(std::string text);
+
+protected:
+    void apply_theme_defaults(const ui::Theme& theme) override;
+};

@@ -29,16 +29,28 @@ YoutubeResult<MusicPage> YoutubeMusicPlaylists::library(const MusicRequestOption
 YoutubeResult<MusicPlaylist> YoutubeMusicPlaylists::get(std::string_view playlist_id, const MusicRequestOptions& options) const {
     if (playlist_id.empty()) return youtube_error(YoutubeErrorKind::Api, "playlist id required");
 
-    LOG_INFO("[playlist] loading {}", playlist_id);
+    return read("playlist", playlist_write_id(playlist_id), MusicPlaylistRequest{std::string(playlist_id)}, options);
+}
+
+YoutubeResult<MusicPlaylist>
+YoutubeMusicPlaylists::get_album(const MusicBrowseRequest& request, const MusicRequestOptions& options) const {
+    if (request.browse_id.empty()) return youtube_error(YoutubeErrorKind::Api, "album id required");
+
+    return read("album", request.browse_id, request, options);
+}
+
+YoutubeResult<MusicPlaylist>
+YoutubeMusicPlaylists::read(std::string_view kind, std::string_view id, json body, const MusicRequestOptions& options) const {
+    LOG_INFO("[{}] loading {}", kind, id);
     const auto resolved = m_client.request_options(options);
-    auto result = youtube_parse<MusicPlaylist>(m_client.post("browse", MusicPlaylistRequest{std::string(playlist_id)}, resolved));
+    auto result = youtube_parse<MusicPlaylist>(m_client.post("browse", std::move(body), resolved));
     if (result) {
-        if (result->id.empty()) result->id = playlist_write_id(playlist_id);
+        if (result->id.empty()) result->id = id;
         if (result->continuation) result->continuation->set_scope(MusicRoute::Playlist, resolved, m_client.identity());
         if (result->recommendations_continuation) {
             result->recommendations_continuation->set_scope(MusicRoute::Playlist, resolved, m_client.identity());
         }
-        LOG_INFO("[playlist] loaded {} (tracks={})", result->id, result->tracks.size());
+        LOG_INFO("[{}] loaded {} (tracks={})", kind, result->id, result->tracks.size());
     }
 
     return result;

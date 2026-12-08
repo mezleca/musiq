@@ -1,5 +1,6 @@
 #include "sidebar.hpp"
 #include "../widgets/button.hpp"
+#include "../media-link-handler.hpp"
 #include "../widgets/options.hpp"
 #include "../widgets/spinner.hpp"
 #include "../widgets/text.hpp"
@@ -12,11 +13,10 @@
 using namespace ui;
 
 SideBarOverlay::SideBarOverlay(
-    ThumbnailCache& thumbnails, std::function<void(std::string_view)> navigate, std::function<void(MusicItem)> open_playlist,
-    std::function<void()> create_playlist, MediaMenu menu
+    ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu, std::function<void(std::string_view)> navigate,
+    std::function<void()> create_playlist
 )
-    : ResizableContainer("sidebar"), m_thumbnails(thumbnails), m_navigate(std::move(navigate)),
-      m_open_playlist(std::move(open_playlist)), m_menu(std::move(menu)) {
+    : ResizableContainer("sidebar"), m_thumbnails(thumbnails), m_navigate(std::move(navigate)), m_links(links), m_menu(menu) {
     set_type_name("SideBarOverlay");
     set_resize(ResizeAxes::X);
     set_size({{px(280), percent(10), percent(50)}, grow()});
@@ -40,9 +40,7 @@ SideBarOverlay::SideBarOverlay(
 
     auto& create = header.add<MusiqIconButtonWidget>("icons/plus.svg", 28.0f);
     create.set_tooltip("Create playlist");
-    create.on_click([create_playlist = std::move(create_playlist)] {
-        if (create_playlist) create_playlist();
-    });
+    create.on_click(std::move(create_playlist));
 
     m_playlists = &add<Container>("user-playlists", StackDirection::Vertical);
     m_playlists->set_size({grow(), grow()});
@@ -135,26 +133,16 @@ void SideBarOverlay::set_playlists(
         }
 
         auto& option = m_playlists->add<OptionsWidget>(item, m_thumbnails);
-        auto* playlist_option = &option;
-
         ordered.push_back(&option);
-        option.on_event(EventType::Click, [this, playlist_option](UiEvent&) {
-            if (m_open_playlist) {
-                m_open_playlist(playlist_option->playlist());
-            }
-        });
+        option.on_event(EventType::Click, [this, &option](UiEvent&) { m_links.open(option.playlist()); });
 
-        if (m_menu) {
-            attach_context_menu(
-                option,
-                [this, playlist_option](ImVec2 position) {
-                    return m_menu(
-                        playlist_option->playlist(), {.playlist_id = {}, .queue_entry_id = 0, .library_entry = true}, position
-                    );
-                },
-                &option, Anchor::CenterRight
-            );
-        }
+        attach_context_menu(
+            option,
+            [this, &option](ImVec2 position) {
+                return m_menu.open_media_menu(option.playlist(), {.library_entry = true}, position);
+            },
+            &option, Anchor::CenterRight
+        );
         ItemActionFeedback::set_pending(option, pending && pending(item));
     }
 

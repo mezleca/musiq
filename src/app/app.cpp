@@ -101,7 +101,7 @@ static SurfaceConfig make_surface_config(SDL_Window* window, SDL_GLContext conte
 
 MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
     : m_playback(m_player), m_runtime(make_runtime_config()), m_surface(m_runtime, make_surface_config(window, context)) {
-    m_surface.set_theme(musiq_theme());
+    m_surface.set_theme(m_theme.palette());
     m_surface.set_scale(MusiqSettings::instance().interface_scale());
     apply_fonts();
 
@@ -109,17 +109,16 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
     main.set_size({grow(), grow()});
 
     m_sidebar = &main.add<SideBarOverlay>(
-        m_thumbnails, [this](std::string_view option) { navigate(option); },
-        [this](MusicItem item) { open_playlist(std::move(item)); }, [this] { m_playlist_editor->show_create(); },
-        media_menu_handler()
+        m_thumbnails, m_media_actions, m_media_actions, [this](std::string_view option) { navigate(option); },
+        [this] { m_playlist_editor->show_create(); }
     );
 
     auto& content = main.add<Container>("content", StackDirection::Vertical);
     content.set_size({grow(), grow()});
 
-    m_content_gradient = &content.add<ContentGradient>(PlaylistOverlay::NavigationGradientHeight);
-    build_pages(content);
+    m_content_gradient = &content.add<ContentGradient>(NavigationGradientHeight);
     build_navigation(content);
+    build_pages(content);
     build_player();
     m_playback.on_queue_change([this] {
         m_queue_overlay->refresh(true);
@@ -165,7 +164,8 @@ void MusiqApp::apply_fonts() {
 void MusiqApp::build_navigation(Container& content) {
     auto& navigation = content.add<Widget>("navigation", StackDirection::Horizontal);
     m_navigation = &navigation;
-    navigation.set_layout({.size = {grow(), px(NavigationHeight)}, .in_flow = false});
+    // the navigation takes up its own row so pages can scroll below it without reserving header space
+    navigation.set_size({grow(), px(NavigationHeight)});
     navigation.set_content_alignment(Anchor::CenterLeft);
     navigation.set_spacing(8.0f);
     navigation.configure_all_styles([](Style& style) { style.padding({16.0f, 8.0f}).blur(15.0f); });
@@ -180,7 +180,7 @@ void MusiqApp::build_navigation(Container& content) {
     history.set_content_alignment(Anchor::CenterLeft);
     history.set_spacing(8.0f);
     const auto& theme = m_surface.theme();
-    history.configure_all_styles([&theme](Style& style) { style_navigation_control(style, theme); });
+    history.configure_all_styles([&theme](Style& style) { MusiqTheme::style_navigation_control(style, theme); });
 
     m_back = &history.add<NavigationHistoryButton>("icons/chevron-left.svg");
     m_back->set_enabled(false);
@@ -232,14 +232,16 @@ void MusiqApp::update_navigation_appearance() {
     auto background_target = m_current_page == m_settings_overlay ? SettingsOverlay::NavigationBackgroundTarget
                                                                   : CatalogResultsWidget::NavigationBackgroundTarget;
 
+    std::optional<Color> gradient_color;
     if (const auto* playlist = dynamic_cast<const PlaylistOverlay*>(m_current_page)) {
         background_target = PlaylistOverlay::NavigationBackgroundTarget;
-        m_content_gradient->set_color(playlist->gradient_color());
-        const auto fade = std::clamp(scroll_y / PlaylistOverlay::NavigationGradientHeight, 0.0f, 1.0f);
-        m_content_gradient->set_opacity(1.0f - fade, {0.0f});
-    } else {
-        m_content_gradient->set_color(std::nullopt);
+        gradient_color = playlist->gradient_color();
+    } else if (m_current_page == m_channel) {
+        gradient_color = m_channel->gradient_color();
     }
+    m_content_gradient->set_color(gradient_color);
+    const auto fade = std::clamp(scroll_y / NavigationGradientHeight, 0.0f, 1.0f);
+    m_content_gradient->set_opacity(1.0f - fade, {0.0f});
 
     set_navigation_background_opacity(std::clamp(scroll_y / background_target, 0.0f, 1.0f));
 }
@@ -254,8 +256,10 @@ void MusiqApp::build_pages(Container& content) {
     m_pages = &content.add<Container>("pages", StackDirection::Vertical);
     m_pages->set_size({grow(), grow()});
 
-    m_home = &m_pages->add<CatalogResultsWidget>("home", "", m_thumbnails, catalog_actions(), true);
+    m_home = &m_pages->add<CatalogResultsWidget>("home", m_thumbnails, catalog_actions(), CatalogLayout::Home);
     m_current_page = m_home;
+    m_channel = &m_pages->add<CatalogResultsWidget>("channel", m_thumbnails, catalog_actions(), CatalogLayout::Channel);
+    m_channel->set_visible(false);
 
     m_settings_overlay = &m_pages->add<SettingsOverlay>(
         m_runtime.fonts(), [this] { log_out(); },
@@ -273,7 +277,8 @@ void MusiqApp::build_player() {
     auto& player = m_surface.root().add<Container>("player", StackDirection::Vertical);
     player.set_size({grow(), fit()});
     m_player_bar = &player.add<PlayerBarOverlay>(
-        m_thumbnails, m_player, m_playback, [this](int volume) { m_settings_overlay->set_volume(volume); }, media_menu_handler()
+        m_thumbnails, m_player, m_playback, [this](int volume) { m_settings_overlay->set_volume(volume); }, m_media_actions,
+        m_media_actions
     );
 
     // keep the floating control outside the player bar's border clip
@@ -282,7 +287,7 @@ void MusiqApp::build_player() {
         event.stop_propagation();
     });
 
-    m_queue_overlay = &m_surface.root().add<QueueOverlay>(m_playback, m_thumbnails, media_menu_handler());
+    m_queue_overlay = &m_surface.root().add<QueueOverlay>(m_playback, m_thumbnails, m_media_actions, m_media_actions);
 }
 
 void MusiqApp::navigate(std::string_view page) {
@@ -312,12 +317,15 @@ void MusiqApp::show_page(PlaylistLoad playlist_load) {
         m_catalog.search(route.query, playlist_load == PlaylistLoad::Reload);
         auto [entry, created] = m_searches.try_emplace(route.query, nullptr);
         if (created) {
-            const auto title = route.query.empty() ? "Search" : "Results for: " + route.query;
-            entry->second = &m_pages->add<CatalogResultsWidget>("search-" + route.query, title, m_thumbnails, catalog_actions());
+            entry->second = &m_pages->add<CatalogResultsWidget>("search-" + route.query, m_thumbnails, catalog_actions());
         }
 
         entry->second->show(m_catalog.search_state());
         next = entry->second;
+    } else if (route.page == "channel") {
+        m_catalog.channel({route.query, route.params}, playlist_load == PlaylistLoad::Reload);
+        m_channel->show_channel(m_catalog);
+        next = m_channel;
     } else if (route.page == "playlist") {
         auto& view = playlist_view(route.query);
         view.load(m_session.youtube(), playlist_load);
@@ -386,30 +394,30 @@ void MusiqApp::update_catalog() {
         update_tracks(view);
     }
 
+    if (m_current_page == m_channel) {
+        if (changed.channel) {
+            m_channel->show_channel(m_catalog);
+            update_tracks(*m_channel);
+        } else if (m_channel->near_bottom() && m_catalog.more_channel_section()) {
+            m_channel->show_channel(m_catalog);
+        }
+    }
+
     if (changed.suggestions) {
         m_search_bar->set_suggestions(m_catalog.suggestions());
     }
 }
 
 CatalogActions MusiqApp::catalog_actions() {
-    return {
-        [this](MusicItem item) {
-            if (is_playlist_card(item)) {
-                open_playlist(std::move(item));
-            } else {
-                m_playback.play(std::move(item));
-            }
-        },
-        media_menu_handler(), [this](MusicItem item) { m_playback.play_playlist(std::move(item)); }
-    };
+    return {m_media_actions, m_media_actions, m_playback};
 }
 
 PlaylistOverlay& MusiqApp::playlist_view(const std::string& id) {
     auto [entry, created] = m_playlists.try_emplace(id, nullptr);
     if (created) {
         entry->second = &m_pages->add<PlaylistOverlay>(
-            m_playlist_items.at(id).media, m_thumbnails, m_playback,
-            [this](const MusicPlaylist& playlist) { m_playlist_editor->show_edit(playlist); }, media_menu_handler(),
+            m_playlist_items.at(id).media, m_thumbnails, m_playback, m_media_actions,
+            [this](const MusicPlaylist& playlist) { m_playlist_editor->show_edit(playlist); }, m_media_actions,
             [this, id](const std::string& video_id, const std::string& occurrence_id) {
                 if (occurrence_id.empty()) return false;
 

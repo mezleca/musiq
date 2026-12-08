@@ -32,48 +32,6 @@ static YoutubeMusicSession authenticated_session(const YoutubeMusicConfig& confi
     return session;
 }
 
-TEST_CASE("catalog keeps mix carousels and reads action continuations", "[youtube]") {
-    const auto page = json::parse(R"({
-        "onResponseReceivedActions": [{
-            "appendContinuationItemsAction": {
-                "continuationItems": [
-                    {"musicCarouselShelfRenderer": {
-                        "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"simpleText": "Mixed for you"}}},
-                        "contents": [{"musicTwoRowItemRenderer": {
-                            "title": {"simpleText": "My Mix"},
-                            "navigationEndpoint": {"watchPlaylistEndpoint": {"playlistId": "RDmix"}}
-                        }}]
-                    }},
-                    {"continuationItemRenderer": {"continuationEndpoint": {"continuationCommand": {"token": "next-page"}}}}
-                ]
-            }
-        }]
-    })").get<MusicPage>();
-
-    REQUIRE(page.shelves.size() == 1);
-    CHECK(page.shelves[0].title == "Mixed for you");
-    CHECK(page.shelves[0].carousel);
-    REQUIRE(page.shelves[0].items.size() == 1);
-    CHECK(page.shelves[0].items[0].endpoint.browse_id == "VLRDmix");
-    REQUIRE(page.continuation);
-    CHECK(page.continuation->token == "next-page");
-}
-
-TEST_CASE("mix playlist headers accept plain text", "[youtube]") {
-    const auto playlist = json::parse(R"({
-        "header": {"musicDetailHeaderRenderer": {
-            "title": {"simpleText": "My Mix"},
-            "straplineTextOne": {"simpleText": "YouTube Music"},
-            "subtitle": {"simpleText": "Mix"},
-            "secondSubtitle": {"simpleText": "20 songs"}
-        }}
-    })").get<MusicPlaylist>();
-
-    CHECK(playlist.title == "My Mix");
-    CHECK(playlist.author.text == "YouTube Music");
-    CHECK(playlist.track_count == 20);
-}
-
 TEST_CASE("created playlists appear in the local library immediately", "[youtube]") {
     CatalogBrowser catalog;
     MusicItem item;
@@ -123,6 +81,150 @@ TEST_CASE("anonymous discovery flow", "[youtube][endpoint]") {
     REQUIRE(more_home);
 }
 
+TEST_CASE("artist browse parses distinct discography links", "[youtube][endpoint]") {
+    CatalogBrowser browser(test_config());
+    const auto wait_for_page = [&browser] {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (browser.channel_content().loading && std::chrono::steady_clock::now() < deadline) {
+            TaskQueue::instance().drain();
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        REQUIRE_FALSE(browser.channel_content().loading);
+        INFO(browser.channel_content().error);
+        REQUIRE(browser.channel_content().page);
+    };
+
+    browser.channel({.browse_id = "2026_05_get_artist2.json"});
+    browser.channel({.browse_id = "UCJwGWV914kBlV4dKRn7AEFA"});
+    REQUIRE(browser.channel_state().loading);
+    wait_for_page();
+    const auto page = browser.channel_state().page;
+    REQUIRE(page->channel_header);
+    CHECK(page->channel_header->title == "Hatsune Miku");
+    CHECK(page->channel_header->subscribers == "4.41M subscribers");
+    CHECK_FALSE(page->channel_header->thumbnails.empty());
+
+    const auto section = [&page](std::string_view title) {
+        return std::ranges::find(page->shelves, title, &MusicShelf::title);
+    };
+    const auto albums = section("Albums");
+    const auto singles = section("Singles & EPs");
+    REQUIRE(albums != page->shelves.end());
+    REQUIRE(singles != page->shelves.end());
+    REQUIRE(albums->browse);
+    REQUIRE(singles->browse);
+    CHECK(albums->carousel);
+    CHECK_FALSE(albums->items.empty());
+    CHECK(albums->browse->browse_id == singles->browse->browse_id);
+    CHECK(albums->browse->params == "ggMIegYIARoCAQI%3D");
+    CHECK(singles->browse->params == "ggMIegYIAhoCAQI%3D");
+
+    REQUIRE(browser.select_channel_section(albums->browse));
+    wait_for_page();
+    const auto releases = browser.channel_content().page;
+    REQUIRE(releases->shelves.size() == 1);
+    REQUIRE_FALSE(releases->shelves.front().items.empty());
+    CHECK(releases->shelves.front().items.front().title == "Moon Glow");
+    CHECK(browser.channel_state().page == page);
+
+    REQUIRE(browser.more_channel_section());
+    wait_for_page();
+    REQUIRE(browser.channel_content().page == releases);
+    REQUIRE(releases->shelves.size() == 2);
+    REQUIRE_FALSE(releases->shelves.back().items.empty());
+    CHECK(releases->shelves.back().items.front().title == "Mirai To Aru Machi Sorae");
+
+    REQUIRE(browser.select_channel_section(singles->browse));
+    wait_for_page();
+    REQUIRE(browser.channel_content().page->shelves.size() == 1);
+    REQUIRE_FALSE(browser.channel_content().page->shelves.front().items.empty());
+    CHECK(browser.channel_content().page->shelves.front().items.front().title == "Capsule");
+
+    browser.select_channel_section(std::nullopt);
+    CHECK(browser.channel_content().page == page);
+}
+
+TEST_CASE("playlist browse separates track and recommendation continuations", "[youtube][endpoint]") {
+    const auto config = test_config();
+    const auto session = authenticated_session(config);
+    const YoutubeMusicClient client(session, config);
+    const auto playlist = YoutubeMusicPlaylists(client).get("PLaZPMsuQNCsWn0iVMtGbaUXO6z-EdZaZm");
+    REQUIRE(playlist);
+    CHECK(playlist->title == "03 Jan 12:09");
+    REQUIRE_FALSE(playlist->tracks.empty());
+    REQUIRE(playlist->continuation);
+    REQUIRE(playlist->recommendations_continuation);
+    CHECK(playlist->continuation->token.starts_with("4qmFsgL5"));
+    CHECK(playlist->recommendations_continuation->token.starts_with("4qmFsgI4"));
+}
+
+TEST_CASE("album links use the release header and track shelf", "[youtube][endpoint]") {
+    const YoutubeMusicSession session;
+    const YoutubeMusicClient client(session, test_config());
+    MusicItem link;
+    link.title = "2017";
+
+    SECTION("Revival") {
+        link.endpoint.browse_id = "MPREb_4pL8gzRtw1p";
+        const auto album = read_playlist(client, link);
+        REQUIRE(album);
+        CHECK(album->title == "Revival");
+        CHECK(album->author.text == "Eminem");
+        CHECK(album->tracks.size() == 19);
+    }
+
+    SECTION("17 has tracks without individual covers") {
+        link.endpoint.browse_id = "MPREb_Tr9YVfRfip1";
+        const auto album = read_playlist(client, link);
+        REQUIRE(album);
+        CHECK(album->title == "17");
+        REQUIRE_FALSE(album->thumbnails.empty());
+        REQUIRE(album->tracks.size() == 11);
+        const auto& track = album->tracks.front();
+        REQUIRE_FALSE(track.thumbnails.empty());
+        CHECK(track.thumbnails.front().url == album->thumbnails.front().url);
+        CHECK(track.album.endpoint.browse_id == link.endpoint.browse_id);
+    }
+}
+
+TEST_CASE("channel playlist does not paginate recommendations as tracks", "[youtube][endpoint]") {
+    const auto config = test_config();
+    const YoutubeMusicSession session;
+    const YoutubeMusicClient client(session, config);
+    const auto playlist = YoutubeMusicPlaylists(client).get("PLxyTaDz8f5PBc-8kE36gvB-eflhODG2dw");
+    REQUIRE(playlist);
+    REQUIRE(playlist->recommendations_continuation);
+    REQUIRE_FALSE(playlist->continuation);
+
+    CatalogBrowser browser(config);
+    REQUIRE(browser.select_channel_section(MusicBrowseRequest{.browse_id = "VLPLxyTaDz8f5PBc-8kE36gvB-eflhODG2dw"}));
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (browser.channel_content().loading && std::chrono::steady_clock::now() < deadline) {
+        TaskQueue::instance().drain();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(browser.channel_content().page);
+    CHECK_FALSE(browser.more_channel_section());
+}
+
+TEST_CASE("catalog browse parses the recorded YouTube Music layouts", "[youtube][endpoint]") {
+    const YoutubeMusicSession session;
+    const YoutubeMusicClient client(session, test_config());
+    const YoutubeMusicCatalog catalog(client);
+    const auto index = client.post("test/recorded-browse", json::object(), {});
+    REQUIRE(index);
+    const auto fixtures = index->data.at("fixtures").get<std::vector<std::string>>();
+    REQUIRE_FALSE(fixtures.empty());
+
+    for (const auto& fixture : fixtures) {
+        CAPTURE(fixture);
+        const auto page = catalog.browse({.browse_id = fixture});
+        if (!page) {
+            FAIL_CHECK(page.error().message);
+        }
+    }
+}
+
 TEST_CASE("playback and queue continuation flow", "[youtube][endpoint]") {
     const YoutubeMusicSession session;
     const auto config = test_config();
@@ -150,16 +252,32 @@ TEST_CASE("authenticated account selection flow", "[youtube][endpoint]") {
 }
 
 TEST_CASE("direct playback refreshes a rejected visitor before falling back", "[youtube][endpoint]") {
+    std::string video_id;
+    SECTION("login required") { video_id = "visitor-recovery"; }
+    SECTION("HTTP bad request") { video_id = "visitor-recovery-http-400"; }
+
     auto config = test_config();
-    config.web_url += "/visitor-recovery";
+    config.web_url += "/" + video_id;
     const YoutubeMusicSession session;
     YoutubeMediaStream stream(std::move(config));
     stream.warm_up();
 
-    const auto audio = stream.resolve(session, "visitor-recovery");
+    const auto audio = stream.resolve(session, video_id);
     REQUIRE(audio);
     CHECK(audio->url == "https://example.com/direct-audio");
     CHECK(audio->size == 1234);
+}
+
+TEST_CASE("direct playback does not reuse a rejected visitor on the next track", "[youtube][endpoint]") {
+    auto config = test_config();
+    config.web_url += "/visitor-recovery-unchanged";
+    YoutubeMediaStream stream(std::move(config));
+    stream.warm_up();
+
+    const auto rejected = stream.resolve_direct("visitor-recovery-unchanged");
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().message.contains("HTTP 400"));
+    CHECK_FALSE(stream.resolve_direct("visitor-recovery-next-track"));
 }
 
 TEST_CASE("authenticated playlist read and continuation flow", "[youtube][endpoint]") {

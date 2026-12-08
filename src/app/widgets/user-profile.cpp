@@ -1,10 +1,7 @@
 #include "user-profile.hpp"
 #include "button.hpp"
 #include "../theme.hpp"
-#include "../../utils/path.hpp"
 
-#include <arbor/runtime.hpp>
-#include <arbor/surface.hpp>
 #include <arbor/widgets/image.hpp>
 #include <utility>
 
@@ -21,11 +18,11 @@ protected:
         MusiqButtonWidget::apply_theme_defaults(theme);
 
         configure_all_styles([&theme](Style& style) {
-            style.background_color(navigation_control_background(theme.background_secondary_color));
+            style.background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
             style.border_color(theme.border_color);
         });
         for (const auto type : {StyleType::HOVER, StyleType::ACTIVE}) {
-            style(type).background_color(navigation_control_background(theme.accent_color));
+            style(type).background_color(MusiqTheme::navigation_control_background(theme.accent_color));
         }
     }
 };
@@ -41,16 +38,17 @@ public:
         m_avatar = &add<ImageWidget>();
         m_avatar->set_size({px(40), px(40)});
         m_avatar->set_fit(ImageFit::Cover);
-        m_avatar->configure_all_styles([](Style& style) { style.border_radius(20.0f); });
     }
 
     void set_avatar(Texture* texture) {
-        if (texture) {
-            m_avatar->set_texture(texture);
-        } else {
-            auto& textures = surface().runtime().textures();
-            m_avatar->set_texture(textures.acquire("missing-artwork", utils::path::from_resources("icons/missing.svg")));
-        }
+        m_avatar->set_texture(texture);
+    }
+
+protected:
+    void apply_theme_defaults(const Theme& theme) override {
+        Widget::apply_theme_defaults(theme);
+        const auto background = MusiqTheme::cover_placeholder_gradient(theme);
+        m_avatar->configure_all_styles([&background](Style& style) { style.background_color(background).border_radius(20.0f); });
     }
 
 private:

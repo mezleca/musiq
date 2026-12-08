@@ -26,9 +26,14 @@ void MusiqApp::log_out() {
 
 void MusiqApp::authenticate(std::string token, std::string identity) {
     try {
-        m_session.authenticate(std::move(token), std::move(identity), [this](SessionAction action, YoutubeResult<void> result) {
+        const auto completion = [this](SessionAction action, YoutubeResult<void> result) {
             session_changed(action, std::move(result));
-        });
+        };
+        if (token.empty()) {
+            m_session.select_channel(std::move(identity), completion);
+        } else {
+            m_session.authenticate(std::move(token), completion);
+        }
 
         m_channel_picker->close_popup();
         m_profile->set_busy(true);
@@ -107,15 +112,11 @@ void MusiqApp::session_changed(SessionAction action, YoutubeResult<void> session
         const auto& error = session.error();
         LOG_WARN("[login] session request failed: {} (status={})", error.message, error.status);
 
-        // a network outage must not discard a restored session, only an authentication rejection does
-        const bool rejected = error.status == 401 || error.status == 403 ||
-                              (action == SessionAction::Refresh && error.kind == YoutubeErrorKind::Authentication);
-        if (rejected) {
-            clear_session();
-            return;
-        }
-
         if (action == SessionAction::Refresh) {
+            // only a rejection of the current session clears it, a failed channel switch leaves it selected
+            if (error.status == 401 || error.status == 403 || error.kind == YoutubeErrorKind::Authentication) {
+                clear_session();
+            }
             return;
         }
 

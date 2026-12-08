@@ -1,11 +1,13 @@
 #include "media-cover.hpp"
 #include "spinner.hpp"
+#include "../theme.hpp"
 #include "../resources/thumbnails.hpp"
 #include "../../utils/media.hpp"
 
 #include <arbor/runtime.hpp>
 #include <arbor/surface.hpp>
 #include <algorithm>
+#include <utility>
 
 using namespace ui;
 using namespace utils::media;
@@ -33,7 +35,7 @@ void MediaCoverWidget::set_thumbnails(std::span<const MusicThumbnail> thumbnails
     // keep the previous artwork visible until its replacement finishes decoding
     if (m_url.empty()) {
         set_texture(nullptr);
-        m_has_texture = false;
+        if (m_preserve_aspect) set_size({px(m_size), px(m_size)});
         m_accent.reset();
     }
 }
@@ -44,10 +46,16 @@ std::optional<Color> MediaCoverWidget::accent() const {
 
 void MediaCoverWidget::apply_theme_defaults(const Theme& theme) {
     ImageWidget::apply_theme_defaults(theme);
+    m_placeholder = MusiqTheme::cover_placeholder_gradient(theme);
 
     configure_all_styles([&theme](Style& style) {
         style.color(rgba(255, 255, 255, 255)).border_radius(theme.controls.rounding);
     });
+}
+
+void MediaCoverWidget::set_texture(TextureHandle texture) {
+    m_has_texture = static_cast<bool>(texture);
+    ImageWidget::set_texture(std::move(texture));
 }
 
 void MediaCoverWidget::draw_before() {
@@ -56,7 +64,6 @@ void MediaCoverWidget::draw_before() {
         // let the texture cache evict covers that have scrolled out of view
         if (m_loaded && m_has_texture && !m_url.empty()) {
             set_texture(nullptr);
-            m_has_texture = false;
             m_loaded = false;
         }
         return;
@@ -71,20 +78,28 @@ void MediaCoverWidget::draw_before() {
         return;
     }
 
-    if (m_preserve_aspect && image) {
-        const auto size = image->size();
-        const float scale = m_size / std::max(size.x, size.y);
-        set_size({px(size.x * scale), px(size.y * scale)});
+    if (m_preserve_aspect) {
+        if (image) {
+            const auto size = image->size();
+            const float scale = m_size / std::max(size.x, size.y);
+            set_size({px(size.x * scale), px(size.y * scale)});
+        } else {
+            set_size({px(m_size), px(m_size)});
+        }
     }
 
-    m_has_texture = static_cast<bool>(image);
     m_accent = m_thumbnails.accent(m_url);
     set_texture(std::move(image));
     m_loaded = true;
 }
 
 void MediaCoverWidget::paint_content(const PaintContext& context) {
-    ImageWidget::paint_content(context);
+    if (m_has_texture) {
+        ImageWidget::paint_content(context);
+    } else {
+        context.painter.rect_filled(context.content_rect, m_placeholder, context.style.border_radius());
+    }
+
     if (m_loaded || m_has_texture || m_url.empty()) {
         return;
     }

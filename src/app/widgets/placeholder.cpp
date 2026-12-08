@@ -1,4 +1,5 @@
 #include "placeholder.hpp"
+#include "../theme.hpp"
 
 #include <arbor/imgui/painter.hpp>
 #include <arbor/surface.hpp>
@@ -28,7 +29,8 @@ PlaceholderCover::PlaceholderCover(float size) : Container("cover") {
 void PlaceholderCover::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
-    configure_all_styles([&theme](Style& style) {
-        style.background_color(theme.background_tertiary_color).border_radius(theme.controls.rounding);
+    const auto background = MusiqTheme::cover_placeholder_gradient(theme);
+    configure_all_styles([&theme, &background](Style& style) {
+        style.background_color(background).border_radius(theme.controls.rounding);
     });
 }
