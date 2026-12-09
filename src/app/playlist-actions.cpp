@@ -242,6 +242,16 @@ void MusiqApp::set_playlist_saved(MusicItem item, bool saved) {
     );
 }
 
+bool MusiqApp::open_playlist_section_menu(ImVec2 position, const std::function<void()>& create_playlist) {
+    ContextMenuItems items;
+    add_menu_action(items, "Create", create_playlist);
+    add_menu_action(items, "Refresh", [this] { m_catalog.refresh_library(); });
+
+    m_context_menu->set_items(std::move(items));
+    m_context_menu->open_at(position, false);
+    return true;
+}
+
 ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext context) {
     ContextMenuItems items;
     const bool signed_in = m_session.youtube().user().has_value();

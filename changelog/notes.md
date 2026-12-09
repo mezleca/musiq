@@ -1,3 +1,11 @@
+# Unreleased
+- **Sidebar:**
+    - match page background and show right border
+    - hide resize grip if sidebar is not focused
+    - added "Create" and "Refresh" options to the playlists section context menu
+- **TrackList:**
+    - added like/favorite
+
 # v0.10.0
 - **Navigation:**
     - reworked profile widget (icon only)

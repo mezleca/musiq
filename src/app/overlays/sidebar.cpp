@@ -14,7 +14,7 @@ using namespace ui;
 
 SideBarOverlay::SideBarOverlay(
     ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu, std::function<void(std::string_view)> navigate,
-    std::function<void()> create_playlist
+    std::function<void()> create_playlist, OpenMenu open_playlist_menu
 )
     : ResizableContainer("sidebar"), m_thumbnails(thumbnails), m_navigate(std::move(navigate)), m_links(links), m_menu(menu) {
     set_type_name("SideBarOverlay");
@@ -30,9 +30,11 @@ SideBarOverlay::SideBarOverlay(
     add_option("search", "Search", "icons/search.svg");
     add_option("settings", "Settings", "icons/settings.svg");
 
-    auto& header = add<Container>("playlists-header", StackDirection::Horizontal);
+    auto& header = add<Widget>("playlists-header", StackDirection::Horizontal);
     header.set_size({grow(), fit()});
     header.set_content_alignment(Anchor::CenterLeft);
+
+    attach_context_menu(header, open_playlist_menu);
 
     auto& label = header.add<MusiqText>("Playlists", FontWeight::Bold);
     label.set_size({grow(), fit()});
@@ -42,12 +44,14 @@ SideBarOverlay::SideBarOverlay(
     create.set_tooltip("Create playlist");
     create.on_click(std::move(create_playlist));
 
-    m_playlists = &add<Container>("user-playlists", StackDirection::Vertical);
+    m_playlists = &add<Widget>("user-playlists", StackDirection::Vertical);
     m_playlists->set_size({grow(), grow()});
     m_playlists->set_scrollable(true);
     m_playlists->set_spacing(4.0f);
     // hide the bar while keeping wheel scrolling
     m_playlists->configure_all_styles([](Style& style) { style.scrollbar_size(0.0f); });
+
+    attach_context_menu(*m_playlists, std::move(open_playlist_menu));
 }
 
 void SideBarOverlay::apply_theme_defaults(const Theme& theme) {

@@ -16,7 +16,7 @@ class SideBarOverlay final : public ui::ResizableContainer {
 public:
     explicit SideBarOverlay(
         ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu,
-        std::function<void(std::string_view)> navigate, std::function<void()> create_playlist
+        std::function<void(std::string_view)> navigate, std::function<void()> create_playlist, OpenMenu open_playlist_menu
     );
     void select(std::string_view id);
     void set_playlists(const std::vector<MusicItem>& playlists, const std::function<bool(const MusicItem&)>& pending = {});
@@ -30,7 +30,7 @@ private:
     void add_option(std::string id, std::string text, std::string icon_path, bool selected = false);
 
     ui::Container* m_options;
-    ui::Container* m_playlists;
+    ui::Widget* m_playlists;
     ThumbnailCache& m_thumbnails;
     OptionsWidget* m_selected_option = nullptr;
     std::function<void(std::string_view)> m_navigate;

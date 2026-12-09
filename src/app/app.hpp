@@ -77,6 +77,7 @@ private:
     void update_catalog();
     CatalogActions catalog_actions();
     ui::ContextMenuItems media_menu(const MusicItem& item, MediaMenuContext context);
+    bool open_playlist_section_menu(ImVec2 position, const std::function<void()>& create_playlist);
     void update_playback();
     void update_tracks(ui::Node& root);
     void open_playlist(MusicItem item);

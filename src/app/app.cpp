@@ -108,9 +108,10 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
     auto& main = m_surface.root().add<Container>("main", StackDirection::Horizontal);
     main.set_size({grow(), grow()});
 
+    const auto create_playlist = [this] { m_playlist_editor->show_create(); };
     m_sidebar = &main.add<SideBarOverlay>(
-        m_thumbnails, m_media_actions, m_media_actions, [this](std::string_view option) { navigate(option); },
-        [this] { m_playlist_editor->show_create(); }
+        m_thumbnails, m_media_actions, m_media_actions, [this](std::string_view option) { navigate(option); }, create_playlist,
+        [this, create_playlist](ImVec2 position) { return open_playlist_section_menu(position, create_playlist); }
     );
 
     auto& content = main.add<Container>("content", StackDirection::Vertical);
