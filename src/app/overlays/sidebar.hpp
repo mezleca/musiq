@@ -24,6 +24,7 @@ public:
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
+    void on_draw_end() override;
 
 private:
     void add_option(std::string id, std::string text, std::string icon_path, bool selected = false);

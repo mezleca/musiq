@@ -55,14 +55,29 @@ void SideBarOverlay::apply_theme_defaults(const Theme& theme) {
 
     configure_all_styles([&theme](Style& style) {
         style.padding({8.0f, 12.0f, 8.0f, 12.0f});
+        style.border_right(1.0f);
         style.border_radius(0.0f);
         style.border_color(theme.border_color);
-        style.background_color(theme.background_secondary_color);
+        style.background_color(theme.background_color);
     });
 
     m_options->configure_all_styles([&theme](Style& style) {
         style.padding_bottom(16.0f).border_bottom(1.0f).border_radius(0.0f).border_color(theme.border_color);
     });
+}
+
+void SideBarOverlay::on_draw_end() {
+    if (layout().visual_rect().contains(ImGui::GetMousePos())) {
+        ResizableContainer::on_draw_end();
+        return;
+    }
+
+    // hide the grip after the sidebar and its children have already been painted
+    auto& style = ImGui::GetStyle();
+    const float previous_alpha = style.Alpha;
+    style.Alpha = 0.0f;
+    ResizableContainer::on_draw_end();
+    style.Alpha = previous_alpha;
 }
 
 void SideBarOverlay::add_option(std::string id, std::string text, std::string icon_path, bool selected) {

@@ -49,6 +49,7 @@ protected:
 
         configure_all_styles([&theme](Style& style) {
             style.border_radius(theme.controls.rounding).cursor(ImGuiMouseCursor_Hand);
+            style.box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
         });
 
         style(StyleType::DISABLED).cursor(ImGuiMouseCursor_Arrow);
