@@ -31,6 +31,7 @@ public:
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
+    ui::ImageWidget& icon();
 
 private:
     void load_icon();

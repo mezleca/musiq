@@ -87,6 +87,7 @@ private:
     void edit_playlist(PlaylistDraft&& draft);
     void delete_playlist(std::string id);
     void set_playlist_saved(MusicItem item, bool saved);
+    void load_track_likes();
     void add_playlist_track(std::string playlist_id, MusicItem track, std::shared_ptr<ItemActionState> status);
     void remove_playlist_track(std::string playlist_id, MusicPlaylistRemoveRequest::Entry entry);
     void refresh_playlist(const std::string& playlist_id);
@@ -103,6 +104,11 @@ private:
     ChannelPickerOverlay* m_channel_picker = nullptr;
     PlaylistEditorOverlay* m_playlist_editor = nullptr;
     TaskScope m_playlist_writes;
+
+    TaskScope m_track_like_tasks;
+    std::map<std::string, bool, std::less<>> m_track_likes;
+    std::map<std::string, bool, std::less<>> m_pending_track_likes;
+
     std::string m_playlist_to_open;
     MediaContextMenu* m_context_menu = nullptr;
     NavigationHistory m_history;

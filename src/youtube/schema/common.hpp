@@ -40,6 +40,7 @@ struct MusicItem {
     MusicTextRun album;
     bool available = true;
     bool playlist_owned = false;
+    bool liked = false;
 };
 
 inline bool is_playable(const MusicItem& item) {
@@ -56,6 +57,7 @@ inline bool is_channel(const MusicEndpoint& endpoint) {
 }
 
 std::string music_text(const json& data);
+bool music_track_liked(const json& data);
 std::vector<MusicTextRun> music_text_runs(const json& data);
 std::int64_t music_number(const json& data);
 std::optional<std::int64_t> music_optional_number(const json& data, std::string_view key);

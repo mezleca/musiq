@@ -25,6 +25,7 @@ public:
     YoutubeResult<MusicAccountsList> accounts_list() const;
     YoutubeResult<MusicVisitorData> visitor_data() const;
     YoutubeResult<MusicPlayerData> player(const MusicPlayerRequest& request, const MusicRequestOptions& options = {}) const;
+    YoutubeResult<void> set_track_liked(std::string_view video_id, bool liked, std::stop_token stop = {}) const;
     MusicRequestOptions request_options(MusicRequestOptions options) const;
     const std::string& identity() const;
     YoutubeResult<YoutubeResponse> post(

@@ -54,6 +54,29 @@ YoutubeMusicClient::player(const MusicPlayerRequest& request, const MusicRequest
     return youtube_parse<MusicPlayerData>(post("player", request, options));
 }
 
+YoutubeResult<void> YoutubeMusicClient::set_track_liked(std::string_view video_id, bool liked, std::stop_token stop) const {
+    if (video_id.empty()) {
+        return youtube_error(YoutubeErrorKind::Api, "video id required");
+    }
+
+    const auto endpoint = liked ? "like/like" : "like/removelike";
+    auto result = post(endpoint, {{"target", {{"videoId", video_id}}}}, {.auth = MusicAuth::Required}, {}, {}, stop);
+    if (!result) {
+        return std::unexpected(std::move(result.error()));
+    }
+
+    const auto& data = result->data;
+    if (!data.is_object()) {
+        return youtube_error(YoutubeErrorKind::Parse, "invalid track rating response", result->status);
+    }
+
+    if (const auto status = data.find("status"); status != data.end() && *status != "STATUS_SUCCEEDED") {
+        return youtube_error(YoutubeErrorKind::Api, "could not update track rating", result->status);
+    }
+
+    return {};
+}
+
 const std::string& YoutubeMusicClient::identity() const {
     return m_session.identity();
 }

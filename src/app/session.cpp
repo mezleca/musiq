@@ -167,6 +167,11 @@ void MusiqApp::session_changed(SessionAction action, YoutubeResult<void> session
 
 void MusiqApp::update_profile() {
     m_playlist_writes.clear();
+    m_track_like_tasks.clear();
+    m_track_likes.clear();
+    m_pending_track_likes.clear();
+    load_track_likes();
+
     m_context_menu->close();
     if (!m_playlist_to_open.empty()) {
         m_playlist_to_open.clear();

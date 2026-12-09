@@ -11,6 +11,8 @@ public:
 
     bool supports(const MusicEndpoint& endpoint) const override;
     void open(const MusicItem& item) override;
+    bool track_liked(std::string_view video_id, bool liked) const override;
+    void toggle_track_like(std::string_view video_id, bool liked) override;
     bool open_media_menu(const MusicItem& item, MediaMenuContext context, ImVec2 position) override;
 
 private:

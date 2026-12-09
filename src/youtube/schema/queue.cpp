@@ -24,6 +24,7 @@ static MusicItem panel_item(const json& data) {
         item.thumbnails = thumbnail->at("thumbnails").get<std::vector<MusicThumbnail>>();
     }
     item.playlist_set_video_id = data.value("playlistSetVideoId", std::string{});
+    item.liked = music_track_liked(data);
     return item;
 }
 

@@ -69,6 +69,10 @@ void MusiqIconButtonWidget::set_icon(std::string path) {
     load_icon();
 }
 
+ImageWidget& MusiqIconButtonWidget::icon() {
+    return *m_icon;
+}
+
 void MusiqIconButtonWidget::load_icon() {
     m_icon->set_visible(!m_path.empty());
 

@@ -79,6 +79,26 @@ void from_json(const json& data, MusicTextRun& value) {
     value.endpoint = music_optional<MusicEndpoint>(data, "navigationEndpoint").value_or(MusicEndpoint{});
 }
 
+bool music_track_liked(const json& data) {
+    if (data.value("likeStatus", std::string{}) == "LIKE") {
+        return true;
+    }
+
+    const json::json_pointer buttons_path("/menu/menuRenderer/topLevelButtons");
+    const json::json_pointer status_path("/likeButtonRenderer/likeStatus");
+    if (!data.contains(buttons_path)) {
+        return false;
+    }
+
+    for (const auto& button : data.at(buttons_path)) {
+        if (button.contains(status_path) && button.at(status_path) == "LIKE") {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 void from_json(const json& data, MusicItem& value) {
     MusicItem item;
     item.available = data.value("musicItemRendererDisplayPolicy", std::string{}) != "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT";
@@ -156,5 +176,6 @@ void from_json(const json& data, MusicItem& value) {
         item.thumbnails = image->at("musicThumbnailRenderer").at("thumbnail").at("thumbnails").get<std::vector<MusicThumbnail>>();
     }
 
+    item.liked = !item.endpoint.video_id.empty() && music_track_liked(data);
     value = std::move(item);
 }
