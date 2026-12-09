@@ -15,6 +15,7 @@ struct SettingsData {
     int repeat_mode = static_cast<int>(LoopMode::None);
     int random_selection_method = static_cast<int>(RandomSelectionMethod::TrueRandom);
     float interface_scale = 1.0f;
+    int accent_color = MusiqSettings::DefaultAccentColor;
     std::string main_font;
     std::string fallback_font;
 };
@@ -27,7 +28,8 @@ static auto make_musiq_storage(const std::string& path) {
                   make_column("random_selection_method", &SettingsData::random_selection_method, default_value(0)),
                   make_column("main_font", &SettingsData::main_font, default_value("")),
                   make_column("fallback_font", &SettingsData::fallback_font, default_value("")),
-                  make_column("interface_scale", &SettingsData::interface_scale, default_value(1.0f))
+                  make_column("interface_scale", &SettingsData::interface_scale, default_value(1.0f)),
+                  make_column("accent_color", &SettingsData::accent_color, default_value(MusiqSettings::DefaultAccentColor))
               )
     );
 }
@@ -87,6 +89,14 @@ void MusiqSettings::set_interface_scale(float scale) {
     settings_storage->update_all(
         set(c(&SettingsData::interface_scale) = std::clamp(scale, 0.75f, 1.5f)), where(c(&SettingsData::id) == 1)
     );
+}
+
+int MusiqSettings::accent_color() const {
+    return settings_storage->get<SettingsData>(1).accent_color;
+}
+
+void MusiqSettings::set_accent_color(int color) {
+    settings_storage->update_all(set(c(&SettingsData::accent_color) = color), where(c(&SettingsData::id) == 1));
 }
 
 std::string MusiqSettings::main_font() const {

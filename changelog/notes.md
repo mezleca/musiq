@@ -5,6 +5,8 @@
     - added "Create" and "Refresh" options to the playlists section context menu
 - **TrackList:**
     - added like/favorite
+- **UI:**: use accent color for more elements, more fixes towards focus and active style state.
+- **Settings:** added accent color to appearance section
 
 # v0.10.0
 - **Navigation:**

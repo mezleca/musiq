@@ -23,17 +23,10 @@ static constexpr size_t MAX_PAGES = 8;
 using namespace ui;
 using namespace utils::media;
 
-class NavigationHistoryButton final : public MusiqIconButtonWidget {
+class NavigationHistoryButton final : public MusiqAccentIconButtonWidget {
 public:
-    explicit NavigationHistoryButton(std::string icon) : MusiqIconButtonWidget(std::move(icon), 36.0f) {
+    explicit NavigationHistoryButton(std::string icon) : MusiqAccentIconButtonWidget(std::move(icon), 36.0f) {
         set_size({px(36), px(34)});
-    }
-
-protected:
-    void apply_theme_defaults(const Theme& theme) override {
-        MusiqIconButtonWidget::apply_theme_defaults(theme);
-        style(StyleType::HOVER).background_color(theme.transparent);
-        style(StyleType::ACTIVE).background_color(theme.transparent);
     }
 };
 
@@ -101,7 +94,7 @@ static SurfaceConfig make_surface_config(SDL_Window* window, SDL_GLContext conte
 
 MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
     : m_playback(m_player), m_runtime(make_runtime_config()), m_surface(m_runtime, make_surface_config(window, context)) {
-    m_surface.set_theme(m_theme.palette());
+    m_surface.set_theme(MusiqTheme::build(MusiqSettings::instance().accent_color()));
     m_surface.set_scale(MusiqSettings::instance().interface_scale());
     apply_fonts();
 
@@ -199,13 +192,11 @@ void MusiqApp::build_navigation(Container& content) {
         }
     });
 
-    auto center_width = grow(4);
-    center_width.maximum = px(800);
     m_search_bar = &navigation.add<SearchBarWidget>(
         [this](std::string query) { submit_search(std::move(query)); },
         [this](std::string query) { m_catalog.suggest(std::move(query)); }
     );
-    m_search_bar->set_size({center_width, fit()});
+    m_search_bar->set_size({{grow(4), px(0), px(400)}, fit()});
 
     m_navigation_title = &navigation.add<MusiqText>("", FontWeight::Bold, 22.0f);
     m_navigation_title->set_layout({
@@ -268,7 +259,9 @@ void MusiqApp::build_pages(Container& content) {
             m_player_bar->set_volume(volume);
             m_player.set_volume(volume);
         },
-        [this] { clear_browser_cookies(m_surface); }, [this] { m_fonts_changed = true; }, m_playback.queue()
+        [this] { clear_browser_cookies(m_surface); }, [this] { m_tasks.post([this] { apply_fonts(); }); }, m_playback.queue(),
+        m_surface.theme().accent_color,
+        [this](int color) { m_tasks.post([this, color] { m_surface.set_theme(MusiqTheme::build(color)); }); }
     );
 }
 
@@ -554,11 +547,6 @@ void MusiqApp::initialize() {
         }
         m_tasks.drain();
         update_session();
-
-        if (m_fonts_changed) {
-            apply_fonts();
-            m_fonts_changed = false;
-        }
 
         m_surface.begin_frame();
         {

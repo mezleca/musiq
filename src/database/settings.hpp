@@ -5,6 +5,8 @@
 
 class MusiqSettings {
 public:
+    static constexpr int DefaultAccentColor = 0xFF0033;
+
     static MusiqSettings& instance();
 
     MusiqSettings(const MusiqSettings&) = delete;
@@ -20,6 +22,11 @@ public:
     void set_random_selection_method(RandomSelectionMethod method);
     float interface_scale() const;
     void set_interface_scale(float scale);
+
+    // stores an opaque color as 0xRRGGBB
+    int accent_color() const;
+    void set_accent_color(int color);
+
     std::string main_font() const;
     std::string fallback_font() const;
     void set_fonts(const std::string& main, const std::string& fallback);

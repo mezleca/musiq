@@ -60,6 +60,10 @@ void OptionsWidget::set_playlist(const MusicItem& playlist) {
 void OptionsWidget::set_selected(bool selected) {
     m_selected = selected;
     apply_selection();
+
+    if (m_title) {
+        m_title->set_accented(selected);
+    }
 }
 
 void OptionsWidget::apply_selection() {

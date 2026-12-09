@@ -6,8 +6,10 @@
 #include "../../database/settings.hpp"
 #include "../../utils/log.hpp"
 
-#include <arbor/widgets/dropdown.hpp>
 #include <arbor/surface.hpp>
+#include <arbor/widgets/color-picker.hpp>
+#include <arbor/widgets/dropdown.hpp>
+
 #include <algorithm>
 #include <exception>
 #include <utility>
@@ -78,7 +80,8 @@ private:
 
 SettingsOverlay::SettingsOverlay(
     FontRegistry& font_registry, std::function<void()> log_out, std::function<void(int)> volume_changed,
-    std::function<void()> clear_cookies, std::function<void()> fonts_changed, PlaybackQueue& queue
+    std::function<void()> clear_cookies, std::function<void()> fonts_changed, PlaybackQueue& queue, Color accent_color,
+    std::function<void(int)> accent_changed
 )
     : Container("settings", StackDirection::Vertical), m_volume_changed(std::move(volume_changed)),
       m_fonts_changed(std::move(fonts_changed)), m_queue(queue) {
@@ -100,6 +103,28 @@ SettingsOverlay::SettingsOverlay(
 
     auto& appearance = add<SettingsSectionWidget>("appearance");
     appearance.add<MusiqText>("Appearance", FontWeight::Bold, 22.0f);
+
+    auto& accent =
+        appearance.add<ColorPickerWidget>(std::move(accent_color), "Accent color", LabelPlacement::Inline, "accent-color");
+    accent.set_content_alignment(Anchor::CenterLeft);
+    accent.set_alpha_visible(false);
+    accent.on_change([this, &accent, accent_changed = std::move(accent_changed), saved = settings.accent_color()]() mutable {
+        const auto rgba = accent.color().rgba();
+        if (rgba.w != 1.0f) {
+            accent.set_color(rgb(rgba.x, rgba.y, rgba.z));
+            return;
+        }
+
+        const auto red = static_cast<int>(std::lround(rgba.x * 255.0f));
+        const auto green = static_cast<int>(std::lround(rgba.y * 255.0f));
+        const auto blue = static_cast<int>(std::lround(rgba.z * 255.0f));
+        const int color = (red << 16) | (green << 8) | blue;
+
+        if (color != saved && save_accent_color(color)) {
+            saved = color;
+            accent_changed(color);
+        }
+    });
 
     m_interface_scale = settings.interface_scale();
     appearance.add<MusiqText>("Interface scale");
@@ -293,6 +318,18 @@ void SettingsOverlay::save_scale() {
     } catch (const std::exception& error) {
         LOG_ERROR("[settings] could not save interface scale: {}", error.what());
         m_status->set_text("Could not save changes. Try again.");
+    }
+}
+
+bool SettingsOverlay::save_accent_color(int color) {
+    try {
+        MusiqSettings::instance().set_accent_color(color);
+        m_status->set_text("Changes are saved automatically.");
+        return true;
+    } catch (const std::exception& error) {
+        LOG_ERROR("[settings] could not save accent color: {}", error.what());
+        m_status->set_text("Could not save changes. Try again.");
+        return false;
     }
 }
 

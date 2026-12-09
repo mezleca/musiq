@@ -15,7 +15,8 @@ public:
 
     SettingsOverlay(
         ui::FontRegistry& fonts, std::function<void()> log_out, std::function<void(int)> volume_changed,
-        std::function<void()> clear_cookies, std::function<void()> fonts_changed, PlaybackQueue& queue
+        std::function<void()> clear_cookies, std::function<void()> fonts_changed, PlaybackQueue& queue, ui::Color accent_color,
+        std::function<void(int)> accent_changed
     );
     void set_authenticated(bool authenticated);
     void set_volume(int volume);
@@ -28,6 +29,7 @@ private:
     void save_volume();
     void save_fonts();
     void save_scale();
+    bool save_accent_color(int color);
     void save_repeat_mode();
 
     MusiqText* m_status;

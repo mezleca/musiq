@@ -21,7 +21,6 @@ protected:
 
 private:
     const bool m_numbered;
-    bool m_selected = false;
 };
 
 class CatalogTileWidget final : public MusiqButtonWidget {

@@ -100,6 +100,8 @@ public:
         );
     }
 
+    // runs on the thread that drains the queue
+    void post(std::move_only_function<void()> callback);
     void drain();
     void clear();
 

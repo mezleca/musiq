@@ -73,6 +73,10 @@ TaskQueue::~TaskQueue() {
     m_state->close();
 }
 
+void TaskQueue::post(std::move_only_function<void()> callback) {
+    m_state->post(m_state->generation(), std::move(callback));
+}
+
 void TaskQueue::drain() {
     m_state->drain();
 }

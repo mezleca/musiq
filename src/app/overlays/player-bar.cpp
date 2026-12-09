@@ -23,7 +23,7 @@ static std::string playback_time(double seconds) {
     return std::format("{}:{:02}", total / 60, total % 60);
 }
 
-QueueButtonWidget::QueueButtonWidget() : MusiqIconButtonWidget("icons/queue.svg", 44.0f) {
+QueueButtonWidget::QueueButtonWidget() : MusiqAccentIconButtonWidget("icons/queue.svg", 44.0f) {
     set_layout(
         {.size = {px(44), px(44)},
          .placement = {.anchor = Anchor::TopRight, .origin = Anchor::BottomRight, .offset = {-16.0f, -12.0f}},
@@ -33,15 +33,13 @@ QueueButtonWidget::QueueButtonWidget() : MusiqIconButtonWidget("icons/queue.svg"
 }
 
 void QueueButtonWidget::apply_theme_defaults(const Theme& theme) {
-    MusiqIconButtonWidget::apply_theme_defaults(theme);
+    MusiqAccentIconButtonWidget::apply_theme_defaults(theme);
     configure_all_styles([&theme](Style& style) {
         style.background_color(theme.background_secondary_color)
             .border_radius(22.0f)
             .border_thickness(1.0f)
             .border_color(theme.border_color);
     });
-    style(StyleType::HOVER).background_color(theme.controls.hover_color);
-    style(StyleType::ACTIVE).background_color(theme.controls.hover_color);
 }
 
 PlayerBarOverlay::PlayerBarOverlay(
@@ -95,15 +93,15 @@ PlayerBarOverlay::PlayerBarOverlay(
     controls.set_content_alignment(Anchor::Center);
     controls.set_spacing(8.0f);
 
-    m_random = &controls.add<MusiqIconButtonWidget>("icons/shuffle.svg");
+    m_random = &controls.add<MusiqAccentIconButtonWidget>("icons/shuffle.svg");
     m_random->set_tooltip("Random");
     m_random->on_click([this] { m_playback.queue().set_random(!m_playback.queue().random()); });
 
-    m_previous = &controls.add<MusiqIconButtonWidget>("icons/skip-previous.svg");
+    m_previous = &controls.add<MusiqAccentIconButtonWidget>("icons/skip-previous.svg");
     m_previous->on_click([this] { m_playback.queue().previous(); });
     m_previous->set_enabled(false);
 
-    m_play = &controls.add<MusiqIconButtonWidget>("icons/play.svg", 42.0f);
+    m_play = &controls.add<MusiqAccentIconButtonWidget>("icons/play.svg", 42.0f);
     m_play->on_click([this] { m_playback.toggle_pause(); });
     m_play->set_enabled(false);
     m_spinner = &m_play->add<SpinnerWidget>();
@@ -114,11 +112,11 @@ PlayerBarOverlay::PlayerBarOverlay(
     );
     m_spinner->set_visible(false);
 
-    m_next = &controls.add<MusiqIconButtonWidget>("icons/skip-next.svg");
+    m_next = &controls.add<MusiqAccentIconButtonWidget>("icons/skip-next.svg");
     m_next->on_click([this] { m_playback.queue().advance(); });
     m_next->set_enabled(false);
 
-    m_repeat = &controls.add<MusiqIconButtonWidget>("icons/repeat.svg");
+    m_repeat = &controls.add<MusiqAccentIconButtonWidget>("icons/repeat.svg");
     m_repeat->set_tooltip("Repeat this track once");
     m_repeat->on_click([this] { m_playback.queue().set_repeat(!m_playback.queue().repeat()); });
 

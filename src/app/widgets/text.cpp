@@ -8,9 +8,22 @@ using namespace ui;
 MusiqText::MusiqText(std::string text, FontWeight weight, float size)
     : TextWidget(std::move(text)), m_weight(weight), m_size(size) {}
 
+void MusiqText::set_accented(bool accented) {
+    if (m_accented == accented) {
+        return;
+    }
+
+    m_accented = accented;
+    apply_theme_defaults(surface().theme());
+}
+
 void MusiqText::apply_theme_defaults(const Theme& theme) {
     TextWidget::apply_theme_defaults(theme);
     configure_all_styles([this](Style& style) { style.font_weight(m_weight).font_size(m_size + 1.0f); });
+
+    if (m_accented) {
+        configure_all_styles([&theme](Style& style) { style.color(theme.accent_color); });
+    }
 }
 
 MusiqSecondaryText::MusiqSecondaryText(std::string text) : TextWidget(std::move(text)) {
@@ -24,11 +37,5 @@ void MusiqSecondaryText::apply_theme_defaults(const Theme& theme) {
 
 musiqLinkText::musiqLinkText(std::string text) : MusiqText(std::move(text)) {
     set_input_mode(InputMode::Target);
-}
-
-void musiqLinkText::apply_theme_defaults(const Theme& theme) {
-    MusiqText::apply_theme_defaults(theme);
     configure_all_styles([](Style& style) { style.cursor(ImGuiMouseCursor_Hand); });
-    style(StyleType::HOVER).color(theme.accent_color);
-    style(StyleType::ACTIVE).color(theme.accent_color);
 }

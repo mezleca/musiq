@@ -17,17 +17,9 @@ enum class MusiqThemeMode {
 
 class MusiqTheme {
 public:
-    explicit MusiqTheme(MusiqThemeMode mode = MusiqThemeMode::Dark);
-
-    void build(MusiqThemeMode mode);
-    const ui::Theme& palette() const {
-        return m_palette;
-    }
+    static ui::Theme build(int accent_color, MusiqThemeMode mode = MusiqThemeMode::Dark);
 
     static ui::Color cover_placeholder_gradient(const ui::Theme& theme);
     static ui::Color navigation_control_background(const ui::Color& background, float opacity = NavigationControlOpacity);
     static void style_navigation_control(ui::Style& style, const ui::Theme& theme);
-
-private:
-    ui::Theme m_palette;
 };

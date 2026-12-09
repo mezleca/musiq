@@ -135,8 +135,6 @@ private:
     PlayerBarOverlay* m_player_bar = nullptr;
     QueueOverlay* m_queue_overlay = nullptr;
 
-    MusiqTheme m_theme;
     ui::Runtime m_runtime;
     ui::Surface m_surface;
-    bool m_fonts_changed = false;
 };

@@ -17,7 +17,7 @@ class MediaLinkHandler;
 class mediaBylineWidget;
 struct MusicItem;
 
-class QueueButtonWidget final : public MusiqIconButtonWidget {
+class QueueButtonWidget final : public MusiqAccentIconButtonWidget {
 public:
     QueueButtonWidget();
 

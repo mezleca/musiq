@@ -40,7 +40,7 @@ SideBarOverlay::SideBarOverlay(
     label.set_size({grow(), fit()});
     label.configure_all_styles([](Style& style) { style.margin_left(8.0f); });
 
-    auto& create = header.add<MusiqIconButtonWidget>("icons/plus.svg", 28.0f);
+    auto& create = header.add<MusiqAccentIconButtonWidget>("icons/plus.svg", 28.0f);
     create.set_tooltip("Create playlist");
     create.on_click(std::move(create_playlist));
 

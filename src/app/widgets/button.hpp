@@ -32,6 +32,7 @@ public:
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
     ui::ImageWidget& icon();
+    bool selected() const;
 
 private:
     void load_icon();
@@ -39,4 +40,13 @@ private:
     std::string m_path;
     ui::ImageWidget* m_icon;
     bool m_selected = false;
+};
+
+class MusiqAccentIconButtonWidget : public MusiqIconButtonWidget {
+public:
+    using MusiqIconButtonWidget::MusiqIconButtonWidget;
+
+protected:
+    void apply_theme_defaults(const ui::Theme& theme) override;
+    void input_state_changed() override;
 };

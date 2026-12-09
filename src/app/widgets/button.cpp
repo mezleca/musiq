@@ -38,12 +38,9 @@ MusiqIconButtonWidget::MusiqIconButtonWidget(std::string icon_path, float size, 
 void MusiqIconButtonWidget::apply_theme_defaults(const Theme& theme) {
     MusiqButtonWidget::apply_theme_defaults(theme);
 
-    configure_all_styles([this, &theme](Style& style) {
-        style.padding({})
-            .background_color(m_selected ? theme.controls.hover_color : theme.transparent)
-            .color(theme.text_color)
-            .border_thickness(0.0f)
-            .border_radius(8.0f);
+    const auto background = m_selected ? theme.controls.hover_color : theme.transparent;
+    configure_all_styles([&theme, &background](Style& style) {
+        style.padding({}).background_color(background).color(theme.text_color).border_thickness(0.0f).border_radius(8.0f);
     });
 
     const auto hover = m_selected ? theme.transparent : theme.controls.hover_color;
@@ -73,10 +70,31 @@ ImageWidget& MusiqIconButtonWidget::icon() {
     return *m_icon;
 }
 
+bool MusiqIconButtonWidget::selected() const {
+    return m_selected;
+}
+
 void MusiqIconButtonWidget::load_icon() {
     m_icon->set_visible(!m_path.empty());
 
     if (!m_path.empty()) {
         m_icon->set_texture(surface().runtime().textures().acquire(m_path, utils::path::from_resources(m_path)));
     }
+}
+
+void MusiqAccentIconButtonWidget::apply_theme_defaults(const Theme& theme) {
+    MusiqIconButtonWidget::apply_theme_defaults(theme);
+    configure_all_styles([&theme](Style& style) { style.background_color(theme.transparent); });
+
+    const auto normal = selected() ? theme.accent_color : theme.text_color;
+    icon().configure_all_styles([&normal](Style& style) { style.color(normal); });
+    icon().style(StyleType::HOVER).color(theme.accent_color);
+    icon().style(StyleType::ACTIVE).color(theme.accent_color);
+}
+
+void MusiqAccentIconButtonWidget::input_state_changed() {
+    MusiqIconButtonWidget::input_state_changed();
+
+    const auto state = input_state();
+    icon().set_interaction_style(state.hovered, state.active, state.focused);
 }

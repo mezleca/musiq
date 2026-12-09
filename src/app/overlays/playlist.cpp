@@ -40,6 +40,19 @@ protected:
     }
 };
 
+class playlistDescriptionToggle final : public musiqLinkText {
+public:
+    using musiqLinkText::musiqLinkText;
+
+protected:
+    void apply_theme_defaults(const Theme& theme) override {
+        musiqLinkText::apply_theme_defaults(theme);
+
+        style(StyleType::HOVER).color(theme.accent_color);
+        style(StyleType::ACTIVE).color(theme.accent_color);
+    }
+};
+
 class playlistDescriptionWidget final : public Container {
 public:
     playlistDescriptionWidget() : Container("description", StackDirection::Vertical) {
@@ -51,7 +64,7 @@ public:
         m_text->set_wrap_available();
         m_text->configure_all_styles([](Style& style) { style.overflow(Overflow::Clip); });
 
-        m_more = &add<musiqLinkText>("More");
+        m_more = &add<playlistDescriptionToggle>("More");
         m_more->set_visible(false);
         expand(false);
     }

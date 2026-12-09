@@ -86,15 +86,10 @@ void MediaCardWidget::apply_theme_defaults(const Theme& theme) {
 
     style(StyleType::HOVER).background_color(theme.controls.hover_color);
     style(StyleType::ACTIVE).background_color(theme.controls.hover_color);
-    static_cast<MusiqText*>(find("title"))->configure_all_styles([this, &theme](Style& style) {
-        style.color(m_selected ? theme.accent_color : theme.text_color);
-    });
 }
 
 void MediaCardWidget::set_selected(bool selected) {
-    if (m_selected == selected) return;
-    m_selected = selected;
-    apply_theme_defaults(surface().theme());
+    static_cast<MusiqText*>(find("title"))->set_accented(selected);
 }
 
 class PlaylistCoverOverlay final : public Container {

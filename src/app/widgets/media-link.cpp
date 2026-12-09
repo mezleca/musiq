@@ -17,6 +17,13 @@ public:
     }
 
 protected:
+    void apply_theme_defaults(const Theme& theme) override {
+        musiqLinkText::apply_theme_defaults(theme);
+
+        style(StyleType::HOVER).color(theme.text_secondary_color);
+        style(StyleType::ACTIVE).color(theme.text_secondary_color);
+    }
+
     void event(UiEvent& event) override {
         if (event.type != EventType::Click) return;
 
