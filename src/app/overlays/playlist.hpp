@@ -1,6 +1,6 @@
 #pragma once
 
-#include <arbor/layout/container.hpp>
+#include "navigation-page.hpp"
 #include "../../youtube/playlist-browser.hpp"
 #include "../widgets/context-menu.hpp"
 #include "../widgets/track-list.hpp"
@@ -22,10 +22,8 @@ struct PlaylistTrackReveal {
     ui::ScrollBehavior behavior;
 };
 
-class PlaylistOverlay final : public ui::Container {
+class PlaylistOverlay final : public NavigationPage {
 public:
-    static constexpr float NavigationBackgroundTarget = 380.0f;
-
     explicit PlaylistOverlay(
         MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
         std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu,
@@ -39,7 +37,7 @@ public:
     PlaylistChange poll();
     void update_playback();
     bool editable() const;
-    ui::Color gradient_color() const;
+    NavigationScrollStyle navigation_scroll_style() const override;
     void show_action_error(std::string message);
     void reveal_track(const MusicItem& track, ui::ScrollBehavior behavior);
     const MusicPlaylist& playlist() const {
@@ -55,6 +53,7 @@ private:
     void refresh_recommendations();
     void refresh_track_count();
     void play(std::size_t start);
+    ui::Color gradient_color() const;
 
     MusicItem m_item;
     ThumbnailCache& m_thumbnails;

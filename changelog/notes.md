@@ -1,4 +1,4 @@
-# Unreleased
+# v0.11.0
 - **Sidebar:**
     - match page background and show right border
     - hide resize grip if sidebar is not focused

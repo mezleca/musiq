@@ -1,8 +1,8 @@
 #pragma once
 
-#include "context-menu.hpp"
+#include "navigation-page.hpp"
+#include "../widgets/context-menu.hpp"
 #include "../../youtube/schema/catalog.hpp"
-#include <arbor/layout/container.hpp>
 #include <memory>
 #include <optional>
 
@@ -32,17 +32,15 @@ enum class CatalogLayout {
     Channel
 };
 
-class CatalogResultsWidget final : public ui::Container {
+class CatalogResultsWidget final : public NavigationPage {
 public:
-    static constexpr float NavigationBackgroundTarget = 11.0f;
-
     CatalogResultsWidget(
         std::string id, ThumbnailCache& thumbnails, CatalogActions actions, CatalogLayout layout = CatalogLayout::Search
     );
     void show(const CatalogPageState& state);
     void show_channel(CatalogBrowser& browser);
     bool near_bottom() const;
-    std::optional<ui::Color> gradient_color() const;
+    NavigationScrollStyle navigation_scroll_style() const override;
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;

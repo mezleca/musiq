@@ -1,12 +1,12 @@
 #include "catalog-results.hpp"
 #include "../theme.hpp"
-#include "spinner.hpp"
-#include "text.hpp"
-#include "catalog-card.hpp"
-#include "channel-card.hpp"
-#include "media-cover.hpp"
+#include "../widgets/spinner.hpp"
+#include "../widgets/text.hpp"
+#include "../widgets/catalog-card.hpp"
+#include "../widgets/channel-card.hpp"
+#include "../widgets/media-cover.hpp"
 #include "../../playback/controller.hpp"
-#include "track-list.hpp"
+#include "../widgets/track-list.hpp"
 #include "../../youtube/catalog-browser.hpp"
 #include "../../utils/media.hpp"
 
@@ -158,7 +158,7 @@ private:
 CatalogResultsWidget::CatalogResultsWidget(
     std::string id, ThumbnailCache& thumbnails, CatalogActions actions, CatalogLayout layout
 )
-    : Container(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(std::move(actions)),
+    : NavigationPage(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(std::move(actions)),
       m_layout(layout) {
     set_type_name("CatalogResultsWidget");
     set_size({grow(), grow()});
@@ -211,8 +211,14 @@ bool CatalogResultsWidget::near_bottom() const {
     return layout().size().y > 0.0f && scroll().max().y - scroll().position().y < 400.0f;
 }
 
-std::optional<Color> CatalogResultsWidget::gradient_color() const {
-    return m_channel_overview && m_channel_overview->channel_header ? m_channel_cover->accent() : std::nullopt;
+NavigationScrollStyle CatalogResultsWidget::navigation_scroll_style() const {
+    if (m_layout != CatalogLayout::Channel) {
+        return {.background_distance = 11.0f, .gradient_color = {}};
+    }
+
+    const auto gradient_color =
+        m_channel_overview && m_channel_overview->channel_header ? m_channel_cover->accent() : std::nullopt;
+    return {.background_distance = NavigationGradientHeight, .gradient_color = gradient_color};
 }
 
 void CatalogResultsWidget::show_channel(CatalogBrowser& browser) {

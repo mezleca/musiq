@@ -112,8 +112,8 @@ PlaylistOverlay::PlaylistOverlay(
     MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
     std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu, TrackList::PendingLookup pending_track
 )
-    : Container("playlist", StackDirection::Vertical), m_item(std::move(item)), m_thumbnails(thumbnails), m_playback(playback),
-      m_menu(menu) {
+    : NavigationPage("playlist", StackDirection::Vertical), m_item(std::move(item)), m_thumbnails(thumbnails),
+      m_playback(playback), m_menu(menu) {
     set_type_name("PlaylistOverlay");
     set_size({grow(), grow()});
     set_spacing(PlaylistSpacing);
@@ -270,6 +270,10 @@ void PlaylistOverlay::remove_track(std::string_view set_video_id) {
 void PlaylistOverlay::update_cover(const std::vector<MusicThumbnail>& thumbnails) {
     m_browser.set_thumbnails(thumbnails);
     m_cover->set_thumbnails(thumbnails.empty() ? m_item.thumbnails : thumbnails);
+}
+
+NavigationScrollStyle PlaylistOverlay::navigation_scroll_style() const {
+    return {.background_distance = 380.0f, .gradient_color = gradient_color()};
 }
 
 Color PlaylistOverlay::gradient_color() const {

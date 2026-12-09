@@ -1,18 +1,16 @@
 #pragma once
 
+#include "navigation-page.hpp"
 #include "../../playback/queue.hpp"
 
-#include <arbor/layout/container.hpp>
 #include <functional>
 #include <string>
 
 class MusiqText;
 class SettingsDropdown;
 
-class SettingsOverlay final : public ui::Container {
+class SettingsOverlay final : public NavigationPage {
 public:
-    static constexpr float NavigationBackgroundTarget = 11.0f;
-
     SettingsOverlay(
         ui::FontRegistry& fonts, std::function<void()> log_out, std::function<void(int)> volume_changed,
         std::function<void()> clear_cookies, std::function<void()> fonts_changed, PlaybackQueue& queue, ui::Color accent_color,
@@ -21,6 +19,7 @@ public:
     void set_authenticated(bool authenticated);
     void set_volume(int volume);
     void refresh_playback();
+    NavigationScrollStyle navigation_scroll_style() const override;
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
