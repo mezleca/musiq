@@ -18,7 +18,6 @@ NOTES_FILE = CWD / "changelog" / "notes.md"
 PACKAGING_DIR = RESOURCES_DIR / "packaging"
 APPIMAGE_BUILD_DIR = CWD / "dist" / "appimage"
 APPIMAGE_APPDIR = APPIMAGE_BUILD_DIR / "AppDir"
-APPIMAGE_PATH = CWD / "dist" / f"musiq-{platform.machine()}.AppImage"
 LINUXDEPLOY_TOOL = CWD / f"linuxdeploy-{platform.machine()}.AppImage"
 LINUXDEPLOY_URL = f"https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/{LINUXDEPLOY_TOOL.name}"
 
@@ -118,6 +117,21 @@ def release_version() -> str:
         sys.exit("[ez] project version not found in CMakeLists.txt")
     return match.group(1)
 
+def package_version(value: str) -> str:
+    version = value.removeprefix("v")
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,3}", version):
+        raise argparse.ArgumentTypeError("expected a numeric version such as 0.10.0 or v0.10.0")
+    return version
+
+def package_revision(value: str) -> str:
+    if not re.fullmatch(r"[1-9][0-9]*", value):
+        raise argparse.ArgumentTypeError("expected a positive integer revision")
+    return value
+
+def package_architecture() -> str:
+    machine = platform.machine().lower()
+    return {"amd64": "x86_64", "arm64": "aarch64"}.get(machine, machine)
+
 def parse_release_note(version: str, dest: str) -> None:
     content = NOTES_FILE.read_text()
     regex = re.compile(r'^#+\s+(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$', re.MULTILINE)
@@ -152,7 +166,7 @@ def find_linuxdeploy() -> Path | None:
     executable = shutil.which("linuxdeploy")
     return Path(executable).resolve() if executable else None
 
-def package_appimage() -> None:
+def package_appimage(version: str, filename: str) -> None:
     if SYSTEM != "Linux":
         print("[ez] AppImage packages can only be built on Linux")
         sys.exit(1)
@@ -178,9 +192,10 @@ def package_appimage() -> None:
         "--component", "Runtime",
     ])
 
+    output = CWD / "dist" / f"{filename}.AppImage"
     environment = os.environ.copy()
-    environment["LDAI_OUTPUT"] = str(APPIMAGE_PATH)
-    environment["VERSION"] = release_version()
+    environment["LDAI_OUTPUT"] = str(output)
+    environment["VERSION"] = version
     environment.setdefault("APPIMAGE_EXTRACT_AND_RUN", "1")
     run([
         str(linuxdeploy), "--appdir", str(APPIMAGE_APPDIR),
@@ -191,20 +206,23 @@ def package_appimage() -> None:
         *[argument for library in APPIMAGE_SYSTEM_LIBRARIES for argument in ("--exclude-library", library)],
         "--output", "appimage",
     ], env=environment)
-    print(f"[ez] AppImage created: {APPIMAGE_PATH}")
+    print(f"[ez] AppImage created: {output}")
 
-def package_cpack(package_type: str) -> None:
+def package_cpack(package_type: str, version: str, filename: str) -> None:
     if SYSTEM != "Windows":
         print("[ez] Inno Setup and ZIP packages can only be built on Windows")
         sys.exit(1)
     require_tool("cpack")
     build_dir = build("Release")
-    command = ["cpack", "--config", str(build_dir / "CPackConfig.cmake"), "-C", "Release"]
+    command = [
+        "cpack", "--config", str(build_dir / "CPackConfig.cmake"), "-C", "Release",
+        "-D", f"CPACK_PACKAGE_VERSION={version}", "-D", f"CPACK_PACKAGE_FILE_NAME={filename}",
+    ]
     if package_type != "default":
         command += ["-G", {"inno": "INNOSETUP", "zip": "ZIP"}[package_type]]
     run(command)
 
-def package_arch() -> None:
+def package_arch(version: str, revision: str, architecture: str, filename: str) -> None:
     if SYSTEM != "Linux":
         print("[ez] Arch packages can only be built on Linux")
         sys.exit(1)
@@ -216,10 +234,11 @@ def package_arch() -> None:
     run(["cmake", "--install", str(build_dir), "--prefix", str(staging_dir / "usr"),
          "--component", "Runtime", "--strip"])
     environment = os.environ.copy()
-    environment["MUSIQ_VERSION"] = release_version()
-    environment["MUSIQ_ARCH"] = platform.machine()
+    environment["MUSIQ_VERSION"] = version
+    environment["MUSIQ_REVISION"] = revision
+    environment["MUSIQ_ARCH"] = architecture
     run(["nfpm", "package", "--packager", "archlinux", "--config", str(PACKAGING_DIR / "nfpm.yaml"),
-         "--target", str(CWD / "dist")], env=environment)
+         "--target", str(CWD / "dist" / f"{filename}.pkg.tar.zst")], env=environment)
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ez")
@@ -236,11 +255,16 @@ def main() -> None:
 
     package_parser = subparsers.add_parser("package")
     package_parser.add_argument("--type", choices=("default", "appimage", "arch", "inno", "zip"), default="default")
+    version_override = os.environ.get("MUSIQ_PACKAGE_VERSION") or None
+    revision = os.environ.get("MUSIQ_PACKAGE_REVISION") or "1"
+    package_parser.add_argument("--version", type=package_version, default=version_override, help="override the CMake project version")
+    package_parser.add_argument("--revision", type=package_revision, default=revision, help="package revision (default: 1)")
 
     run_parser = subparsers.add_parser("run")
     run_parser.add_argument("--type", choices=("debug", "release"), default="debug")
 
-    subparsers.add_parser("release-version")
+    version_parser = subparsers.add_parser("release-version")
+    version_parser.add_argument("--version", type=package_version, default=version_override, help="override the CMake project version")
 
     note_parser = subparsers.add_parser("parse-note")
     note_parser.add_argument("--version", required=True)
@@ -257,16 +281,20 @@ def main() -> None:
         return
 
     if args.command == "package":
+        version = args.version or release_version()
+        architecture = package_architecture()
+        filename = f"musiq-{version}-{args.revision}-{architecture}"
+
         if args.type == "appimage":
-            package_appimage()
+            package_appimage(version, filename)
         elif args.type == "arch" or (args.type == "default" and SYSTEM == "Linux"):
-            package_arch()
+            package_arch(version, args.revision, architecture, filename)
         else:
-            package_cpack(args.type)
+            package_cpack(args.type, version, filename)
         return
 
     if args.command == "release-version":
-        print(f"v{release_version()}")
+        print(f"v{args.version or release_version()}")
         return
 
     if args.command == "parse-note":

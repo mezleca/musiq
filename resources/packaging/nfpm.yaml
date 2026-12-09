@@ -1,7 +1,7 @@
 name: musiq
 arch: ${MUSIQ_ARCH}
 version: ${MUSIQ_VERSION}
-release: 1
+release: ${MUSIQ_REVISION}
 maintainer: mezleca
 description: YouTube Music client
 homepage: https://github.com/mezleca/musiq

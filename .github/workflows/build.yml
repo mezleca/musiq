@@ -12,7 +12,11 @@ on:
                     - default
                     - release
             version:
-                description: release version (fallbacks to ez version)
+                description: package and release version (defaults to the CMake project version)
+                required: false
+                type: string
+            revision:
+                description: package revision (defaults to 1)
                 required: false
                 type: string
 
@@ -22,27 +26,11 @@ concurrency:
 
 env:
     SCCACHE_GHA_ENABLED: "true"
+    MUSIQ_PACKAGE_VERSION: ${{ inputs.version }}
+    MUSIQ_PACKAGE_REVISION: ${{ inputs.revision }}
 
 jobs:
-    prepare:
-        runs-on: ubuntu-latest
-        outputs:
-            version: ${{ steps.version.outputs.value }}
-
-        steps:
-            - name: checkout
-              uses: actions/checkout@v7
-
-            - name: resolve release version
-              id: version
-              env:
-                  INPUT_VERSION: ${{ inputs.version }}
-              run: |
-                  version="${INPUT_VERSION:-$(python3 ./ez release-version)}"
-                  echo "value=$version" >> "$GITHUB_OUTPUT"
-
     build-appimage:
-        needs: prepare
         runs-on: ubuntu-latest
 
         steps:
@@ -83,7 +71,6 @@ jobs:
               run: sccache --show-stats
 
     build-arch:
-        needs: prepare
         runs-on: ubuntu-latest
         container: archlinux:base-devel
 
@@ -121,7 +108,6 @@ jobs:
               run: sccache --show-stats
 
     build-windows:
-        needs: prepare
         runs-on: windows-latest
 
         steps:
@@ -165,7 +151,7 @@ jobs:
 
     release:
         if: ${{ always() && inputs.mode == 'release' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-        needs: [prepare, build-appimage, build-arch, build-windows]
+        needs: [build-appimage, build-arch, build-windows]
         runs-on: ubuntu-latest
         permissions:
             contents: write
@@ -181,15 +167,19 @@ jobs:
                   path: artifacts
                   merge-multiple: true
 
-            - name: get changelog
-              run: python3 ./ez parse-note --version "${{ needs.prepare.outputs.version }}" --dest release-notes.md
+            - name: get release version and changelog
+              id: release
+              run: |
+                  version="$(python3 ./ez release-version)"
+                  python3 ./ez parse-note --version "$version" --dest release-notes.md
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
 
             - name: create or update release
               uses: softprops/action-gh-release@v3
               with:
-                  tag_name: ${{ needs.prepare.outputs.version }}
+                  tag_name: ${{ steps.release.outputs.version }}
                   target_commitish: ${{ github.sha }}
-                  name: ${{ needs.prepare.outputs.version }}
+                  name: ${{ steps.release.outputs.version }}
                   body_path: release-notes.md
                   files: artifacts/*
                   fail_on_unmatched_files: true
