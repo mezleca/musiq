@@ -1,6 +1,11 @@
 # Unreleased
+- **Playlist:** 
+	- use link widget for author
+	- show playing status on playlist cards
 - **Navigation:** now the search box query will persist across pages (before, it would store query, params per page...)
 - **Search:** dont show pending recommendations after search
+- **Profile:** fix parser error on unrecognized thumbnail renderer
+- **Track:** fix track only showing selected at origin playlist, 
 
 # v0.11.0
 - **Sidebar:**
