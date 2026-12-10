@@ -1,3 +1,7 @@
+# Unreleased
+- **Navigation:** now the search box query will persist across pages (before, it would store query, params per page...)
+- **Search:** dont show pending recommendations after search
+
 # v0.11.0
 - **Sidebar:**
     - match page background and show right border
