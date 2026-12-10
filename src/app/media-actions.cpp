@@ -26,12 +26,7 @@ void MediaActions::open(const MusicItem& item) {
 }
 
 bool MediaActions::open_media_menu(const MusicItem& item, MediaMenuContext context, ImVec2 position) {
-    auto items = m_app.media_menu(item, context);
-    if (items.empty()) return false;
-
-    m_app.m_context_menu->set_items(std::move(items));
-    m_app.m_context_menu->open_at(position, context.active_track);
-    return true;
+    return m_app.m_context_menu->open_at(m_app.media_menu(item, context), position, context.active_track);
 }
 
 bool MediaActions::track_liked(std::string_view video_id, bool liked) const {

@@ -243,9 +243,7 @@ bool MusiqApp::open_playlist_section_menu(ImVec2 position, const std::function<v
     add_menu_action(items, "Create", create_playlist);
     add_menu_action(items, "Refresh", [this] { m_catalog.refresh_library(); });
 
-    m_context_menu->set_items(std::move(items));
-    m_context_menu->open_at(position, false);
-    return true;
+    return m_context_menu->open_at(std::move(items), position);
 }
 
 ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext context) {

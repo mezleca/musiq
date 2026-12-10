@@ -18,7 +18,7 @@ struct MediaMenuContext {
 
 class MediaContextMenu final : public ui::ContextMenuWidget {
 public:
-    void open_at(ImVec2 position, bool above);
+    bool open_at(ui::ContextMenuItems items, ImVec2 position, bool above = false);
 
 private:
     void on_measure() override;

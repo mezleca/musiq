@@ -5,10 +5,16 @@
 
 using namespace ui;
 
-void MediaContextMenu::open_at(ImVec2 position, bool above) {
+bool MediaContextMenu::open_at(ContextMenuItems items, ImVec2 position, bool above) {
+    if (items.empty()) {
+        return false;
+    }
+
+    set_items(std::move(items));
     m_position = position;
     m_above = above;
     ContextMenuWidget::open_at(position);
+    return true;
 }
 
 void MediaContextMenu::on_measure() {
