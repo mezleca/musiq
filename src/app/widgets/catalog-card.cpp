@@ -92,18 +92,68 @@ void MediaCardWidget::set_selected(bool selected) {
     static_cast<MusiqText*>(find("title"))->set_accented(selected);
 }
 
+class PlaylistPlayButton final : public MusiqIconButtonWidget {
+public:
+    PlaylistPlayButton() : MusiqIconButtonWidget("icons/play.svg", 24.0f) {}
+
+protected:
+    void apply_theme_defaults(const Theme& theme) override {
+        MusiqIconButtonWidget::apply_theme_defaults(theme);
+        configure_all_styles([&theme](Style& style) { style.padding({}).background_color(theme.transparent); });
+    }
+};
+
 class PlaylistCoverOverlay final : public Container {
 public:
-    explicit PlaylistCoverOverlay(Widget& owner) : Container("controls"), m_owner(owner) {
+    PlaylistCoverOverlay(Widget& owner, const MusicItem& item, PlaybackController& playback)
+        : Container("controls"), m_owner(owner), m_playback(playback) {
         set_layout({.size = {grow(), grow()}, .in_flow = false});
+        if (!is_playlist_destination(item.endpoint)) {
+            return;
+        }
+
+        m_source = item.endpoint.browse_id;
+        m_button = &add<PlaylistPlayButton>();
+        m_button->set_layout({
+            .size = {px(24), px(24)},
+            .placement = {.anchor = Anchor::BottomRight, .origin = Anchor::BottomRight, .offset = {}},
+            .in_flow = false,
+        });
+
+        m_button->on_event(EventType::Click, [this, &item](UiEvent& event) {
+            if (m_playback.queue().current_from(m_source)) {
+                m_playback.toggle_pause();
+            } else {
+                m_playback.play_playlist(item);
+            }
+            event.stop_propagation();
+        });
     }
 
     void draw() override {
+        const bool current = m_playback.queue().current_from(m_source);
         const auto input = m_owner.subtree_input_state();
-        if (input.hovered || input.active) Container::draw();
+
+        if (!current && !input.hovered && !input.active) {
+            return;
+        }
+
+        Container::draw();
     }
 
 protected:
+    void on_update(float dt) override {
+        Container::on_update(dt);
+
+        const bool playing = m_playback.queue().current_from(m_source) && !m_playback.paused();
+
+        // swap icons before drawing so the button stays in the bottom-right corner
+        if (m_button && playing != m_playing) {
+            m_playing = playing;
+            m_button->set_icon(playing ? "icons/pause.svg" : "icons/play.svg");
+        }
+    }
+
     void apply_theme_defaults(const Theme& theme) override {
         Container::apply_theme_defaults(theme);
         configure_all_styles([&theme](Style& style) {
@@ -117,24 +167,10 @@ protected:
 
 private:
     Widget& m_owner;
-};
-
-class PlaylistPlayButton final : public MusiqIconButtonWidget {
-public:
-    explicit PlaylistPlayButton(Widget& owner) : MusiqIconButtonWidget("icons/play.svg", 24.0f), m_owner(owner) {}
-
-    void draw() override {
-        if (m_owner.subtree_input_state().hovered) MusiqIconButtonWidget::draw();
-    }
-
-protected:
-    void apply_theme_defaults(const Theme& theme) override {
-        MusiqIconButtonWidget::apply_theme_defaults(theme);
-        configure_all_styles([&theme](Style& style) { style.padding({}).background_color(theme.transparent); });
-    }
-
-private:
-    Widget& m_owner;
+    PlaybackController& m_playback;
+    std::string m_source;
+    MusiqIconButtonWidget* m_button = nullptr;
+    bool m_playing = false;
 };
 
 CatalogTileWidget::CatalogTileWidget(
@@ -148,7 +184,7 @@ CatalogTileWidget::CatalogTileWidget(
     auto& cover = add<Container>("cover");
     cover.set_size({px(176), px(176)});
     cover.add<MediaCoverWidget>(thumbnails, 176.0f, item.thumbnails);
-    auto& overlay = cover.add<PlaylistCoverOverlay>(*this);
+    auto& overlay = cover.add<PlaylistCoverOverlay>(*this, item, playback);
     attach_context_menu(*this, [&item, &menu](ImVec2 position) { return menu.open_media_menu(item, {}, position); }, &overlay);
 
     const bool can_open = links.supports(item.endpoint);
@@ -157,19 +193,6 @@ CatalogTileWidget::CatalogTileWidget(
         on_click([&item, &links] { links.open(item); });
     } else {
         on_click([&item, &playback] { playback.play(item); });
-    }
-
-    if (is_playlist_destination(item.endpoint)) {
-        auto& button = overlay.add<PlaylistPlayButton>(*this);
-        button.set_layout({
-            .size = {px(24), px(24)},
-            .placement = {.anchor = Anchor::BottomRight, .origin = Anchor::BottomRight, .offset = {}},
-            .in_flow = false,
-        });
-        button.on_event(EventType::Click, [&item, &playback](UiEvent& event) {
-            playback.play_playlist(item);
-            event.stop_propagation();
-        });
     }
 
     auto& details = add<Container>("details", StackDirection::Vertical);

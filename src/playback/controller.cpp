@@ -202,9 +202,9 @@ void PlaybackController::play_playlist(PlaybackPage page, std::size_t start, std
 
     reset_source();
     m_continuation = std::move(page.continuation);
-    if (load_remaining) m_playlist_source = source;
+    m_playlist_source = source;
     const bool mix = playlist_write_id(source).starts_with("RD");
-    m_queue.replace(std::move(page.tracks), start, std::move(source), load_remaining);
+    m_queue.replace(std::move(page.tracks), start, std::move(source), true);
 
     if (load_remaining && m_continuation && !mix) {
         m_playlist_queue_state = PlaylistQueueState::LoadingRemainingPages;

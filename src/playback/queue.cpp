@@ -60,6 +60,11 @@ const QueueEntry* PlaybackQueue::current() const {
     return m_entries.empty() ? nullptr : &m_entries[m_position];
 }
 
+bool PlaybackQueue::current_from(std::string_view source) const {
+    const auto* entry = current();
+    return entry && !source.empty() && entry->playlist_source == source;
+}
+
 bool PlaybackQueue::matches(const std::vector<MusicItem>& tracks, std::string_view source) const {
     return tracks.size() == m_entries.size() && matches_prefix(tracks, source);
 }

@@ -216,6 +216,20 @@ TEST_CASE("queue source survives navigation and pagination until the list is edi
     REQUIRE(queue.source().empty());
 }
 
+TEST_CASE("playlist playback follows the current occurrence after a queue edit", "[playback]") {
+    const MusicItem song{.endpoint = {.video_id = "video"}};
+    PlaybackQueue queue;
+    queue.replace({song}, 0, "playlist", true);
+    queue.play_next(song);
+
+    REQUIRE(queue.source().empty());
+    CHECK(queue.current_from("playlist"));
+    REQUIRE(queue.advance());
+    CHECK_FALSE(queue.current_from("playlist"));
+    queue.previous();
+    CHECK(queue.current_from("playlist"));
+}
+
 TEST_CASE("a continuation page notifies the queue once", "[playback]") {
     const MusicItem song{.endpoint = {.video_id = "video"}};
     PlaybackQueue queue;

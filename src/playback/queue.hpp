@@ -57,6 +57,7 @@ public:
     }
 
     const QueueEntry* current() const;
+    bool current_from(std::string_view source) const;
     // source identity alone does not prove that a refreshed playlist still matches the queue
     bool matches(const std::vector<MusicItem>& tracks, std::string_view source) const;
     bool matches_prefix(const std::vector<MusicItem>& tracks, std::string_view source) const;
