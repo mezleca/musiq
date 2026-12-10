@@ -11,6 +11,7 @@
 #include "../../utils/media.hpp"
 
 #include <arbor/surface.hpp>
+#include <algorithm>
 #include <utility>
 
 using namespace ui;
@@ -23,8 +24,9 @@ public:
     explicit channelTabButton(std::string title) : MusiqButtonWidget(std::move(title)) {}
 
     void update_selection(bool selected) {
-        m_selected = selected;
-        set_open_style(selected);
+        configure_all_styles([selected](Style& style) {
+            style.variables().set("selected_line", FloatValue{selected ? 1.0f : 0.0f, Transition});
+        });
     }
 
     void apply_theme_defaults(const Theme& theme) override {
@@ -39,6 +41,7 @@ public:
 
             style.variables().set("line_width", FloatValue{0.0f, Transition});
             style.variables().set("line_alpha", FloatValue{0.0f, Transition});
+            style.variables().set("selected_line", FloatValue{0.0f, Transition});
         });
 
         const auto show_line = [this](StyleType state, float alpha) {
@@ -49,16 +52,6 @@ public:
 
         show_line(StyleType::HOVER, 0.4f);
         show_line(StyleType::ACTIVE, 1.0f);
-
-        style(StyleType::ACTIVE).color(theme.accent_color, Transition);
-    }
-
-    void input_state_changed() override {
-        MusiqButtonWidget::input_state_changed();
-
-        if (m_selected) {
-            set_open_style(true);
-        }
     }
 
     void draw_after() override {
@@ -67,18 +60,22 @@ public:
         const auto& variables = computed_style().variables();
         const auto* width = variables.get<FloatValue>("line_width");
         const auto* alpha = variables.get<FloatValue>("line_alpha");
-        if (!width || !alpha || alpha->value <= 0.0f) {
+        const auto* selected_line = variables.get<FloatValue>("selected_line");
+
+        const float progress = std::max(width->value, selected_line->value);
+        const float line_alpha = std::max(alpha->value, selected_line->value);
+        if (line_alpha <= 0.0f) {
             return;
         }
 
         const auto rect = layout().visual_rect();
-        const float progress = width->value;
         const float eased_width = progress * progress * (3.0f - 2.0f * progress);
         const float half_width = rect.size().x * eased_width * 0.5f;
         const float center = (rect.min.x + rect.max.x) * 0.5f;
 
         auto color = surface().theme().accent_color.rgba();
-        color.w *= alpha->value;
+        color.w *= line_alpha;
+
         ImGui::GetWindowDrawList()->AddRectFilled(
             {center - half_width, rect.max.y - 2.0f * dpi_scale()}, {center + half_width, rect.max.y},
             ImGui::ColorConvertFloat4ToU32(color)
@@ -87,7 +84,6 @@ public:
 
 private:
     static constexpr float Transition = 0.3f;
-    bool m_selected = false;
 };
 
 enum class CatalogCardLayout {
