@@ -7,6 +7,7 @@
 template <typename Page>
 class NavigationHistory {
 public:
+    // discard pages before destroying them
     void visit(Page& page) {
         if (m_pages.empty()) {
             m_pages.push_back(&page);

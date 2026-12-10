@@ -167,31 +167,33 @@ void MusiqApp::session_changed(SessionAction action, YoutubeResult<void> session
 
 void MusiqApp::update_profile() {
     m_playlist_writes.clear();
-    m_track_like_tasks.clear();
-    m_track_likes.clear();
-    m_pending_track_likes.clear();
-    load_track_likes();
+
+    m_media_actions.reload_track_likes();
 
     m_context_menu->close();
+
     if (!m_playlist_to_open.empty()) {
         m_playlist_to_open.clear();
         m_playlist_editor->finish();
     }
+
     for (auto& [id, item] : m_playlist_items) {
         if (item.deletion == ItemActionState::Pending) {
             item.deletion = ItemActionState::Idle;
             m_playlist_editor->finish();
         }
+
         item.track_actions.clear();
+
+        if (item.view) {
+            item.view->invalidate();
+        }
     }
 
     m_playback.set_session(m_session.youtube());
-    for (const auto& playlist : m_playlists) {
-        playlist.second->invalidate();
-    }
-
     m_catalog.set_session(m_session.youtube());
     m_sidebar->set_playlists({});
+
     show_page();
     refresh_profile();
 }

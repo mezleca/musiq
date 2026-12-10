@@ -21,7 +21,7 @@ void MediaActions::open(const MusicItem& item) {
     if (is_playlist_destination(endpoint)) {
         m_app.open_playlist(item);
     } else if (is_channel(endpoint)) {
-        m_app.open_channel({endpoint.browse_id, endpoint.params});
+        m_app.open_catalog(MusicBrowseRequest{endpoint.browse_id, endpoint.params});
     }
 }
 
@@ -39,13 +39,12 @@ bool MediaActions::track_liked(std::string_view video_id, bool liked) const {
         return false;
     }
 
-    const auto pending = m_app.m_pending_track_likes.find(video_id);
-    if (pending != m_app.m_pending_track_likes.end()) {
-        return pending->second;
+    const auto rating = m_track_likes.find(video_id);
+    if (rating == m_track_likes.end()) {
+        return liked;
     }
 
-    const auto rating = m_app.m_track_likes.find(video_id);
-    return rating == m_app.m_track_likes.end() ? liked : rating->second;
+    return rating->second.pending.value_or(rating->second.confirmed.value_or(liked));
 }
 
 void MediaActions::toggle_track_like(std::string_view video_id, bool liked) {
@@ -54,39 +53,49 @@ void MediaActions::toggle_track_like(std::string_view video_id, bool liked) {
         return;
     }
 
-    const bool next_liked = !track_liked(video_id, liked);
     const std::string id(video_id);
-    if (!m_app.m_pending_track_likes.try_emplace(id, next_liked).second) {
+    auto& rating = m_track_likes[id];
+    if (rating.pending.has_value()) {
         return;
     }
 
+    const bool next_liked = !rating.confirmed.value_or(liked);
+    rating.pending = next_liked;
     m_app.m_tasks.enqueue(
-        m_app.m_track_like_tasks,
-        [session, id, next_liked, stop = m_app.m_track_like_tasks.token()] {
+        m_track_like_tasks,
+        [session, id, next_liked, stop = m_track_like_tasks.token()] {
             return YoutubeMusicClient(session).set_track_liked(id, next_liked, stop);
         },
         [this, id, next_liked](TaskOutcome<YoutubeResult<void>> outcome) {
-            m_app.m_pending_track_likes.erase(id);
+            auto& rating = m_track_likes.at(id);
+            rating.pending.reset();
 
             const auto result = youtube_result(std::move(outcome));
             if (!result) {
+                if (!rating.confirmed.has_value()) {
+                    m_track_likes.erase(id);
+                }
+
                 LOG_WARN("[track] could not update like for {}: {}", id, result.error().message);
                 return;
             }
 
-            m_app.m_track_likes.insert_or_assign(id, next_liked);
+            rating.confirmed = next_liked;
             m_app.refresh_playlist("LM");
         }
     );
 }
 
-void MusiqApp::load_track_likes() {
-    const auto& session = m_session.youtube();
+void MediaActions::reload_track_likes() {
+    m_track_like_tasks.clear();
+    m_track_likes.clear();
+
+    const auto& session = m_app.m_session.youtube();
     if (!session.user()) {
         return;
     }
 
-    m_tasks.enqueue(
+    m_app.m_tasks.enqueue(
         m_track_like_tasks,
         [session, stop = m_track_like_tasks.token()] -> YoutubeResult<std::vector<std::string>> {
             const YoutubeMusicClient client(session);
@@ -128,7 +137,10 @@ void MusiqApp::load_track_likes() {
 
             // keep confirmed local likes and unlikes
             for (auto& id : *result) {
-                m_track_likes.try_emplace(std::move(id), true);
+                auto& rating = m_track_likes[std::move(id)];
+                if (!rating.confirmed.has_value()) {
+                    rating.confirmed = true;
+                }
             }
         },
         TaskPriority::Background

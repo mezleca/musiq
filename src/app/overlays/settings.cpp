@@ -259,7 +259,7 @@ SettingsOverlay::SettingsOverlay(
 }
 
 NavigationScrollStyle SettingsOverlay::navigation_scroll_style() const {
-    return {.background_distance = 11.0f, .gradient_color = {}};
+    return {};
 }
 
 void SettingsOverlay::set_authenticated(bool authenticated) {

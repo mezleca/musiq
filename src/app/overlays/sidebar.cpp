@@ -91,7 +91,6 @@ void SideBarOverlay::add_option(std::string id, std::string text, std::string ic
     }
 
     option.on_event(EventType::Click, [this, id = std::move(id)](UiEvent&) {
-        select(id);
         if (m_navigate) {
             m_navigate(id);
         }

@@ -13,8 +13,8 @@ class UserProfileWidget;
 struct MusicSuggestions;
 
 struct NavigationScrollStyle {
-    float background_distance;
-    std::optional<ui::Color> gradient_color;
+    float background_distance = 11.0f;
+    std::optional<ui::Color> gradient_color{};
 };
 
 struct NavigationBarActions {
@@ -45,6 +45,7 @@ public:
     NavigationBar(NavigationGradient& gradient, NavigationBarActions actions);
     void set_history_enabled(bool back, bool forward);
     void set_title(std::string title);
+    void focus_search();
     void set_search_suggestions(const MusicSuggestions& suggestions);
     UserProfileWidget& profile();
     void update_scroll(const ui::Scroll& scroll, const NavigationScrollStyle& style);

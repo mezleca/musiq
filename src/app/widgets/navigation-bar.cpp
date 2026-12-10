@@ -28,13 +28,6 @@ protected:
     }
 };
 
-class navigationHistoryButton final : public MusiqAccentIconButtonWidget {
-public:
-    explicit navigationHistoryButton(std::string icon) : MusiqAccentIconButtonWidget(std::move(icon), 36.0f) {
-        set_size({px(36), px(34)});
-    }
-};
-
 NavigationGradient::NavigationGradient() : Container("content-gradient") {
     set_layout({.size = {grow(), px(NavigationGradientHeight)}, .in_flow = false});
     set_input_mode(InputMode::None);
@@ -88,11 +81,14 @@ NavigationBar::NavigationBar(NavigationGradient& gradient, NavigationBarActions 
     });
 
     auto& history = add<navigationHistoryControls>();
-    m_back = &history.add<navigationHistoryButton>("icons/chevron-left.svg");
+    m_back = &history.add<MusiqAccentIconButtonWidget>("icons/chevron-left.svg", 36.0f);
     m_back->on_click(std::move(actions.back));
 
-    m_forward = &history.add<navigationHistoryButton>("icons/chevron-right.svg");
+    m_forward = &history.add<MusiqAccentIconButtonWidget>("icons/chevron-right.svg", 36.0f);
     m_forward->on_click(std::move(actions.forward));
+    for (auto* button : {m_back, m_forward}) {
+        button->set_size({px(36), px(34)});
+    }
     set_history_enabled(false, false);
 
     m_search = &add<SearchBarWidget>(std::move(actions.submit_search), std::move(actions.suggest));
@@ -123,6 +119,11 @@ void NavigationBar::set_title(std::string title) {
     m_title->set_visible(show_title);
 }
 
+void NavigationBar::focus_search() {
+    set_title({});
+    m_search->focus();
+}
+
 void NavigationBar::set_search_suggestions(const MusicSuggestions& suggestions) {
     m_search->set_suggestions(suggestions);
 }
@@ -142,5 +143,7 @@ void NavigationBar::update_scroll(const Scroll& scroll, const NavigationScrollSt
     const auto& color = surface().theme().background_color;
     const auto channels = color.rgba();
     const auto background = interpolate_color(rgba(channels.x, channels.y, channels.z, 0.0f), color, background_progress);
-    configure_all_styles([&background](Style& style) { style.background_color(background); });
+    if (style().background_color().value != background) {
+        configure_all_styles([&background](Style& style) { style.background_color(background); });
+    }
 }

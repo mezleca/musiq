@@ -269,7 +269,7 @@ bool CatalogResultsWidget::near_bottom() const {
 
 NavigationScrollStyle CatalogResultsWidget::navigation_scroll_style() const {
     if (!is_channel_page()) {
-        return {.background_distance = 11.0f, .gradient_color = {}};
+        return {};
     }
 
     const auto gradient_color =

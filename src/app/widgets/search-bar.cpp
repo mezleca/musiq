@@ -144,8 +144,8 @@ SearchBarWidget::SearchBarWidget(std::function<void(std::string)> submit, std::f
 
         if (event.key == ImGuiKey_UpArrow || event.key == ImGuiKey_DownArrow) {
             move_selection(event.key == ImGuiKey_UpArrow ? -1 : 1);
-        } else if (event.key == ImGuiKey_Enter && m_selected >= 0) {
-            replace_query(m_choice_buttons[m_selected]->text());
+        } else if (event.key == ImGuiKey_Enter && m_selected) {
+            replace_query(m_selected->text());
             confirm_query();
         } else {
             return;
@@ -158,11 +158,14 @@ SearchBarWidget::SearchBarWidget(std::function<void(std::string)> submit, std::f
     m_suggestions = &m_input->add<SearchSuggestionsOverlay>();
 }
 
+void SearchBarWidget::focus() {
+    m_input->focus();
+}
+
 void SearchBarWidget::hide_suggestions() {
     // keep rows alive until the next response so a suggestion's click callback can finish
     m_suggestions->set_visible(false);
-    m_choice_buttons.clear();
-    m_selected = -1;
+    m_selected = nullptr;
 }
 
 void SearchBarWidget::set_suggestions(const MusicSuggestions& suggestions) {
@@ -178,26 +181,57 @@ void SearchBarWidget::set_suggestions(const MusicSuggestions& suggestions) {
             replace_query(query);
             confirm_query();
         });
-        m_choice_buttons.push_back(&button);
     }
 
-    m_suggestions->set_visible(!m_choice_buttons.empty());
+    m_suggestions->set_visible(!suggestions.queries.empty());
 }
 
 void SearchBarWidget::move_selection(int direction) {
-    if (m_choice_buttons.empty()) {
+    if (!m_suggestions->visible()) {
         return;
     }
 
-    const int count = static_cast<int>(m_choice_buttons.size());
-    if (m_selected < 0) {
-        m_selected = direction > 0 ? 0 : count - 1;
-    } else {
-        m_choice_buttons[m_selected]->set_selected(false);
-        m_selected = (m_selected + direction + count) % count;
+    SuggestionButtonWidget* first = nullptr;
+    SuggestionButtonWidget* last = nullptr;
+    SuggestionButtonWidget* previous = nullptr;
+    SuggestionButtonWidget* next = nullptr;
+
+    for (const auto& child : m_suggestions->children()) {
+        if (child->removal_pending()) {
+            continue;
+        }
+
+        auto* button = static_cast<SuggestionButtonWidget*>(child.get());
+        if (!first) {
+            first = button;
+        }
+
+        if (button == m_selected) {
+            previous = last;
+        }
+
+        if (last && last == m_selected) {
+            next = button;
+        }
+
+        last = button;
     }
 
-    m_choice_buttons[m_selected]->set_selected(true);
+    auto* selected = direction > 0 ? next : previous;
+    if (!selected) {
+        selected = direction > 0 ? first : last;
+    }
+
+    if (!selected || selected == m_selected) {
+        return;
+    }
+
+    if (m_selected) {
+        m_selected->set_selected(false);
+    }
+
+    m_selected = selected;
+    m_selected->set_selected(true);
 }
 
 void SearchBarWidget::replace_query(std::string query) {

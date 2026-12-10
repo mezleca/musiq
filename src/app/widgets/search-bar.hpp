@@ -1,9 +1,9 @@
 #pragma once
 
 #include <arbor/layout/container.hpp>
+
 #include <functional>
 #include <string>
-#include <vector>
 
 struct MusicSuggestions;
 class SearchInputWidget;
@@ -16,6 +16,7 @@ namespace ui {
 class SearchBarWidget final : public ui::Container {
 public:
     SearchBarWidget(std::function<void(std::string)> submit, std::function<void(std::string)> edit);
+    void focus();
     void set_suggestions(const MusicSuggestions& suggestions);
 
 private:
@@ -26,8 +27,8 @@ private:
 
     std::function<void(std::string)> m_submit;
     std::function<void(std::string)> m_edit;
+
     SearchInputWidget* m_input;
     ui::LayerContainer* m_suggestions;
-    std::vector<SuggestionButtonWidget*> m_choice_buttons;
-    int m_selected = -1;
+    SuggestionButtonWidget* m_selected = nullptr;
 };
