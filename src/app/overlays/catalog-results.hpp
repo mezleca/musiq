@@ -30,7 +30,7 @@ struct CatalogActions {
 
 using CatalogPageSource = std::variant<std::monostate, std::string, MusicBrowseRequest>;
 
-class CatalogResultsWidget final : public NavigationPage {
+class CatalogResultsWidget : public NavigationPage {
 public:
     CatalogResultsWidget(ThumbnailCache& thumbnails, CatalogActions actions, CatalogPageSource source = {});
     const CatalogPageSource& source() const;
@@ -43,6 +43,7 @@ protected:
 
 private:
     bool is_search_page() const;
+    bool is_current_search(const CatalogBrowser& browser) const;
     bool is_channel_page() const;
     bool near_bottom() const;
     void show(const CatalogPageState& state);

@@ -223,6 +223,13 @@ const CatalogPageSource& CatalogResultsWidget::source() const {
 
 void CatalogResultsWidget::load(CatalogBrowser& browser, bool reload) {
     if (const auto* query = std::get_if<std::string>(&m_source)) {
+        if (query->empty()) {
+            // the search page starts empty
+            // a submitted query gets its own page
+            show({});
+            return;
+        }
+
         browser.search(*query, reload);
         show(browser.search_state());
     } else if (const auto* request = std::get_if<MusicBrowseRequest>(&m_source)) {
@@ -236,10 +243,12 @@ void CatalogResultsWidget::load(CatalogBrowser& browser, bool reload) {
 
 bool CatalogResultsWidget::update_results(CatalogBrowser& browser, const CatalogChanges& changes) {
     if (is_search_page()) {
-        if (changes.search) {
-            show(browser.search_state());
+        if (!changes.search || !is_current_search(browser)) {
+            return false;
         }
-        return changes.search;
+
+        show(browser.search_state());
+        return true;
     }
 
     if (is_channel_page()) {
@@ -257,6 +266,11 @@ bool CatalogResultsWidget::update_results(CatalogBrowser& browser, const Catalog
 
 bool CatalogResultsWidget::is_search_page() const {
     return std::holds_alternative<std::string>(m_source);
+}
+
+bool CatalogResultsWidget::is_current_search(const CatalogBrowser& browser) const {
+    const auto* query = std::get_if<std::string>(&m_source);
+    return query && !query->empty() && *query == browser.search_query();
 }
 
 bool CatalogResultsWidget::is_channel_page() const {

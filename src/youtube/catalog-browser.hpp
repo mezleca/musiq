@@ -8,16 +8,21 @@
 #include "../utils/task-queue.hpp"
 
 #include <chrono>
-#include <deque>
-#include <unordered_map>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <unordered_set>
+#include <vector>
 
 struct CatalogPageState {
     std::shared_ptr<MusicPage> page;
     std::string error;
     bool loading = false;
+};
+
+struct CatalogSearch {
+    std::string query;
+    CatalogPageState state;
 };
 
 struct CatalogChanges {
@@ -56,6 +61,10 @@ public:
         return m_home;
     }
 
+    const std::string& search_query() const {
+        return m_query;
+    }
+
     const CatalogPageState& search_state() const;
     const CatalogPageState& channel_state() const {
         return m_channel;
@@ -72,7 +81,7 @@ public:
     }
 
 private:
-    void queue_page(std::string query);
+    void queue_page(std::string query, CatalogPageState& state);
     void prune_searches();
     void load_library_page(std::optional<MusicContinuation> continuation = {});
     void accept_library(YoutubeResult<MusicPage> result);
@@ -87,15 +96,17 @@ private:
     MusicBrowseRequest m_channel_request;
     CatalogPageState m_channel_section;
     std::optional<MusicBrowseRequest> m_channel_section_request;
-    std::unordered_map<std::string, CatalogPageState> m_searches;
-    std::deque<std::string> m_search_order;
+
+    std::vector<CatalogSearch> m_searches;
     std::string m_query;
     MusicSuggestions m_suggestions;
+
     std::vector<MusicItem> m_library;
     std::vector<MusicItem> m_pending_library;
     std::unordered_set<std::string> m_added_playlist_ids;
     std::unordered_set<std::string> m_library_ids;
     std::unordered_set<std::string> m_library_tokens;
+
     TaskQueue& m_tasks = TaskQueue::instance();
     TaskScope m_pages;
     TaskScope m_channel_tasks;

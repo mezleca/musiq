@@ -40,6 +40,8 @@ struct PlaylistItem {
     std::map<std::pair<std::string, std::string>, std::weak_ptr<ItemActionState>> track_actions{};
 };
 
+class SearchOverlay;
+
 class MusiqApp {
 public:
     explicit MusiqApp(SDL_Window* window, SDL_GLContext context);
@@ -70,7 +72,8 @@ private:
     void show_page(PlaylistLoad playlist_load = PlaylistLoad::Normal);
     void remove_page(NavigationPage& page);
     void prune_pages();
-    void open_catalog(CatalogPageSource source);
+    void open_search(std::string query);
+    void open_channel(MusicBrowseRequest request);
 
     void update_catalog();
     CatalogActions catalog_actions();
@@ -114,6 +117,7 @@ private:
     CatalogBrowser m_catalog;
 
     CatalogResultsWidget* m_home = nullptr;
+    SearchOverlay* m_search = nullptr;
     std::vector<NavigationPage*> m_page_order;
     ui::Container* m_pages = nullptr;
     NavigationPage* m_current_page = nullptr;
