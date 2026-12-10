@@ -103,7 +103,6 @@ def build(build_type: str) -> Path:
     if not is_build_configured(build_dir):
         configure(build_type)
     run(["cmake", "--build", str(build_dir), "--parallel"])
-    copy_compile_commands(build_dir)
     return build_dir
 
 def format_code() -> None:
@@ -306,9 +305,10 @@ def main() -> None:
     if args.command == "configure":
         copy_compile_commands(configure(build_type))
     elif args.command == "build":
-        build(build_type)
+        copy_compile_commands(build(build_type))
     else:
         build_dir = build(build_type)
+        copy_compile_commands(build_dir)
         resources_link = build_dir / "resources"
         if not resources_link.is_symlink():
             resources_link.symlink_to(RESOURCES_DIR, target_is_directory=True)
