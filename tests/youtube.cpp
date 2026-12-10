@@ -17,6 +17,19 @@
 #include <thread>
 #include <utility>
 
+TEST_CASE("a music item survives an unrecognized thumbnail renderer", "[youtube]") {
+    const auto data = nlohmann::json::parse(R"({
+        "title": {"runs": [{"text": "Saved track"}]},
+        "navigationEndpoint": {"watchEndpoint": {"videoId": "saved-track"}},
+        "thumbnail": {"unrecognizedRenderer": {}}
+    })");
+
+    const auto item = data.get<MusicItem>();
+    CHECK(item.title == "Saved track");
+    CHECK(item.endpoint.video_id == "saved-track");
+    CHECK(item.thumbnails.empty());
+}
+
 static YoutubeMusicConfig test_config() {
     const char* api_url = std::getenv("MUSIQ_TEST_API_URL");
     const char* web_url = std::getenv("MUSIQ_TEST_WEB_URL");

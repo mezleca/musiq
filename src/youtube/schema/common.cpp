@@ -170,12 +170,17 @@ void from_json(const json& data, MusicItem& value) {
         item.playlist_set_video_id = playlist_item->value("playlistSetVideoId", std::string{});
     }
 
-    auto image = data.find("thumbnail");
-    if (image == data.end()) image = data.find("thumbnailRenderer");
-    if (image != data.end()) {
-        item.thumbnails = image->at("musicThumbnailRenderer").at("thumbnail").at("thumbnails").get<std::vector<MusicThumbnail>>();
+    static const json::json_pointer thumbnail("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails");
+    static const json::json_pointer thumbnail_renderer("/thumbnailRenderer/musicThumbnailRenderer/thumbnail/thumbnails");
+
+    // keep the item even when YouTube uses a thumbnail renderer we do not support
+    if (data.contains(thumbnail)) {
+        item.thumbnails = data.at(thumbnail).get<std::vector<MusicThumbnail>>();
+    } else if (data.contains(thumbnail_renderer)) {
+        item.thumbnails = data.at(thumbnail_renderer).get<std::vector<MusicThumbnail>>();
     }
 
     item.liked = !item.endpoint.video_id.empty() && music_track_liked(data);
+
     value = std::move(item);
 }
