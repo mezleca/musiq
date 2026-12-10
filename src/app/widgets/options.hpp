@@ -11,11 +11,13 @@ namespace ui {
 class ThumbnailCache;
 class MediaCoverWidget;
 class MusiqText;
+class MediaLinkHandler;
+class mediaBylineWidget;
 
 class OptionsWidget final : public ui::Widget {
 public:
     OptionsWidget(std::string id, std::string text, std::string icon_path, bool selected = false);
-    OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnails);
+    OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnails, MediaLinkHandler& links);
     void set_playlist(const MusicItem& playlist);
     const MusicItem& playlist() const {
         return m_playlist;
@@ -32,7 +34,7 @@ private:
     ui::ImageWidget* m_icon = nullptr;
     MediaCoverWidget* m_cover = nullptr;
     MusiqText* m_title = nullptr;
-    ui::TextWidget* m_creator = nullptr;
+    mediaBylineWidget* m_creator = nullptr;
     MusicItem m_playlist;
     std::string m_icon_path;
     bool m_selected = false;

@@ -12,15 +12,6 @@
 using namespace ui;
 using namespace utils::media;
 
-static std::string playlist_subtitle(const MusicItem& item) {
-    const bool album = is_album(item.endpoint);
-    auto type = subtitle_part(item);
-    if (type != "EP" && type != "Single") type = album ? "Album" : "Playlist";
-
-    const auto artist = media_artist(item);
-    return artist.empty() ? type : type + " by " + artist;
-}
-
 static void add_card_text(Container& container, std::string text, FontWeight weight, std::string id, bool loading) {
     MusiqText* label;
 
@@ -199,10 +190,14 @@ CatalogTileWidget::CatalogTileWidget(
     details.set_size({grow(), fit()});
     details.set_spacing(4.0f);
     add_card_text(details, item.title, FontWeight::Bold, "title", false);
-    add_card_text(
-        details, is_playlist_destination(item.endpoint) ? playlist_subtitle(item) : media_artist(item), FontWeight::Regular,
-        "metadata", false
-    );
+    std::string label;
+    if (is_playlist_destination(item.endpoint)) {
+        label = subtitle_part(item);
+        if (label != "EP" && label != "Single") {
+            label = is_album(item.endpoint) ? "Album" : "Playlist";
+        }
+    }
+    details.add<mediaBylineWidget>(links).set_item(item, std::move(label));
 }
 
 void CatalogTileWidget::apply_theme_defaults(const Theme& theme) {

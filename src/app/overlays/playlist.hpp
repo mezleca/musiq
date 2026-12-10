@@ -12,6 +12,7 @@ class ThumbnailCache;
 class PlaybackController;
 class MediaCoverWidget;
 class MusiqText;
+class mediaBylineWidget;
 class MusiqIconButtonWidget;
 class SpinnerWidget;
 class playlistDescriptionWidget;
@@ -64,7 +65,7 @@ private:
     ui::Container* m_controls;
     MediaCoverWidget* m_cover;
     MusiqText* m_title;
-    MusiqText* m_author;
+    mediaBylineWidget* m_author;
     MusiqText* m_details;
     playlistDescriptionWidget* m_description;
     MusiqText* m_status;

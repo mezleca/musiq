@@ -1,8 +1,8 @@
 #include "options.hpp"
 #include "text.hpp"
 #include "media-cover.hpp"
+#include "media-link.hpp"
 #include "../../utils/path.hpp"
-#include "../../utils/media.hpp"
 
 #include <arbor/resources/texture-registry.hpp>
 #include <arbor/runtime.hpp>
@@ -35,7 +35,8 @@ OptionsWidget::OptionsWidget(std::string id) : Widget(std::move(id), StackDirect
     set_spacing(12.0f);
 }
 
-OptionsWidget::OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnails) : OptionsWidget(playlist.endpoint.browse_id) {
+OptionsWidget::OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnails, MediaLinkHandler& links)
+    : OptionsWidget(playlist.endpoint.browse_id) {
     set_size({grow(), px(56)});
     m_cover = &add<MediaCoverWidget>(thumbnails, 40.0f);
 
@@ -44,7 +45,7 @@ OptionsWidget::OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnai
     details.set_spacing(2.0f);
     details.configure_all_styles([](Style& style) { style.padding_right(32.0f); });
     m_title = &add_label(details, "", 17.0f);
-    m_creator = &details.add<MusiqSecondaryText>("");
+    m_creator = &details.add<mediaBylineWidget>(links);
     set_playlist(playlist);
 }
 
@@ -52,9 +53,7 @@ void OptionsWidget::set_playlist(const MusicItem& playlist) {
     m_playlist = playlist;
     m_cover->set_thumbnails(playlist.thumbnails);
     m_title->set_text(playlist.title);
-    const auto creator = utils::media::media_artist(playlist);
-    m_creator->set_text(creator);
-    m_creator->set_visible(!creator.empty());
+    m_creator->set_item(playlist);
 }
 
 void OptionsWidget::set_selected(bool selected) {

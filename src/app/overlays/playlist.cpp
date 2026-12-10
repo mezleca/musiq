@@ -1,4 +1,5 @@
 #include "playlist.hpp"
+#include "../widgets/media-link.hpp"
 #include "../theme.hpp"
 #include "../../utils/media.hpp"
 #include "../widgets/catalog-card.hpp"
@@ -134,11 +135,12 @@ PlaylistOverlay::PlaylistOverlay(
     metadata.set_size({grow(), fit()});
     metadata.set_spacing(8.0f);
     m_title = &metadata.add<MusiqText>(m_item.title, FontWeight::Bold, 30.0f);
-    m_author = &metadata.add<MusiqText>(media_artist(m_item));
+    m_author = &metadata.add<mediaBylineWidget>(links);
+    m_author->set_item(m_item);
     m_details = &metadata.add<MusiqText>("");
     m_description = &metadata.add<playlistDescriptionWidget>();
 
-    for (auto* text : {m_title, m_author, m_details}) {
+    for (auto* text : {m_title, m_details}) {
         text->set_size({grow(), fit()});
         text->set_overflow(TextOverflow::Ellipsis);
     }
@@ -400,7 +402,11 @@ void PlaylistOverlay::refresh() {
     const bool loading = m_browser.loading() && !m_browser.appending();
 
     m_title->set_text(playlist.title.empty() ? m_item.title : playlist.title);
-    m_author->set_text(playlist.author.text.empty() ? media_artist(m_item) : playlist.author.text);
+    if (playlist.author.text.empty()) {
+        m_author->set_item(m_item);
+    } else {
+        m_author->set_author(playlist.author);
+    }
 
     auto details = playlist.year;
     if (!details.empty() && !playlist.duration.empty()) {
@@ -410,7 +416,6 @@ void PlaylistOverlay::refresh() {
     m_details->set_text(std::move(details));
     m_description->set_text(playlist.description);
 
-    m_author->set_visible(!m_author->empty());
     m_details->set_visible(!m_details->empty());
 
     m_play->set_enabled(!playlist.tracks.empty());

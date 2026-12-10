@@ -150,7 +150,7 @@ void SideBarOverlay::set_playlists(
             continue;
         }
 
-        auto& option = m_playlists->add<OptionsWidget>(item, m_thumbnails);
+        auto& option = m_playlists->add<OptionsWidget>(item, m_thumbnails, m_links);
         ordered.push_back(&option);
         option.on_event(EventType::Click, [this, &option](UiEvent&) { m_links.open(option.playlist()); });
 
