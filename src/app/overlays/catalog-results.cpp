@@ -20,60 +20,63 @@ static constexpr float HomeTrackWidth = 260.0f;
 
 class channelTabButton final : public MusiqButtonWidget {
 public:
-    channelTabButton(std::string title, std::optional<MusicBrowseRequest> request, CatalogBrowser& browser)
-        : MusiqButtonWidget(std::move(title)), m_browser(browser), m_request(std::move(request)) {}
+    explicit channelTabButton(std::string title) : MusiqButtonWidget(std::move(title)) {}
 
-    void update_selection(const std::optional<MusicBrowseRequest>& request) {
-        const bool selected = m_request == request;
-        if (m_selected == selected) return;
+    void update_selection(bool selected) {
         m_selected = selected;
         set_open_style(selected);
     }
 
-protected:
-    void click_event(UiEvent& event) override {
-        MusiqButtonWidget::click_event(event);
-        m_browser.select_channel_section(m_request);
-    }
-
     void apply_theme_defaults(const Theme& theme) override {
         MusiqButtonWidget::apply_theme_defaults(theme);
+
         configure_all_styles([&theme](Style& style) {
             style.background_color(theme.transparent)
                 .border_thickness(0.0f)
                 .font_size(17.0f)
                 .color(theme.text_secondary_color, Transition)
                 .padding({8.0f, 6.0f});
+
             style.variables().set("line_width", FloatValue{0.0f, Transition});
             style.variables().set("line_alpha", FloatValue{0.0f, Transition});
         });
+
         const auto show_line = [this](StyleType state, float alpha) {
             auto& variables = style(state).variables();
             variables.set("line_width", FloatValue{1.0f, Transition});
             variables.set("line_alpha", FloatValue{alpha, Transition});
         };
+
         show_line(StyleType::HOVER, 0.4f);
         show_line(StyleType::ACTIVE, 1.0f);
+
         style(StyleType::ACTIVE).color(theme.accent_color, Transition);
     }
 
     void input_state_changed() override {
         MusiqButtonWidget::input_state_changed();
-        if (m_selected) set_open_style(true);
+
+        if (m_selected) {
+            set_open_style(true);
+        }
     }
 
     void draw_after() override {
         MusiqButtonWidget::draw_after();
+
         const auto& variables = computed_style().variables();
         const auto* width = variables.get<FloatValue>("line_width");
         const auto* alpha = variables.get<FloatValue>("line_alpha");
-        if (!width || !alpha || alpha->value <= 0.0f) return;
+        if (!width || !alpha || alpha->value <= 0.0f) {
+            return;
+        }
 
         const auto rect = layout().visual_rect();
         const float progress = width->value;
         const float eased_width = progress * progress * (3.0f - 2.0f * progress);
         const float half_width = rect.size().x * eased_width * 0.5f;
         const float center = (rect.min.x + rect.max.x) * 0.5f;
+
         auto color = surface().theme().accent_color.rgba();
         color.w *= alpha->value;
         ImGui::GetWindowDrawList()->AddRectFilled(
@@ -84,8 +87,6 @@ protected:
 
 private:
     static constexpr float Transition = 0.3f;
-    CatalogBrowser& m_browser;
-    std::optional<MusicBrowseRequest> m_request;
     bool m_selected = false;
 };
 
@@ -293,11 +294,13 @@ NavigationScrollStyle CatalogResultsWidget::navigation_scroll_style() const {
 
 void CatalogResultsWidget::show_channel(CatalogBrowser& browser) {
     const auto& overview = browser.channel_state().page;
+
     // section responses may omit the channel header and section links, so only an overview change replaces them
     if (m_channel_overview != overview) {
         m_channel_overview = overview;
         const auto* channel = overview && overview->channel_header ? &*overview->channel_header : nullptr;
         m_channel_header->set_visible(channel != nullptr);
+
         if (channel) {
             m_channel_cover->set_thumbnails(channel->thumbnails);
             m_channel_title->set_text(channel->title);
@@ -309,18 +312,30 @@ void CatalogResultsWidget::show_channel(CatalogBrowser& browser) {
 
         m_channel_tabs->clear();
         m_channel_tabs->set_visible(overview != nullptr);
+
+        auto add_tab = [&](auto&& title, auto request) {
+            auto& tab = m_channel_tabs->add<channelTabButton>(std::forward<decltype(title)>(title));
+
+            tab.on_click([this, &browser, tab_ptr = &tab, request = std::move(request)] {
+                browser.select_channel_section(request);
+                for (const auto& child : m_channel_tabs->children()) {
+                    static_cast<channelTabButton&>(*child).update_selection(child.get() == tab_ptr);
+                }
+
+                show(browser.channel_content());
+            });
+        };
+
         if (overview) {
-            m_channel_tabs->add<channelTabButton>("Overview", std::nullopt, browser);
+            add_tab("Overview", std::nullopt);
             for (const auto& shelf : overview->shelves) {
                 if (shelf.browse && !shelf.title.empty()) {
-                    m_channel_tabs->add<channelTabButton>(shelf.title, shelf.browse, browser);
+                    add_tab(shelf.title, shelf.browse);
                 }
             }
         }
     }
-    for (const auto& tab : m_channel_tabs->children()) {
-        static_cast<channelTabButton&>(*tab).update_selection(browser.channel_section());
-    }
+
     show(browser.channel_content());
 }
 

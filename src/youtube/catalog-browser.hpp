@@ -69,9 +69,11 @@ public:
     const CatalogPageState& channel_state() const {
         return m_channel;
     }
+
     const CatalogPageState& channel_content() const {
         return m_channel_section_request ? m_channel_section : m_channel;
     }
+
     const std::optional<MusicBrowseRequest>& channel_section() const {
         return m_channel_section_request;
     }
