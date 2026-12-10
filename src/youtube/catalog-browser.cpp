@@ -14,6 +14,7 @@ void CatalogBrowser::set_session(const YoutubeMusicSession& session) {
     m_pages.clear();
     m_channel_tasks.clear();
     select_channel_section(std::nullopt);
+    m_channel_sections.clear();
 
     m_changes = {};
     m_session = session;
@@ -170,6 +171,7 @@ void CatalogBrowser::channel(MusicBrowseRequest request, bool refresh) {
     if (m_channel.loading || (!refresh && m_channel.page)) return;
 
     select_channel_section(std::nullopt);
+    m_channel_sections.clear();
     m_channel.loading = true;
     m_channel.error.clear();
     m_tasks.enqueue(
@@ -188,12 +190,26 @@ void CatalogBrowser::channel(MusicBrowseRequest request, bool refresh) {
 bool CatalogBrowser::select_channel_section(const std::optional<MusicBrowseRequest>& request) {
     if (request == m_channel_section_request) return false;
 
-    // clearing the scope drops pending callbacks before we reuse m_channel_section for another tab
+    // cancel the old request before switching the state its callback would update
     m_channel_section_tasks.clear();
+    // keep completed rows so a canceled continuation can resume from the same token
+    if (m_channel_section_request && m_channel_section.page) {
+        m_channel_section.loading = false;
+        m_channel_sections.emplace_back(std::move(*m_channel_section_request), std::move(m_channel_section));
+    }
+
     m_channel_section = {};
     m_channel_section_request = request;
     m_changes.channel = true;
-    if (m_channel_section_request) load_channel_section();
+    if (request) {
+        const auto cached = std::ranges::find_if(m_channel_sections, [&](const auto& entry) { return entry.first == *request; });
+        if (cached != m_channel_sections.end()) {
+            m_channel_section = std::move(cached->second);
+            m_channel_sections.erase(cached);
+        } else {
+            load_channel_section();
+        }
+    }
     return true;
 }
 

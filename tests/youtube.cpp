@@ -142,6 +142,11 @@ TEST_CASE("artist browse parses distinct discography links", "[youtube][endpoint
 
     browser.select_channel_section(std::nullopt);
     CHECK(browser.channel_content().page == page);
+
+    REQUIRE(browser.select_channel_section(albums->browse));
+    CHECK_FALSE(browser.channel_content().loading);
+    REQUIRE(browser.channel_content().page == releases);
+    CHECK(browser.channel_content().page->shelves.size() == 2);
 }
 
 TEST_CASE("playlist browse separates track and recommendation continuations", "[youtube][endpoint]") {

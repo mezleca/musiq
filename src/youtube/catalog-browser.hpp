@@ -98,6 +98,7 @@ private:
     MusicBrowseRequest m_channel_request;
     CatalogPageState m_channel_section;
     std::optional<MusicBrowseRequest> m_channel_section_request;
+    std::vector<std::pair<MusicBrowseRequest, CatalogPageState>> m_channel_sections;
 
     std::vector<CatalogSearch> m_searches;
     std::string m_query;

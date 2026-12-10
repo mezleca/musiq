@@ -1,5 +1,7 @@
 #include "app.hpp"
 #include "overlays/search.hpp"
+#include "overlays/channel-catalog.hpp"
+#include "overlays/home-catalog.hpp"
 #include "theme.hpp"
 #include "widgets/text.hpp"
 #include "../utils/media.hpp"
@@ -142,7 +144,7 @@ void MusiqApp::build_pages(Container& content) {
     m_pages = &content.add<Container>("pages", StackDirection::Vertical);
     m_pages->set_size({grow(), grow()});
 
-    m_home = &m_pages->add<CatalogResultsWidget>(m_thumbnails, catalog_actions());
+    m_home = &m_pages->add<HomeCatalogOverlay>(m_thumbnails, catalog_actions());
     m_current_page = m_home;
     m_history.visit(*m_home);
 
@@ -272,15 +274,14 @@ void MusiqApp::open_search(std::string query) {
 
 void MusiqApp::open_channel(MusicBrowseRequest request) {
     for (auto* page : m_page_order) {
-        auto* view = dynamic_cast<CatalogResultsWidget*>(page);
-        const auto* source = view ? std::get_if<MusicBrowseRequest>(&view->source()) : nullptr;
-        if (source && *source == request) {
+        auto* view = dynamic_cast<ChannelCatalogOverlay*>(page);
+        if (view && view->request() == request) {
             open_page(*view);
             return;
         }
     }
 
-    open_page(m_pages->add<CatalogResultsWidget>(m_thumbnails, catalog_actions(), std::move(request)));
+    open_page(m_pages->add<ChannelCatalogOverlay>(std::move(request), m_thumbnails, catalog_actions()));
 }
 
 void MusiqApp::update_catalog() {
