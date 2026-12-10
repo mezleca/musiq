@@ -8,25 +8,26 @@
 #include <stdexcept>
 #include <thread>
 
-TEST_CASE("discarding a playlist route removes it from back and forward history", "[navigation]") {
-    NavigationHistory history;
-    const NavigationRoute playlist{"playlist", "VLdeleted"};
-    const NavigationRoute search{"search", "query"};
+TEST_CASE("discarding a page removes it from back and forward history", "[navigation]") {
+    struct Page {};
+    Page home, playlist, search, settings;
+    NavigationHistory<Page> history;
+    history.visit(home);
     history.visit(playlist);
     history.visit(search);
     history.visit(playlist);
-    history.visit({"settings", {}});
+    history.visit(settings);
     REQUIRE(history.back());
 
-    history.discard(history.current());
+    history.discard(playlist);
 
-    CHECK(history.current() == search);
+    CHECK(history.current() == &search);
     REQUIRE(history.back());
-    CHECK(history.current().page == "home");
+    CHECK(history.current() == &home);
     REQUIRE(history.forward());
-    CHECK(history.current() == search);
+    CHECK(history.current() == &search);
     REQUIRE(history.forward());
-    CHECK(history.current().page == "settings");
+    CHECK(history.current() == &settings);
     CHECK_FALSE(history.can_forward());
 }
 

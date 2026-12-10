@@ -56,10 +56,6 @@ public:
         return m_home;
     }
 
-    const std::string& search_query() const {
-        return m_query;
-    }
-
     const CatalogPageState& search_state() const;
     const CatalogPageState& channel_state() const {
         return m_channel;

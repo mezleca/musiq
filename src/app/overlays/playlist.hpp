@@ -37,6 +37,7 @@ public:
     PlaylistChange poll();
     void update_playback();
     bool editable() const;
+    const std::string& browse_id() const;
     NavigationScrollStyle navigation_scroll_style() const override;
     void show_action_error(std::string message);
     void reveal_track(const MusicItem& track, ui::ScrollBehavior behavior);

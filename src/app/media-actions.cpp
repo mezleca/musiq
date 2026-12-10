@@ -21,8 +21,7 @@ void MediaActions::open(const MusicItem& item) {
     if (is_playlist_destination(endpoint)) {
         m_app.open_playlist(item);
     } else if (is_channel(endpoint)) {
-        m_app.m_history.visit({"channel", endpoint.browse_id, endpoint.params});
-        m_app.show_page();
+        m_app.open_channel({endpoint.browse_id, endpoint.params});
     }
 }
 

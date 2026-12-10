@@ -285,6 +285,10 @@ bool PlaylistOverlay::editable() const {
     return playlist().owned && !is_liked_music_playlist(m_item.endpoint.browse_id);
 }
 
+const std::string& PlaylistOverlay::browse_id() const {
+    return m_item.endpoint.browse_id;
+}
+
 void PlaylistOverlay::load(const YoutubeMusicSession& session, PlaylistLoad mode) {
     if (!m_browser.load(session, m_item, mode)) {
         update_playback();

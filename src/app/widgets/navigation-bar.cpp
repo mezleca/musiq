@@ -116,12 +116,11 @@ void NavigationBar::set_history_enabled(bool back, bool forward) {
     m_forward->set_enabled(forward);
 }
 
-void NavigationBar::show_page(std::string title, std::string query) {
+void NavigationBar::set_title(std::string title) {
     const bool show_title = !title.empty();
     m_search->set_visible(!show_title);
     m_title->set_text(std::move(title));
     m_title->set_visible(show_title);
-    m_search->set_query(std::move(query));
 }
 
 void NavigationBar::set_search_suggestions(const MusicSuggestions& suggestions) {

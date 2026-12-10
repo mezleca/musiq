@@ -5,8 +5,10 @@
 #include "../../youtube/schema/catalog.hpp"
 #include <memory>
 #include <optional>
+#include <variant>
 
 struct CatalogPageState;
+struct CatalogChanges;
 class CatalogBrowser;
 class MusiqText;
 class ThumbnailCache;
@@ -26,26 +28,25 @@ struct CatalogActions {
     PlaybackController& playback;
 };
 
-enum class CatalogLayout {
-    Search,
-    Home,
-    Channel
-};
+using CatalogPageSource = std::variant<std::monostate, std::string, MusicBrowseRequest>;
 
 class CatalogResultsWidget final : public NavigationPage {
 public:
-    CatalogResultsWidget(
-        std::string id, ThumbnailCache& thumbnails, CatalogActions actions, CatalogLayout layout = CatalogLayout::Search
-    );
-    void show(const CatalogPageState& state);
-    void show_channel(CatalogBrowser& browser);
-    bool near_bottom() const;
+    CatalogResultsWidget(ThumbnailCache& thumbnails, CatalogActions actions, CatalogPageSource source = {});
+    const CatalogPageSource& source() const;
+    void load(CatalogBrowser& browser, bool reload);
+    bool update_results(CatalogBrowser& browser, const CatalogChanges& changes);
     NavigationScrollStyle navigation_scroll_style() const override;
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
 
 private:
+    bool is_search_page() const;
+    bool is_channel_page() const;
+    bool near_bottom() const;
+    void show(const CatalogPageState& state);
+    void show_channel(CatalogBrowser& browser);
     void rebuild();
 
     ThumbnailCache& m_thumbnails;
@@ -60,7 +61,7 @@ private:
     ui::Container* m_channel_tabs = nullptr;
     std::shared_ptr<const MusicPage> m_channel_overview;
     std::shared_ptr<const MusicPage> m_page;
-    const CatalogLayout m_layout;
+    const CatalogPageSource m_source;
     std::size_t m_shelf_count = 0;
     CatalogTilesWidget* m_singleton_playlists = nullptr;
 };

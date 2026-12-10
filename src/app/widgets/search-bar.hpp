@@ -17,7 +17,6 @@ class SearchBarWidget final : public ui::Container {
 public:
     SearchBarWidget(std::function<void(std::string)> submit, std::function<void(std::string)> edit);
     void set_suggestions(const MusicSuggestions& suggestions);
-    void set_query(std::string query);
 
 private:
     void hide_suggestions();
@@ -31,5 +30,4 @@ private:
     ui::LayerContainer* m_suggestions;
     std::vector<SuggestionButtonWidget*> m_choice_buttons;
     int m_selected = -1;
-    bool m_restoring_query = false;
 };

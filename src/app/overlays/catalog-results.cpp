@@ -155,23 +155,33 @@ private:
     const CatalogActions& m_actions;
 };
 
-CatalogResultsWidget::CatalogResultsWidget(
-    std::string id, ThumbnailCache& thumbnails, CatalogActions actions, CatalogLayout layout
-)
-    : NavigationPage(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(std::move(actions)),
-      m_layout(layout) {
+static std::string catalog_page_id(const CatalogPageSource& source) {
+    if (const auto* query = std::get_if<std::string>(&source)) {
+        return "search-" + *query;
+    }
+
+    if (const auto* request = std::get_if<MusicBrowseRequest>(&source)) {
+        return "channel-" + request->browse_id;
+    }
+
+    return "home";
+}
+
+CatalogResultsWidget::CatalogResultsWidget(ThumbnailCache& thumbnails, CatalogActions actions, CatalogPageSource source)
+    : NavigationPage(catalog_page_id(source), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(std::move(actions)),
+      m_source(std::move(source)) {
     set_type_name("CatalogResultsWidget");
     set_size({grow(), grow()});
     set_scrollable(true);
 
     auto& header = add<Container>("header", StackDirection::Vertical);
     header.set_size({grow(), fit()});
-    header.set_spacing(m_layout == CatalogLayout::Channel ? 8.0f : 16.0f);
-    if (m_layout == CatalogLayout::Search) {
+    header.set_spacing(is_channel_page() ? 8.0f : 16.0f);
+    if (is_search_page()) {
         header.configure_all_styles([](Style& style) { style.padding_top(8.0f); });
     }
 
-    if (m_layout == CatalogLayout::Channel) {
+    if (is_channel_page()) {
         m_channel_header = &header.add<Container>("channel-details", StackDirection::Horizontal);
         m_channel_header->set_size({grow(), fit()});
         m_channel_header->set_spacing(20.0f);
@@ -207,12 +217,58 @@ CatalogResultsWidget::CatalogResultsWidget(
     m_rows->set_spacing(24.0f);
 }
 
+const CatalogPageSource& CatalogResultsWidget::source() const {
+    return m_source;
+}
+
+void CatalogResultsWidget::load(CatalogBrowser& browser, bool reload) {
+    if (const auto* query = std::get_if<std::string>(&m_source)) {
+        browser.search(*query, reload);
+        show(browser.search_state());
+    } else if (const auto* request = std::get_if<MusicBrowseRequest>(&m_source)) {
+        browser.channel(*request, reload);
+        show_channel(browser);
+    } else {
+        browser.home(reload);
+        show(browser.home_state());
+    }
+}
+
+bool CatalogResultsWidget::update_results(CatalogBrowser& browser, const CatalogChanges& changes) {
+    if (is_search_page()) {
+        if (changes.search) {
+            show(browser.search_state());
+        }
+        return changes.search;
+    }
+
+    if (is_channel_page()) {
+        if (changes.channel || (near_bottom() && browser.more_channel_section())) {
+            show_channel(browser);
+        }
+        return changes.channel;
+    }
+
+    if (changes.home || (near_bottom() && browser.more_home())) {
+        show(browser.home_state());
+    }
+    return changes.home;
+}
+
+bool CatalogResultsWidget::is_search_page() const {
+    return std::holds_alternative<std::string>(m_source);
+}
+
+bool CatalogResultsWidget::is_channel_page() const {
+    return std::holds_alternative<MusicBrowseRequest>(m_source);
+}
+
 bool CatalogResultsWidget::near_bottom() const {
     return layout().size().y > 0.0f && scroll().max().y - scroll().position().y < 400.0f;
 }
 
 NavigationScrollStyle CatalogResultsWidget::navigation_scroll_style() const {
-    if (m_layout != CatalogLayout::Channel) {
+    if (!is_channel_page()) {
         return {.background_distance = 11.0f, .gradient_color = {}};
     }
 
@@ -284,7 +340,7 @@ void CatalogResultsWidget::show(const CatalogPageState& state) {
 
     auto status = state.error;
     if (status.empty() && !state.loading) {
-        if (!m_page && m_layout != CatalogLayout::Channel) {
+        if (!m_page && !is_channel_page()) {
             status = "Type a query and press Enter.";
         } else if (m_page && std::ranges::none_of(m_page->shelves, [](const MusicShelf& shelf) {
                        return !shelf.items.empty();
@@ -348,7 +404,7 @@ void CatalogResultsWidget::rebuild() {
             section.add<MusiqText>(shelf.title, FontWeight::Bold, 22.0f);
         }
 
-        if (shelf.carousel && m_layout == CatalogLayout::Search) {
+        if (shelf.carousel && is_search_page()) {
             section.add<CatalogTilesWidget>(m_page, shelf_index, 0, shelf.items.size(), m_thumbnails, m_actions);
             continue;
         }
@@ -375,7 +431,7 @@ void CatalogResultsWidget::rebuild() {
                 for (auto index = first; index < end; ++index) {
                     section.add<ChannelCardWidget>(shelf.items[index], m_thumbnails, m_actions.links);
                 }
-            } else if (m_layout != CatalogLayout::Search && end - first > 1) {
+            } else if (!is_search_page() && end - first > 1) {
                 for (auto index = first; index < end; index += 2) {
                     auto& row = section.add<Container>("tracks", StackDirection::Horizontal);
                     row.set_size({grow(), fit()});
@@ -400,7 +456,7 @@ void CatalogResultsWidget::rebuild() {
 void CatalogResultsWidget::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
-    const float inset = m_layout == CatalogLayout::Channel ? 32.0f : 24.0f;
+    const float inset = is_channel_page() ? 32.0f : 24.0f;
     configure_all_styles([inset](Style& style) { style.padding({inset, 0.0f}); });
     if (m_channel_cover) {
         m_channel_cover->configure_all_styles([](Style& style) {

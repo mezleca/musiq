@@ -44,7 +44,7 @@ class NavigationBar final : public ui::Widget {
 public:
     NavigationBar(NavigationGradient& gradient, NavigationBarActions actions);
     void set_history_enabled(bool back, bool forward);
-    void show_page(std::string title, std::string query);
+    void set_title(std::string title);
     void set_search_suggestions(const MusicSuggestions& suggestions);
     UserProfileWidget& profile();
     void update_scroll(const ui::Scroll& scroll, const NavigationScrollStyle& style);

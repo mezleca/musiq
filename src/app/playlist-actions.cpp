@@ -170,12 +170,12 @@ void MusiqApp::delete_playlist(std::string id) {
         return;
     }
 
-    NavigationRoute route{"playlist", playlist_browse_id(id)};
-    auto& state = m_playlist_items[route.query].deletion;
+    auto browse_id = playlist_browse_id(id);
+    auto& state = m_playlist_items[browse_id].deletion;
     if (state == ItemActionState::Pending) return;
 
     state = ItemActionState::Pending;
-    m_sidebar->set_playlist_pending(route.query, true);
+    m_sidebar->set_playlist_pending(browse_id, true);
 
     m_tasks.enqueue(
         m_playlist_writes,
@@ -183,29 +183,29 @@ void MusiqApp::delete_playlist(std::string id) {
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).erase(id);
         },
-        [this, route = std::move(route)](TaskOutcome<YoutubeResult<void>> outcome) {
+        [this, browse_id = std::move(browse_id)](TaskOutcome<YoutubeResult<void>> outcome) {
             const auto result = youtube_result(std::move(outcome));
             if (!result) {
-                m_playlist_items.at(route.query).deletion = ItemActionState::Idle;
-                m_sidebar->set_playlist_pending(route.query, false);
+                m_playlist_items.at(browse_id).deletion = ItemActionState::Idle;
+                m_sidebar->set_playlist_pending(browse_id, false);
                 m_playlist_editor->fail(result.error().message);
                 return;
             }
 
             m_playlist_editor->finish();
-            m_catalog.remove_playlist(route.query);
+            m_catalog.remove_playlist(browse_id);
 
-            m_history.discard(route);
-            std::erase(m_page_order, route);
-            show_page();
-
-            const auto view = m_playlists.find(route.query);
+            const auto view = m_playlists.find(browse_id);
             if (view != m_playlists.end()) {
+                m_history.discard(*view->second);
+                std::erase(m_page_order, view->second);
+                show_page();
+
                 m_pages->remove(*view->second);
                 m_playlists.erase(view);
             }
 
-            m_playlist_items.erase(route.query);
+            m_playlist_items.erase(browse_id);
         }
     );
 }

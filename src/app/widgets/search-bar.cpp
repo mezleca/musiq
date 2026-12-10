@@ -132,7 +132,7 @@ SearchBarWidget::SearchBarWidget(std::function<void(std::string)> submit, std::f
     m_input->on_change([this] {
         hide_suggestions();
         m_input->trailing().set_visible(!m_input->value().empty());
-        if (!m_restoring_query) m_edit(m_input->value());
+        m_edit(m_input->value());
     });
 
     m_input->on_submit([this] { confirm_query(); });
@@ -201,8 +201,10 @@ void SearchBarWidget::move_selection(int direction) {
 }
 
 void SearchBarWidget::replace_query(std::string query) {
-    set_query(std::move(query));
-    m_edit(m_input->value());
+    if (!m_input->set_value(std::move(query))) {
+        hide_suggestions();
+        m_edit(m_input->value());
+    }
 }
 
 void SearchBarWidget::confirm_query() {
@@ -212,12 +214,4 @@ void SearchBarWidget::confirm_query() {
     if (query.empty()) return;
 
     m_submit(std::string(query));
-}
-
-void SearchBarWidget::set_query(std::string query) {
-    // restore route text without starting a new suggestion request
-    m_restoring_query = true;
-    m_input->set_value(std::move(query));
-    m_restoring_query = false;
-    hide_suggestions();
 }

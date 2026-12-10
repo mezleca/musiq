@@ -2,36 +2,35 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <string>
-#include <utility>
 #include <vector>
 
-struct NavigationRoute {
-    std::string page = "home";
-    std::string query;
-    std::string params{};
-
-    bool operator==(const NavigationRoute&) const = default;
-};
-
+template <typename Page>
 class NavigationHistory {
 public:
-    void visit(NavigationRoute route) {
-        if (route == current()) return;
+    void visit(Page& page) {
+        if (m_pages.empty()) {
+            m_pages.push_back(&page);
+            return;
+        }
+
+        if (&page == current()) {
+            return;
+        }
+
         m_pages.erase(m_pages.begin() + static_cast<std::ptrdiff_t>(m_position + 1), m_pages.end());
-        m_pages.push_back(std::move(route));
+        m_pages.push_back(&page);
         ++m_position;
     }
 
-    void discard(NavigationRoute route) {
-        const auto end = m_pages.begin() + static_cast<std::ptrdiff_t>(m_position + 1);
-        const auto kept = std::count_if(m_pages.begin(), end, [&route](const auto& page) { return page != route; });
-
-        std::erase(m_pages, route);
+    void discard(Page& page) {
         if (m_pages.empty()) {
-            m_pages.emplace_back();
+            return;
         }
 
+        const auto end = m_pages.begin() + static_cast<std::ptrdiff_t>(m_position + 1);
+        const auto kept = std::count_if(m_pages.begin(), end, [&page](const auto* entry) { return entry != &page; });
+
+        std::erase(m_pages, &page);
         m_position = kept > 0 ? static_cast<std::size_t>(kept - 1) : 0;
     }
 
@@ -47,8 +46,8 @@ public:
         return true;
     }
 
-    const NavigationRoute& current() const {
-        return m_pages[m_position];
+    Page* current() const {
+        return m_pages.empty() ? nullptr : m_pages[m_position];
     }
 
     bool can_back() const {
@@ -60,6 +59,6 @@ public:
     }
 
 private:
-    std::vector<NavigationRoute> m_pages{NavigationRoute{}};
+    std::vector<Page*> m_pages;
     std::size_t m_position = 0;
 };

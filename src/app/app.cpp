@@ -105,22 +105,26 @@ void MusiqApp::apply_fonts() {
 
 void MusiqApp::build_navigation(Container& content) {
     auto& gradient = content.add<NavigationGradient>();
-    m_navigation = &content.add<NavigationBar>(gradient, NavigationBarActions{
-        .back = [this] {
-            if (m_history.back()) {
-                show_page();
-            }
-        },
-        .forward = [this] {
-            if (m_history.forward()) {
-                show_page();
-            }
-        },
-        .submit_search = [this](std::string query) { submit_search(std::move(query)); },
-        .suggest = [this](std::string query) { m_catalog.suggest(std::move(query)); },
-        .sign_in = [this] { sign_in(); },
-        .choose_channel = [this] { choose_channel(); },
-    });
+    m_navigation = &content.add<NavigationBar>(
+        gradient, NavigationBarActions{
+                      .back =
+                          [this] {
+                              if (m_history.back()) {
+                                  show_page();
+                              }
+                          },
+                      .forward =
+                          [this] {
+                              if (m_history.forward()) {
+                                  show_page();
+                              }
+                          },
+                      .submit_search = [this](std::string query) { submit_search(std::move(query)); },
+                      .suggest = [this](std::string query) { m_catalog.suggest(std::move(query)); },
+                      .sign_in = [this] { sign_in(); },
+                      .choose_channel = [this] { choose_channel(); },
+                  }
+    );
 
     m_profile = &m_navigation->profile();
     m_profile->on_event(EventType::PointerDown, [this](UiEvent& event) {
@@ -137,10 +141,9 @@ void MusiqApp::build_pages(Container& content) {
     m_pages = &content.add<Container>("pages", StackDirection::Vertical);
     m_pages->set_size({grow(), grow()});
 
-    m_home = &m_pages->add<CatalogResultsWidget>("home", m_thumbnails, catalog_actions(), CatalogLayout::Home);
+    m_home = &m_pages->add<CatalogResultsWidget>(m_thumbnails, catalog_actions());
     m_current_page = m_home;
-    m_channel = &m_pages->add<CatalogResultsWidget>("channel", m_thumbnails, catalog_actions(), CatalogLayout::Channel);
-    m_channel->set_visible(false);
+    m_history.visit(*m_home);
 
     m_settings_overlay = &m_pages->add<SettingsOverlay>(
         m_runtime.fonts(), [this] { log_out(); },
@@ -174,43 +177,28 @@ void MusiqApp::build_player() {
 }
 
 void MusiqApp::navigate(std::string_view page) {
-    m_history.visit({std::string(page), page == "search" ? m_catalog.search_query() : std::string{}});
+    if (page == "settings") {
+        open_page(*m_settings_overlay);
+    } else {
+        open_page(*m_home);
+    }
+}
+
+void MusiqApp::open_page(NavigationPage& page) {
+    m_history.visit(page);
     show_page();
 }
 
 void MusiqApp::show_page(PlaylistLoad playlist_load) {
-    const auto& route = m_history.current();
-    m_sidebar->select(route.page == "playlist" ? route.query : route.page);
-    m_navigation->set_history_enabled(m_history.can_back(), m_history.can_forward());
+    auto* next = m_history.current();
+    const auto* playlist = dynamic_cast<const PlaylistOverlay*>(next);
+    m_sidebar->select(playlist ? playlist->browse_id() : next->id());
+    m_navigation->set_title(next == m_settings_overlay ? "Settings" : "");
 
-    const bool settings_open = route.page == "settings";
-    m_navigation->show_page(settings_open ? "Settings" : "", route.page == "search" ? route.query : std::string{});
-    m_catalog.suggest({});
-
-    NavigationPage* next = nullptr;
-    if (route.page == "home") {
-        m_catalog.home(playlist_load == PlaylistLoad::Reload);
-        m_home->show(m_catalog.home_state());
-        next = m_home;
-    } else if (route.page == "search") {
-        m_catalog.search(route.query, playlist_load == PlaylistLoad::Reload);
-        auto [entry, created] = m_searches.try_emplace(route.query, nullptr);
-        if (created) {
-            entry->second = &m_pages->add<CatalogResultsWidget>("search-" + route.query, m_thumbnails, catalog_actions());
-        }
-
-        entry->second->show(m_catalog.search_state());
-        next = entry->second;
-    } else if (route.page == "channel") {
-        m_catalog.channel({route.query, route.params}, playlist_load == PlaylistLoad::Reload);
-        m_channel->show_channel(m_catalog);
-        next = m_channel;
-    } else if (route.page == "playlist") {
-        auto& view = playlist_view(route.query);
-        view.load(m_session.youtube(), playlist_load);
-        next = &view;
-    } else {
-        next = m_settings_overlay;
+    if (auto* catalog = dynamic_cast<CatalogResultsWidget*>(next)) {
+        catalog->load(m_catalog, playlist_load == PlaylistLoad::Reload);
+    } else if (auto* view = dynamic_cast<PlaylistOverlay*>(next)) {
+        view->load(m_session.youtube(), playlist_load);
     }
 
     // keep input and measure state when the same page is shown again
@@ -222,31 +210,45 @@ void MusiqApp::show_page(PlaylistLoad playlist_load) {
 
     update_tracks(*m_current_page);
 
-    if (route.page == "search" || route.page == "playlist") {
-        std::erase(m_page_order, route);
-        m_page_order.push_back(route);
+    if (next != m_home && next != m_settings_overlay) {
+        std::erase(m_page_order, next);
+        m_page_order.push_back(next);
     }
     prune_pages();
 }
 
 void MusiqApp::prune_pages() {
     while (m_page_order.size() > MAX_PAGES) {
-        const NavigationRoute oldest = std::move(m_page_order.front());
+        auto* oldest = m_page_order.front();
         m_page_order.erase(m_page_order.begin());
-        if (oldest.page == "search") {
-            m_pages->remove(*m_searches.at(oldest.query));
-            m_searches.erase(oldest.query);
-        } else {
-            // history keeps playlist ids, so recreating an evicted view still needs its source item
-            m_pages->remove(*m_playlists.at(oldest.query));
-            m_playlists.erase(oldest.query);
+        m_history.discard(*oldest);
+
+        if (const auto* playlist = dynamic_cast<const PlaylistOverlay*>(oldest)) {
+            m_playlists.erase(playlist->browse_id());
         }
+
+        m_pages->remove(*oldest);
     }
+    m_navigation->set_history_enabled(m_history.can_back(), m_history.can_forward());
 }
 
 void MusiqApp::submit_search(std::string query) {
-    m_history.visit({"search", std::move(query)});
-    show_page();
+    open_page(catalog_view(std::move(query)));
+}
+
+void MusiqApp::open_channel(MusicBrowseRequest request) {
+    open_page(catalog_view(std::move(request)));
+}
+
+CatalogResultsWidget& MusiqApp::catalog_view(CatalogPageSource source) {
+    for (auto* page : m_page_order) {
+        auto* view = dynamic_cast<CatalogResultsWidget*>(page);
+        if (view && view->source() == source) {
+            return *view;
+        }
+    }
+
+    return m_pages->add<CatalogResultsWidget>(m_thumbnails, catalog_actions(), std::move(source));
 }
 
 void MusiqApp::update_catalog() {
@@ -258,28 +260,8 @@ void MusiqApp::update_catalog() {
         });
     }
 
-    if (changed.home && m_current_page == m_home) {
-        m_home->show(m_catalog.home_state());
-        update_tracks(*m_home);
-    }
-
-    if (!changed.home && m_current_page == m_home && m_home->near_bottom() && m_catalog.more_home()) {
-        m_home->show(m_catalog.home_state());
-    }
-
-    if (changed.search && m_history.current().page == "search") {
-        auto& view = *m_searches.at(m_history.current().query);
-        view.show(m_catalog.search_state());
-        update_tracks(view);
-    }
-
-    if (m_current_page == m_channel) {
-        if (changed.channel) {
-            m_channel->show_channel(m_catalog);
-            update_tracks(*m_channel);
-        } else if (m_channel->near_bottom() && m_catalog.more_channel_section()) {
-            m_channel->show_channel(m_catalog);
-        }
+    if (auto* view = dynamic_cast<CatalogResultsWidget*>(m_current_page); view && view->update_results(m_catalog, changed)) {
+        update_tracks(*view);
     }
 
     if (changed.suggestions) {
@@ -316,8 +298,7 @@ void MusiqApp::open_playlist(MusicItem item) {
     if (entry.deletion == ItemActionState::Pending) return;
     entry.media = std::move(item);
 
-    m_history.visit({"playlist", id});
-    show_page();
+    open_page(playlist_view(id));
 }
 
 void MusiqApp::show_on_playlist(const std::string& source, const MusicItem& track) {
@@ -361,8 +342,7 @@ void MusiqApp::update_playback() {
     }
 
     if (!ready_playlist.empty()) {
-        m_history.visit({"playlist", std::move(ready_playlist)});
-        show_page();
+        open_page(*m_playlists.at(ready_playlist));
     }
 
     if (refresh_library) {
@@ -430,7 +410,7 @@ void MusiqApp::initialize() {
         if (m_surface.is_done()) {
             break;
         }
-        
+
         m_tasks.drain();
         update_session();
 
