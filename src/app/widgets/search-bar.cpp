@@ -25,23 +25,23 @@ public:
     }
 
 protected:
-    void input_state_changed() override {
-        TextInputWidget::input_state_changed();
-        const auto& state = input_state();
-        frame().set_interaction_style(state.hovered && !state.focused, state.active, state.focused);
+    void update_frame_appearance(const Theme& theme) override {
+        const auto state = input_state();
+        if (enabled() && (state.active || state.focused)) {
+            frame().animate().to(StyleAnimationProperty::BorderColor, theme.accent_color);
+        } else {
+            frame().animate().release(StyleAnimationProperty::BorderColor);
+        }
     }
 
     void apply_theme_defaults(const Theme& theme) override {
         TextInputWidget::apply_theme_defaults(theme);
-        configure_all_styles([](Style& style) { style.font_size(17.0f); });
+        style().font_size(17.0f);
 
         frame().set_size({grow(), grow()});
         frame().set_spacing(12.0f);
-        frame().configure_all_styles([&theme](Style& style) { MusiqTheme::style_navigation_control(style, theme); });
+        MusiqTheme::style_navigation_control(frame().style(), theme);
 
-        frame().style(StyleType::FOCUS).border_color(theme.accent_color);
-        frame().style(StyleType::ACTIVE).border_color(theme.accent_color);
-        icon().style(StyleType::HOVER).color(theme.text_secondary_color);
         set_icon(surface().runtime().textures().acquire("search-icon", utils::path::from_resources("icons/search.svg")));
     }
 };
@@ -67,13 +67,11 @@ protected:
 
     void apply_theme_defaults(const Theme& theme) override {
         LayerContainer::apply_theme_defaults(theme);
-        configure_all_styles([&theme](Style& style) {
-            style.padding({8.0f});
-            style.background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
-            style.border_radius(theme.controls.rounding);
-            style.border_thickness(1.0f);
-            style.border_color(theme.border_color);
-        });
+        style().padding({8.0f});
+        style().background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
+        style().border_radius(theme.controls.rounding);
+        style().border_thickness(1.0f);
+        style().border_color(theme.border_color);
     }
 };
 
@@ -86,11 +84,10 @@ public:
 
     void set_selected(bool selected) {
         m_selected = selected;
-        const auto& theme = surface().theme();
-        const auto background = selected ? theme.header_background_color : theme.transparent;
-        configure_all_styles([background](Style& style) { style.background_color(background); });
-        style(StyleType::HOVER).background_color(theme.controls.hover_color);
-        style(StyleType::ACTIVE).background_color(theme.controls.hover_color);
+        if (const auto* current_theme = theme()) {
+            const auto& background = selected ? current_theme->header_background_color : current_theme->transparent;
+            style().background_color(background);
+        }
     }
 
 protected:
@@ -100,13 +97,13 @@ protected:
 
     void apply_theme_defaults(const Theme& theme) override {
         MusiqButtonWidget::apply_theme_defaults(theme);
-        configure_all_styles([](Style& style) {
-            style.font_size(17.0f);
-            style.padding({8.0f, 12.0f, 8.0f, 12.0f});
-            style.border_thickness(0.0f);
-            style.border_radius(6.0f);
-        });
-        set_selected(m_selected);
+        const auto& background = m_selected ? theme.header_background_color : theme.transparent;
+        style().font_size(17.0f);
+        style().padding({8.0f, 12.0f, 8.0f, 12.0f});
+        style().border_thickness(0.0f);
+        style().border_radius(6.0f);
+        style().background_color(background);
+        set_highlight_color(theme.controls.hover_color);
     }
 
 private:

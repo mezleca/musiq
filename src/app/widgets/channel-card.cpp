@@ -15,7 +15,7 @@ public:
 protected:
     void apply_theme_defaults(const Theme& theme) override {
         MediaCoverWidget::apply_theme_defaults(theme);
-        configure_all_styles([this](Style& style) { style.border_radius(m_radius); });
+        style().border_radius(m_radius);
     }
 
 private:
@@ -30,9 +30,7 @@ ChannelCardWidget::ChannelCardWidget(const MusicItem& item, ThumbnailCache& thum
     set_input_mode(InputMode::Target);
     set_spacing(tile ? 8.0f : 12.0f);
     const bool can_open = m_links.supports(item.endpoint);
-    configure_all_styles([can_open](Style& style) {
-        style.padding({8.0f}).cursor(can_open ? ImGuiMouseCursor_Hand : ImGuiMouseCursor_NotAllowed);
-    });
+    style().padding({8.0f}).cursor(can_open ? ImGuiMouseCursor_Hand : ImGuiMouseCursor_NotAllowed);
     add<ChannelAvatarWidget>(thumbnails, tile ? 168.0f : 60.0f, item.thumbnails);
 
     auto& details = add<Container>("details", StackDirection::Vertical);

@@ -20,25 +20,40 @@ static constexpr float TrackHeight = 56.0f;
 static constexpr float TrackSpacing = 2.0f;
 static constexpr float PlaylistSpacing = 16.0f;
 
-class PlaylistControlWidget final : public MusiqIconButtonWidget {
+class playlistControlWidget final : public MusiqIconButtonWidget {
 public:
-    explicit PlaylistControlWidget(std::string icon) : MusiqIconButtonWidget(std::move(icon), 34.0f) {
+    explicit playlistControlWidget(std::string icon) : MusiqIconButtonWidget(std::move(icon), 34.0f) {
         set_size({px(44), px(34)});
+    }
+
+    void set_background(Color background) {
+        m_background = std::move(background);
     }
 
 protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
 
-        configure_all_styles([&theme](Style& style) {
-            style.background_color(theme.controls.background_color);
-            style.padding({10.0f, 5.0f});
-            style.border_radius(theme.controls.rounding);
-        });
-
-        style(StyleType::HOVER).background_color(theme.controls.hover_color);
-        style(StyleType::ACTIVE).background_color(theme.controls.active_color);
+        style().padding({10.0f, 5.0f});
+        style().border_radius(theme.controls.rounding);
     }
+
+    buttonBackground background_colors(const ComputedStyle&) const override {
+        const auto& controls = surface().theme().controls;
+        const Color normal = m_background.value_or(controls.background_color);
+        if (!enabled()) {
+            return {normal, std::nullopt};
+        }
+
+        const Color hover = m_background ? interpolate_color(normal, controls.hover_color, 0.35f) : controls.hover_color;
+        const Color pressed = m_background ? hover : controls.active_color;
+        const auto input = subtree_input_state();
+        const Color& background = input.active ? pressed : input.hovered ? hover : normal;
+        return {background, pressed};
+    }
+
+private:
+    std::optional<Color> m_background;
 };
 
 class playlistDescriptionToggle final : public musiqLinkText {
@@ -46,11 +61,12 @@ public:
     using musiqLinkText::musiqLinkText;
 
 protected:
-    void apply_theme_defaults(const Theme& theme) override {
-        musiqLinkText::apply_theme_defaults(theme);
-
-        style(StyleType::HOVER).color(theme.accent_color);
-        style(StyleType::ACTIVE).color(theme.accent_color);
+    void input_state_changed() override {
+        musiqLinkText::input_state_changed();
+        if (const auto* current_theme = theme()) {
+            const auto input = input_state();
+            style().color(input.hovered || input.active ? current_theme->accent_color : current_theme->text_color);
+        }
     }
 };
 
@@ -63,7 +79,7 @@ public:
 
         m_text = &add<MusiqText>("", FontWeight::Regular, FontSize);
         m_text->set_wrap_available();
-        m_text->configure_all_styles([](Style& style) { style.overflow(Overflow::Clip); });
+        m_text->style().overflow(Overflow::Clip);
 
         m_more = &add<playlistDescriptionToggle>("More");
         m_more->set_visible(false);
@@ -125,7 +141,7 @@ PlaylistOverlay::PlaylistOverlay(
     header.set_size({grow(), fit()});
     header.set_spacing(20.0f);
     header.set_content_alignment(Anchor::TopLeft);
-    header.configure_all_styles([](Style& style) { style.padding({20.0f, 8.0f, 20.0f, 0.0f}); });
+    header.style().padding({20.0f, 8.0f, 20.0f, 0.0f});
     m_cover = &header.add<MediaCoverWidget>(m_thumbnails, 208.0f, m_item.thumbnails, true);
 
     auto& details = header.add<Container>("info", StackDirection::Vertical);
@@ -152,11 +168,11 @@ PlaylistOverlay::PlaylistOverlay(
     m_controls = &controls;
     controls.set_size({grow(), fit()});
     controls.set_spacing(8.0f);
-    controls.configure_all_styles([](Style& style) { style.padding({0.0f, 8.0f, 0.0f, 5.0f}); });
+    controls.style().padding({0.0f, 8.0f, 0.0f, 5.0f});
     controls.set_enabled(false);
     controls.set_opacity(0.0f, {0.0f});
 
-    m_play = &controls.add<PlaylistControlWidget>("icons/play.svg");
+    m_play = &controls.add<playlistControlWidget>("icons/play.svg");
     m_play->set_enabled(false);
     m_play->on_click([this] {
         if (m_playback.queue().matches_prefix(m_browser.playlist().tracks, m_item.endpoint.browse_id)) {
@@ -166,7 +182,7 @@ PlaylistOverlay::PlaylistOverlay(
         }
     });
 
-    m_edit = &controls.add<PlaylistControlWidget>("icons/edit.svg");
+    m_edit = &controls.add<playlistControlWidget>("icons/edit.svg");
     m_edit->set_visible(false);
     m_edit->on_click([this, edit_playlist = std::move(edit_playlist)] {
         if (edit_playlist) edit_playlist(m_browser.playlist());
@@ -220,7 +236,7 @@ PlaylistOverlay::PlaylistOverlay(
     m_recommended_section->set_spacing(12.0f);
 
     auto& recommended_title = m_recommended_section->add<MusiqText>("Recommended", FontWeight::Semibold);
-    recommended_title.configure_all_styles([](Style& style) { style.padding({8.0f, 0.0f}); });
+    recommended_title.style().padding({8.0f, 0.0f});
 
     m_recommended_status = &m_recommended_section->add<MusiqText>("");
     m_recommended_tracks = &m_recommended_section->add<TrackList>(links);
@@ -356,15 +372,7 @@ void PlaylistOverlay::reveal_track(const MusicItem& track, ScrollBehavior behavi
 }
 
 void PlaylistOverlay::draw_children() {
-    const auto play_background = gradient_color();
-    if (m_play->style().background_color().value != play_background) {
-        const auto& controls = surface().theme().controls;
-        m_play->style().background_color(play_background);
-        m_play->style(StyleType::FOCUS).background_color(play_background);
-        const auto hover = interpolate_color(play_background, controls.hover_color, 0.35f);
-        m_play->style(StyleType::HOVER).background_color(hover);
-        m_play->style(StyleType::ACTIVE).background_color(hover);
-    }
+    m_play->set_background(gradient_color());
 
     Container::draw_children();
 
@@ -449,13 +457,9 @@ void PlaylistOverlay::refresh_track_count() {
 
 void PlaylistOverlay::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
-    configure_all_styles([](Style& style) { style.padding({12.0f, 0.0f}); });
+    style().padding({12.0f, 0.0f});
 
-    m_cover->configure_all_styles([](Style& style) {
-        style.box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
-    });
+    m_cover->style().box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
 
-    m_recommended_section->configure_all_styles([](Style& style) {
-        style.margin({0.0f, 20.0f, 0.0f, 24.0f}).padding({12.0f, 0.0f, 12.0f, 10.0f});
-    });
+    m_recommended_section->style().margin({0.0f, 20.0f, 0.0f, 24.0f}).padding({12.0f, 0.0f, 12.0f, 10.0f});
 }

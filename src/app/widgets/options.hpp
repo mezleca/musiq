@@ -29,7 +29,7 @@ protected:
 
 private:
     explicit OptionsWidget(std::string id);
-    void apply_selection();
+    void paint_surface(const ui::PaintContext& context) const override;
 
     ui::ImageWidget* m_icon = nullptr;
     MediaCoverWidget* m_cover = nullptr;

@@ -8,7 +8,7 @@ static constexpr auto QUERY_MSG = "Type a query then press enter.";
 
 SearchOverlay::SearchOverlay(std::string query, ThumbnailCache& thumbnails, CatalogActions actions)
     : CatalogResultsWidget("search-" + query, thumbnails, actions), m_query(std::move(query)) {
-    m_header->configure_all_styles([](ui::Style& style) { style.padding_top(8.0f); });
+    m_header->style().padding_top(8.0f);
 }
 
 void SearchOverlay::load(CatalogBrowser& browser, bool reload) {

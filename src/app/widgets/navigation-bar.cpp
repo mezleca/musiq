@@ -24,7 +24,7 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         Container::apply_theme_defaults(theme);
 
-        configure_all_styles([&theme](Style& style) { MusiqTheme::style_navigation_control(style, theme); });
+        MusiqTheme::style_navigation_control(style(), theme);
     }
 };
 
@@ -64,7 +64,7 @@ void NavigationGradient::on_update(float) {
          {1.0f, rgba(color.x, color.y, color.z, 0.0f)}},
         {0.0f, 0.0f}, {0.0f, 1.0f}
     );
-    configure_all_styles([&background](Style& style) { style.background_color(background); });
+    style().background_color(background);
 }
 
 NavigationBar::NavigationBar(NavigationGradient& gradient, NavigationBarActions actions)
@@ -72,7 +72,7 @@ NavigationBar::NavigationBar(NavigationGradient& gradient, NavigationBarActions 
     set_size({grow(), px(NavigationHeight)});
     set_content_alignment(Anchor::CenterLeft);
     set_spacing(8.0f);
-    configure_all_styles([](Style& style) { style.padding({16.0f, 8.0f}).blur(15.0f); });
+    style().padding({16.0f, 8.0f}).blur(15.0f);
 
     on_event([](UiEvent& event) {
         if (event.type != EventType::Scroll && ui::contains(EventMask::Pointer, event_mask(event.type))) {
@@ -144,6 +144,6 @@ void NavigationBar::update_scroll(const Scroll& scroll, const NavigationScrollSt
     const auto channels = color.rgba();
     const auto background = interpolate_color(rgba(channels.x, channels.y, channels.z, 0.0f), color, background_progress);
     if (style().background_color().value != background) {
-        configure_all_styles([&background](Style& style) { style.background_color(background); });
+        style().background_color(background);
     }
 }

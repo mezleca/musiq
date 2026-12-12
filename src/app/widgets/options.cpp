@@ -43,7 +43,7 @@ OptionsWidget::OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnai
     auto& details = add<Container>("details", StackDirection::Vertical);
     details.set_size({grow(), fit()});
     details.set_spacing(2.0f);
-    details.configure_all_styles([](Style& style) { style.padding_right(32.0f); });
+    details.style().padding_right(32.0f);
     m_title = &add_label(details, "", 17.0f);
     m_creator = &details.add<mediaBylineWidget>(links);
     set_playlist(playlist);
@@ -58,37 +58,43 @@ void OptionsWidget::set_playlist(const MusicItem& playlist) {
 
 void OptionsWidget::set_selected(bool selected) {
     m_selected = selected;
-    apply_selection();
 
     if (m_title) {
         m_title->set_accented(selected);
     }
 }
 
-void OptionsWidget::apply_selection() {
-    const auto& theme = surface().theme();
-    const auto background = m_selected ? theme.header_background_color : theme.transparent;
-    style(StyleType::DEFAULT).background_color(background);
-    style(StyleType::FOCUS).background_color(background);
+void OptionsWidget::paint_surface(const PaintContext& context) const {
+    const auto* current_theme = theme();
+    if (current_theme == nullptr) {
+        Widget::paint_surface(context);
+        return;
+    }
+
+    const auto input = subtree_input_state();
+    const Color* background = &context.style.background_color().value;
+    if (enabled() && input.active) {
+        background = &current_theme->controls.active_color;
+    } else if (enabled() && input.hovered) {
+        background = &current_theme->controls.hover_color;
+    } else if (m_selected) {
+        background = &current_theme->header_background_color;
+    }
+    context.painter.frame_surface(context.rect, context.style, *background);
 }
 
 void OptionsWidget::apply_theme_defaults(const Theme& theme) {
     Widget::apply_theme_defaults(theme);
 
-    configure_all_styles([this, &theme](Style& style) {
-        style.padding({8.0f, 4.0f, 8.0f, 4.0f});
-        style.border_thickness(0.0f);
-        style.border_radius(theme.controls.rounding);
-        style.background_color(m_selected ? theme.header_background_color : theme.transparent);
-        style.cursor(ImGuiMouseCursor_Hand);
-    });
-
-    style(StyleType::HOVER).background_color(theme.controls.hover_color);
-    style(StyleType::ACTIVE).background_color(theme.controls.active_color);
+    style().padding({8.0f, 4.0f, 8.0f, 4.0f});
+    style().border_thickness(0.0f);
+    style().border_radius(theme.controls.rounding);
+    style().background_color(theme.transparent);
+    style().cursor(ImGuiMouseCursor_Hand);
 
     if (!m_icon_path.empty()) {
         auto& textures = surface().runtime().textures();
         m_icon->set_texture(textures.acquire(m_icon_path, utils::path::from_resources(m_icon_path)));
-        m_icon->configure_all_styles([&theme](Style& style) { style.color(theme.text_color); });
+        m_icon->style().color(theme.text_color);
     }
 }

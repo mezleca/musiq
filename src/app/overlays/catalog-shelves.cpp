@@ -101,7 +101,7 @@ static Container& add_section(Container& rows, const MusicShelf& shelf) {
     section.set_spacing(10.0f);
 
     if (!shelf.title.empty()) {
-        section.configure_all_styles([](Style& style) { style.padding_bottom(8.0f); });
+        section.style().padding_bottom(8.0f);
         section.add<MusiqText>(shelf.title, FontWeight::Bold, 22.0f);
     }
 
@@ -158,7 +158,7 @@ void CatalogShelves::append(const std::shared_ptr<const MusicPage>& page, std::s
         }
 
         if (layout == CatalogCardLayout::Tile) {
-            section.configure_all_styles([](Style& style) { style.padding_bottom(8.0f); });
+            section.style().padding_bottom(8.0f);
             section.add<CatalogTilesWidget>(page, shelf_index, first, end - first, m_thumbnails, m_actions);
         } else if (layout == CatalogCardLayout::Channel) {
             for (auto index = first; index < end; ++index) {

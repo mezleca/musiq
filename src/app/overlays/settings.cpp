@@ -29,12 +29,10 @@ public:
 protected:
     void apply_theme_defaults(const Theme& theme) override {
         Container::apply_theme_defaults(theme);
-        configure_all_styles([&theme](Style& style) {
-            style.padding({12.0f});
-            style.background_color(theme.background_secondary_color);
-            style.border_radius(theme.controls.rounding);
-            style.border_thickness(0.0f);
-        });
+        style().padding({12.0f});
+        style().background_color(theme.background_secondary_color);
+        style().border_radius(theme.controls.rounding);
+        style().border_thickness(0.0f);
     }
 };
 
@@ -340,8 +338,6 @@ bool SettingsOverlay::save_accent_color(int color) {
 void SettingsOverlay::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
-    configure_all_styles([](Style& style) {
-        style.padding({12.0f, 16.0f});
-        style.border_radius(0.0f);
-    });
+    style().padding({12.0f, 16.0f});
+    style().border_radius(0.0f);
 }

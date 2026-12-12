@@ -29,13 +29,11 @@ ChannelPickerOverlay::ChannelPickerOverlay(Node& anchor, std::function<void(std:
 void ChannelPickerOverlay::apply_theme_defaults(const Theme& theme) {
     LayerContainer::apply_theme_defaults(theme);
 
-    configure_all_styles([&theme](Style& style) {
-        style.padding({12.0f});
-        style.background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
-        style.border(BorderEdge{.size = 1.0f, .type = BorderType::Solid});
-        style.border_radius(theme.metrics.popup_rounding);
-        style.border_color(theme.border_color);
-    });
+    style().padding({12.0f});
+    style().background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
+    style().border(BorderEdge{.size = 1.0f, .type = BorderType::Solid});
+    style().border_radius(theme.metrics.popup_rounding);
+    style().border_color(theme.border_color);
 }
 
 void ChannelPickerOverlay::show(const std::vector<MusicIdentity>& identities, bool failed) {

@@ -48,9 +48,7 @@ void MediaCoverWidget::apply_theme_defaults(const Theme& theme) {
     ImageWidget::apply_theme_defaults(theme);
     m_placeholder = MusiqTheme::cover_placeholder_gradient(theme);
 
-    configure_all_styles([&theme](Style& style) {
-        style.color(rgba(255, 255, 255, 255)).border_radius(theme.controls.rounding);
-    });
+    style().color(rgba(255, 255, 255, 255)).border_radius(theme.controls.rounding);
 }
 
 void MediaCoverWidget::set_texture(TextureHandle texture) {

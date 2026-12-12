@@ -17,49 +17,56 @@ public:
     explicit channelTabButton(std::string title) : MusiqButtonWidget(std::move(title)) {}
 
     void update_selection(bool selected) {
-        configure_all_styles([selected](Style& style) {
-            style.variables().set("selected_line", FloatValue{selected ? 1.0f : 0.0f, Transition});
-        });
+        if (m_selected == selected) {
+            return;
+        }
+
+        m_selected = selected;
+        animator().animate().to(m_selection_progress, selected ? 1.0f : 0.0f, {Transition});
     }
 
 private:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqButtonWidget::apply_theme_defaults(theme);
-        configure_all_styles([&theme](Style& style) {
-            style.background_color(theme.transparent)
-                .border_thickness(0.0f)
-                .font_size(17.0f)
-                .color(theme.text_secondary_color, Transition)
-                .padding({8.0f, 6.0f});
-            style.variables().set("line_width", FloatValue{0.0f, Transition});
-            style.variables().set("line_alpha", FloatValue{0.0f, Transition});
-            style.variables().set("selected_line", FloatValue{0.0f, Transition});
-        });
+        set_highlight_color(std::nullopt);
+        style()
+            .background_color(theme.transparent)
+            .border_thickness(0.0f)
+            .font_size(17.0f)
+            .color(theme.text_secondary_color)
+            .padding({8.0f, 6.0f});
+    }
 
-        for (const auto state : {StyleType::HOVER, StyleType::ACTIVE}) {
-            auto& variables = style(state).variables();
-            variables.set("line_width", FloatValue{1.0f, Transition});
-            variables.set("line_alpha", FloatValue{0.4f, Transition});
+    void input_state_changed() override {
+        MusiqButtonWidget::input_state_changed();
+        update_highlight();
+    }
+
+    void disabled_changed() override {
+        MusiqButtonWidget::disabled_changed();
+        update_highlight();
+    }
+
+    void update_highlight() {
+        const auto input = subtree_input_state();
+        const bool highlighted = enabled() && (input.hovered || input.active);
+        if (m_highlighted == highlighted) {
+            return;
         }
+
+        m_highlighted = highlighted;
+        animator().animate().to(m_highlight_progress, highlighted ? 1.0f : 0.0f, {Transition});
     }
 
     void draw_after() override {
         MusiqButtonWidget::draw_after();
-        const auto& variables = computed_style().variables();
-        const auto* width = variables.get<FloatValue>("line_width");
-        const auto* alpha = variables.get<FloatValue>("line_alpha");
-        const auto* selected = variables.get<FloatValue>("selected_line");
-        if (!width || !alpha || !selected) {
-            return;
-        }
-
-        const float opacity = std::max(alpha->value, selected->value);
+        const float opacity = std::max(0.4f * m_highlight_progress, m_selection_progress);
         if (opacity <= 0.0f) {
             return;
         }
 
         const auto rect = layout().visual_rect();
-        const float progress = std::max(width->value, selected->value);
+        const float progress = std::max(m_highlight_progress, m_selection_progress);
         const float eased_width = progress * progress * (3.0f - 2.0f * progress);
         const float half_width = rect.size().x * eased_width * 0.5f;
         const float center = (rect.min.x + rect.max.x) * 0.5f;
@@ -72,6 +79,10 @@ private:
     }
 
     static constexpr float Transition = 0.3f;
+    float m_highlight_progress = 0.0f;
+    float m_selection_progress = 0.0f;
+    bool m_highlighted = false;
+    bool m_selected = false;
 };
 
 ChannelCatalogOverlay::ChannelCatalogOverlay(MusicBrowseRequest request, ThumbnailCache& thumbnails, CatalogActions actions)
@@ -83,7 +94,7 @@ ChannelCatalogOverlay::ChannelCatalogOverlay(MusicBrowseRequest request, Thumbna
     m_channel_header = &m_header_content->add<Container>("channel-details", StackDirection::Horizontal);
     m_channel_header->set_size({grow(), fit()});
     m_channel_header->set_spacing(20.0f);
-    m_channel_header->configure_all_styles([](Style& style) { style.padding_top(20.0f); });
+    m_channel_header->style().padding_top(20.0f);
     m_channel_cover = &m_channel_header->add<MediaCoverWidget>(m_thumbnails, 208.0f);
 
     auto& details = m_channel_header->add<Container>("metadata", StackDirection::Vertical);
@@ -214,7 +225,5 @@ void ChannelCatalogOverlay::show_channel(CatalogBrowser& browser) {
 void ChannelCatalogOverlay::apply_theme_defaults(const Theme& theme) {
     CatalogResultsWidget::apply_theme_defaults(theme);
 
-    m_channel_cover->configure_all_styles([](Style& style) {
-        style.box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
-    });
+    m_channel_cover->style().box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
 }

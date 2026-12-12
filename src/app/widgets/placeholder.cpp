@@ -30,7 +30,5 @@ void PlaceholderCover::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
     const auto background = MusiqTheme::cover_placeholder_gradient(theme);
-    configure_all_styles([&theme, &background](Style& style) {
-        style.background_color(background).border_radius(theme.controls.rounding);
-    });
+    style().background_color(background).border_radius(theme.controls.rounding);
 }

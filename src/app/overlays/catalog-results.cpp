@@ -93,5 +93,5 @@ void CatalogResultsWidget::show(CatalogRows& rows, const CatalogPageState& state
 
 void CatalogResultsWidget::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
-    configure_all_styles([this](Style& style) { style.padding({m_inset, 0.0f}); });
+    style().padding({m_inset, 0.0f});
 }

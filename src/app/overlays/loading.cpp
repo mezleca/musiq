@@ -23,5 +23,5 @@ void LoadingOverlay::show(std::string status) {
 
 void LoadingOverlay::apply_theme_defaults(const Theme& theme) {
     LayerContainer::apply_theme_defaults(theme);
-    configure_all_styles([](Style& style) { style.background_color(rgba(0.0f, 0.0f, 0.0f, 0.45f)); });
+    style().background_color(rgba(0.0f, 0.0f, 0.0f, 0.45f));
 }

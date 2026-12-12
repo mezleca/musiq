@@ -15,15 +15,13 @@ MusiqButtonWidget::MusiqButtonWidget(std::string text, LayoutSize size) : Button
 
 void MusiqButtonWidget::apply_theme_defaults(const Theme& theme) {
     ButtonWidget::apply_theme_defaults(theme);
-    configure_all_styles([](Style& style) { style.font_size(15.0f); });
+    style().font_size(15.0f);
 }
 
 void MusiqDangerButtonWidget::apply_theme_defaults(const Theme& theme) {
     MusiqButtonWidget::apply_theme_defaults(theme);
-    style(StyleType::DEFAULT).background_color(theme.accent_color).color(rgb(255, 255, 255));
-    style(StyleType::FOCUS).background_color(theme.accent_color).color(rgb(255, 255, 255));
-    style(StyleType::HOVER).background_color(theme.accent_hover_color).color(rgb(255, 255, 255));
-    style(StyleType::ACTIVE).background_color(theme.accent_hover_color).color(rgb(255, 255, 255));
+    style().background_color(theme.accent_color).color(rgb(255, 255, 255));
+    set_highlight_color(theme.accent_hover_color);
 }
 
 MusiqIconButtonWidget::MusiqIconButtonWidget(std::string icon_path, float size, float icon_size)
@@ -39,16 +37,12 @@ void MusiqIconButtonWidget::apply_theme_defaults(const Theme& theme) {
     MusiqButtonWidget::apply_theme_defaults(theme);
 
     const auto background = m_selected ? theme.controls.hover_color : theme.transparent;
-    configure_all_styles([&theme, &background](Style& style) {
-        style.padding({}).background_color(background).color(theme.text_color).border_thickness(0.0f).border_radius(8.0f);
-    });
+    style().padding({}).background_color(background).color(theme.text_color).border_thickness(0.0f).border_radius(8.0f);
 
     const auto hover = m_selected ? theme.transparent : theme.controls.hover_color;
-    style(StyleType::HOVER).background_color(hover);
-    style(StyleType::ACTIVE).background_color(hover);
-    load_icon();
+    set_highlight_color(hover);
 
-    style(StyleType::DISABLED).color(theme.text_secondary_color);
+    load_icon();
 }
 
 void MusiqIconButtonWidget::set_selected(bool value) {
@@ -84,17 +78,29 @@ void MusiqIconButtonWidget::load_icon() {
 
 void MusiqAccentIconButtonWidget::apply_theme_defaults(const Theme& theme) {
     MusiqIconButtonWidget::apply_theme_defaults(theme);
-    configure_all_styles([&theme](Style& style) { style.background_color(theme.transparent); });
+    style().background_color(theme.transparent);
+    set_highlight_color(std::nullopt);
 
-    const auto normal = selected() ? theme.accent_color : theme.text_color;
-    icon().configure_all_styles([&normal](Style& style) { style.color(normal); });
-    icon().style(StyleType::HOVER).color(theme.accent_color);
-    icon().style(StyleType::ACTIVE).color(theme.accent_color);
+    update_icon_color(theme);
 }
 
 void MusiqAccentIconButtonWidget::input_state_changed() {
     MusiqIconButtonWidget::input_state_changed();
+    if (const auto* current_theme = theme()) {
+        update_icon_color(*current_theme);
+    }
+}
 
+void MusiqAccentIconButtonWidget::disabled_changed() {
+    MusiqIconButtonWidget::disabled_changed();
+    if (const auto* current_theme = theme()) {
+        update_icon_color(*current_theme);
+    }
+}
+
+void MusiqAccentIconButtonWidget::update_icon_color(const Theme& theme) {
     const auto state = input_state();
-    icon().set_interaction_style(state.hovered, state.active, state.focused);
+    const bool accented = selected() || (enabled() && (state.hovered || state.active));
+    const auto& color = accented ? theme.accent_color : theme.text_color;
+    icon().style().color(color);
 }

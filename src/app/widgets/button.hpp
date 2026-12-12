@@ -49,4 +49,8 @@ public:
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
     void input_state_changed() override;
+    void disabled_changed() override;
+
+private:
+    void update_icon_color(const ui::Theme& theme);
 };

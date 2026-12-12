@@ -17,13 +17,9 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqButtonWidget::apply_theme_defaults(theme);
 
-        configure_all_styles([&theme](Style& style) {
-            style.background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
-            style.border_color(theme.border_color);
-        });
-        for (const auto type : {StyleType::HOVER, StyleType::ACTIVE}) {
-            style(type).background_color(MusiqTheme::navigation_control_background(theme.accent_color));
-        }
+        style().background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
+        style().border_color(theme.border_color);
+        set_highlight_color(MusiqTheme::navigation_control_background(theme.accent_color));
     }
 };
 
@@ -33,7 +29,7 @@ public:
         set_size({fit(), fit()});
         set_content_alignment(Anchor::Center);
         set_visible(false);
-        configure_all_styles([](Style& style) { style.cursor(ImGuiMouseCursor_Hand); });
+        style().cursor(ImGuiMouseCursor_Hand);
 
         m_avatar = &add<ImageWidget>();
         m_avatar->set_size({px(40), px(40)});
@@ -48,7 +44,7 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         Widget::apply_theme_defaults(theme);
         const auto background = MusiqTheme::cover_placeholder_gradient(theme);
-        m_avatar->configure_all_styles([&background](Style& style) { style.background_color(background).border_radius(20.0f); });
+        m_avatar->style().background_color(background).border_radius(20.0f);
     }
 
 private:

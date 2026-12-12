@@ -14,6 +14,7 @@ class MediaCoverWidget;
 class MusiqText;
 class mediaBylineWidget;
 class MusiqIconButtonWidget;
+class playlistControlWidget;
 class SpinnerWidget;
 class playlistDescriptionWidget;
 
@@ -70,7 +71,7 @@ private:
     playlistDescriptionWidget* m_description;
     MusiqText* m_status;
     SpinnerWidget* m_loading;
-    MusiqIconButtonWidget* m_play;
+    playlistControlWidget* m_play;
     MusiqIconButtonWidget* m_edit;
     TrackList* m_tracks;
     ui::Container* m_recommended_section;

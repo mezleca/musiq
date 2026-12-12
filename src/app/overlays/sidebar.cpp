@@ -38,7 +38,7 @@ SideBarOverlay::SideBarOverlay(
 
     auto& label = header.add<MusiqText>("Playlists", FontWeight::Bold);
     label.set_size({grow(), fit()});
-    label.configure_all_styles([](Style& style) { style.margin_left(8.0f); });
+    label.style().margin_left(8.0f);
 
     auto& create = header.add<MusiqAccentIconButtonWidget>("icons/plus.svg", 28.0f);
     create.set_tooltip("Create playlist");
@@ -49,7 +49,7 @@ SideBarOverlay::SideBarOverlay(
     m_playlists->set_scrollable(true);
     m_playlists->set_spacing(4.0f);
     // hide the bar while keeping wheel scrolling
-    m_playlists->configure_all_styles([](Style& style) { style.scrollbar_size(0.0f); });
+    m_playlists->style().scrollbar_size(0.0f);
 
     attach_context_menu(*m_playlists, std::move(open_playlist_menu));
 }
@@ -57,17 +57,13 @@ SideBarOverlay::SideBarOverlay(
 void SideBarOverlay::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
-    configure_all_styles([&theme](Style& style) {
-        style.padding({8.0f, 12.0f, 8.0f, 12.0f});
-        style.border_right(1.0f);
-        style.border_radius(0.0f);
-        style.border_color(theme.border_color);
-        style.background_color(theme.background_color);
-    });
+    style().padding({8.0f, 12.0f, 8.0f, 12.0f});
+    style().border_right(1.0f);
+    style().border_radius(0.0f);
+    style().border_color(theme.border_color);
+    style().background_color(theme.background_color);
 
-    m_options->configure_all_styles([&theme](Style& style) {
-        style.padding_bottom(16.0f).border_bottom(1.0f).border_radius(0.0f).border_color(theme.border_color);
-    });
+    m_options->style().padding_bottom(16.0f).border_bottom(1.0f).border_radius(0.0f).border_color(theme.border_color);
 }
 
 void SideBarOverlay::on_draw_end() {

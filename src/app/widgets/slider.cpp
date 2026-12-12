@@ -16,13 +16,12 @@ void MusiqSliderWidget::apply_theme_defaults(const Theme& theme) {
     m_track = theme.border_color;
     m_active = theme.accent_color;
 
-    configure_all_styles([&theme](Style& style) {
-        style.background_color(theme.transparent)
-            .color(theme.text_color)
-            .padding({})
-            .border_thickness(0.0f)
-            .cursor(ImGuiMouseCursor_Hand);
-    });
+    style()
+        .background_color(theme.transparent)
+        .color(theme.text_color)
+        .padding({})
+        .border_thickness(0.0f)
+        .cursor(ImGuiMouseCursor_Hand);
 }
 
 void MusiqSliderWidget::set_range(double minimum, double maximum) {

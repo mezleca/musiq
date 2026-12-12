@@ -68,15 +68,12 @@ MediaCardWidget::MediaCardWidget(
 void MediaCardWidget::apply_theme_defaults(const Theme& theme) {
     MusiqButtonWidget::apply_theme_defaults(theme);
 
-    configure_all_styles([this, &theme](Style& style) {
-        style.padding(BoxInsets{8.0f, m_numbered ? 6.0f : 8.0f})
-            .background_color(theme.transparent)
-            .border_radius(theme.controls.rounding)
-            .border_thickness(0.0f);
-    });
-
-    style(StyleType::HOVER).background_color(theme.controls.hover_color);
-    style(StyleType::ACTIVE).background_color(theme.controls.hover_color);
+    style()
+        .padding(BoxInsets{8.0f, m_numbered ? 6.0f : 8.0f})
+        .background_color(theme.transparent)
+        .border_radius(theme.controls.rounding)
+        .border_thickness(0.0f);
+    set_highlight_color(theme.controls.hover_color);
 }
 
 void MediaCardWidget::set_selected(bool selected) {
@@ -90,7 +87,8 @@ public:
 protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
-        configure_all_styles([&theme](Style& style) { style.padding({}).background_color(theme.transparent); });
+        style().padding({}).background_color(theme.transparent);
+        set_highlight_color(std::nullopt);
     }
 };
 
@@ -147,13 +145,12 @@ protected:
 
     void apply_theme_defaults(const Theme& theme) override {
         Container::apply_theme_defaults(theme);
-        configure_all_styles([&theme](Style& style) {
-            style.padding({6.0f})
-                .border_radius(theme.controls.rounding)
-                .background_color(gradient(
-                    GradientType::Linear, {{0.0f, rgba(0, 0, 0, 0)}, {1.0f, rgba(0, 0, 0, 89)}}, {0.0f, 0.0f}, {1.0f, 0.0f}
-                ));
-        });
+        style()
+            .padding({6.0f})
+            .border_radius(theme.controls.rounding)
+            .background_color(
+                gradient(GradientType::Linear, {{0.0f, rgba(0, 0, 0, 0)}, {1.0f, rgba(0, 0, 0, 89)}}, {0.0f, 0.0f}, {1.0f, 0.0f})
+            );
     }
 
 private:
@@ -202,8 +199,7 @@ CatalogTileWidget::CatalogTileWidget(
 
 void CatalogTileWidget::apply_theme_defaults(const Theme& theme) {
     MusiqButtonWidget::apply_theme_defaults(theme);
+    set_highlight_color(std::nullopt);
 
-    configure_all_styles([&theme](Style& style) {
-        style.padding({}).background_color(theme.transparent).border_thickness(0.0f);
-    });
+    style().padding({}).background_color(theme.transparent).border_thickness(0.0f);
 }

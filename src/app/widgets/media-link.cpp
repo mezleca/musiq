@@ -4,6 +4,7 @@
 #include "../../utils/media.hpp"
 #include "../../youtube/schema/common.hpp"
 
+#include <arbor/style/theme.hpp>
 #include <utility>
 
 using namespace ui;
@@ -17,11 +18,12 @@ public:
     }
 
 protected:
-    void apply_theme_defaults(const Theme& theme) override {
-        musiqLinkText::apply_theme_defaults(theme);
-
-        style(StyleType::HOVER).color(theme.text_secondary_color);
-        style(StyleType::ACTIVE).color(theme.text_secondary_color);
+    void input_state_changed() override {
+        musiqLinkText::input_state_changed();
+        if (const auto* current_theme = theme()) {
+            const auto input = input_state();
+            style().color(input.hovered || input.active ? current_theme->text_secondary_color : current_theme->text_color);
+        }
     }
 
     void event(UiEvent& event) override {
@@ -43,7 +45,7 @@ private:
 
 mediaBylineWidget::mediaBylineWidget(MediaLinkHandler& links) : Container("artist", StackDirection::Horizontal), m_links(links) {
     set_size({grow(), fit()});
-    configure_all_styles([](Style& style) { style.overflow(Overflow::Clip); });
+    style().overflow(Overflow::Clip);
 }
 
 void mediaBylineWidget::set_item(const MusicItem& item, std::string label) {

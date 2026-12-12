@@ -17,15 +17,6 @@
 
 using namespace ui;
 
-class PlaylistEditorInput final : public TextInputWidget {
-protected:
-    void apply_theme_defaults(const Theme& theme) override {
-        TextInputWidget::apply_theme_defaults(theme);
-
-        frame().style(StyleType::HOVER).border_color(theme.accent_color, {0.25f, easing::out_quad});
-    }
-};
-
 class CoverPickerWidget final : public MediaCoverWidget {
 public:
     explicit CoverPickerWidget(ThumbnailCache& thumbnails) : MediaCoverWidget(thumbnails, 160.0f) {
@@ -56,12 +47,8 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         MediaCoverWidget::apply_theme_defaults(theme);
 
-        configure_all_styles([&theme](Style& style) {
-            style.border_radius(theme.controls.rounding).cursor(ImGuiMouseCursor_Hand);
-            style.box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
-        });
-
-        style(StyleType::DISABLED).cursor(ImGuiMouseCursor_Arrow);
+        style().border_radius(theme.controls.rounding).cursor(ImGuiMouseCursor_Hand);
+        style().box_shadow({.offset = {0.0f, 6.0f}, .blur = 24.0f, .color = rgba(0.0f, 0.0f, 0.0f, 0.45f)});
 
         auto& textures = surface().runtime().textures();
         m_placeholder->set_texture(textures.acquire("icons/image-plus.svg", utils::path::from_resources("icons/image-plus.svg")));
@@ -101,13 +88,13 @@ PlaylistEditorOverlay::PlaylistEditorOverlay(ThumbnailCache& thumbnails, Save sa
     details.set_size({grow(), fit()});
     details.set_spacing(16.0f);
 
-    m_title = &details.add<PlaylistEditorInput>();
+    m_title = &details.add<TextInputWidget>();
     m_title->set_id("playlist-title");
     m_title->set_hint("Playlist name");
     m_title->set_size({grow(), fit()});
     m_title->on_change([this] { refresh_save_button(); });
 
-    m_description = &details.add<PlaylistEditorInput>();
+    m_description = &details.add<TextInputWidget>();
     m_description->set_id("playlist-description");
     m_description->set_hint("Description");
     m_description->set_multiline();

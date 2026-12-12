@@ -29,17 +29,13 @@ void ModalOverlay::event(UiEvent& event) {
 void ModalOverlay::apply_theme_defaults(const Theme& theme) {
     LayerContainer::apply_theme_defaults(theme);
 
-    configure_all_styles([&theme](Style& style) {
-        style.background_color(rgba(0.0f, 0.0f, 0.0f, 0.6f));
-        style.border(BorderEdge{.size = 1.0f, .type = BorderType::Solid});
-        style.border_color(theme.border_color);
-    });
+    style().background_color(rgba(0.0f, 0.0f, 0.0f, 0.6f));
+    style().border(BorderEdge{.size = 1.0f, .type = BorderType::Solid});
+    style().border_color(theme.border_color);
 
-    m_content->configure_all_styles([&theme](Style& style) {
-        style.padding({22.0f});
-        style.background_color(theme.background_secondary_color);
-        style.border_radius(theme.metrics.popup_rounding);
-        style.border(BorderEdge{.size = 1.0f, .type = BorderType::Solid});
-        style.border_color(theme.border_color);
-    });
+    m_content->style().padding({22.0f});
+    m_content->style().background_color(theme.background_secondary_color);
+    m_content->style().border_radius(theme.metrics.popup_rounding);
+    m_content->style().border(BorderEdge{.size = 1.0f, .type = BorderType::Solid});
+    m_content->style().border_color(theme.border_color);
 }

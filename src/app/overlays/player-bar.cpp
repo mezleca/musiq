@@ -34,12 +34,18 @@ QueueButtonWidget::QueueButtonWidget() : MusiqAccentIconButtonWidget("icons/queu
 
 void QueueButtonWidget::apply_theme_defaults(const Theme& theme) {
     MusiqAccentIconButtonWidget::apply_theme_defaults(theme);
-    configure_all_styles([&theme](Style& style) {
-        style.background_color(theme.background_secondary_color)
-            .border_radius(22.0f)
-            .border_thickness(1.0f)
-            .border_color(theme.border_color);
-    });
+    style()
+        .background_color(theme.background_secondary_color)
+        .border_radius(22.0f)
+        .border_thickness(1.0f)
+        .border_color(theme.border_color);
+}
+
+void QueueButtonWidget::draw_after() {
+    MusiqAccentIconButtonWidget::draw_after();
+
+    // block pointer input beneath the floating button without restricting keyboard focus
+    surface().input_router().register_blocker(*this, layout().visual_rect());
 }
 
 PlayerBarOverlay::PlayerBarOverlay(
@@ -210,11 +216,9 @@ void PlayerBarOverlay::refresh() {
 void PlayerBarOverlay::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
-    configure_all_styles([&theme](Style& style) {
-        style.background_color(theme.background_tertiary_color);
-        style.padding({20.0f, 12.0f, 20.0f, 12.0f});
-        style.border_top(1.0f);
-        style.border_radius(0.0f);
-        style.border_color(theme.border_color);
-    });
+    style().background_color(theme.background_tertiary_color);
+    style().padding({20.0f, 12.0f, 20.0f, 12.0f});
+    style().border_top(1.0f);
+    style().border_radius(0.0f);
+    style().border_color(theme.border_color);
 }

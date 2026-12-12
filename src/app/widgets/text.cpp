@@ -19,10 +19,10 @@ void MusiqText::set_accented(bool accented) {
 
 void MusiqText::apply_theme_defaults(const Theme& theme) {
     TextWidget::apply_theme_defaults(theme);
-    configure_all_styles([this](Style& style) { style.font_weight(m_weight).font_size(m_size + 1.0f); });
+    style().font_weight(m_weight).font_size(m_size + 1.0f);
 
     if (m_accented) {
-        configure_all_styles([&theme](Style& style) { style.color(theme.accent_color); });
+        style().color(theme.accent_color);
     }
 }
 
@@ -32,10 +32,10 @@ MusiqSecondaryText::MusiqSecondaryText(std::string text) : TextWidget(std::move(
 }
 
 void MusiqSecondaryText::apply_theme_defaults(const Theme& theme) {
-    configure_all_styles([&theme](Style& style) { style.color(theme.text_secondary_color).font_size(15.0f); });
+    style().color(theme.text_secondary_color).font_size(15.0f);
 }
 
 musiqLinkText::musiqLinkText(std::string text) : MusiqText(std::move(text)) {
     set_input_mode(InputMode::Target);
-    configure_all_styles([](Style& style) { style.cursor(ImGuiMouseCursor_Hand); });
+    style().cursor(ImGuiMouseCursor_Hand);
 }

@@ -14,9 +14,9 @@
 #include <string>
 #include <utility>
 
-class TrackLikeButton final : public MusiqIconButtonWidget {
+class trackLikeButton final : public MusiqIconButtonWidget {
 public:
-    TrackLikeButton(MediaCardWidget& card, MediaLinkHandler& links, const MusicItem& item)
+    trackLikeButton(MediaCardWidget& card, MediaLinkHandler& links, const MusicItem& item)
         : MusiqIconButtonWidget("icons/heart.svg", 30.0f, 18.0f), m_card(card), m_links(links),
           m_video_id(item.endpoint.video_id), m_liked(item.liked) {
         set_id("track-like");
@@ -28,19 +28,24 @@ protected:
     void apply_theme_defaults(const ui::Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
 
-        icon().style().color(theme.text_color, {0.1f});
-        icon().style(ui::StyleType::HOVER).color(theme.accent_color, {0.1f});
-        icon().style(ui::StyleType::ACTIVE).color(theme.accent_color, {0.1f});
+        m_tint.set(icon_tint_target(theme, m_card.subtree_input_state().hovered));
+        apply_icon_tint();
     }
 
-    void on_update(float) override {
+    void on_update(float dt) override {
         const bool shown = m_card.subtree_input_state().hovered;
-        const auto input = input_state();
-        icon().set_interaction_style(shown && input.hovered, shown && input.active);
-
         // reserve space for the heart
         set_opacity(shown ? 1.0f : 0.0f, {});
         set_input_mode(shown ? ui::InputMode::Target : ui::InputMode::None);
+
+        const auto* current_theme = theme();
+        if (current_theme == nullptr) {
+            return;
+        }
+
+        if (m_tint.tick({icon_tint_target(*current_theme, shown), 0.1f}, dt)) {
+            apply_icon_tint();
+        }
 
         if (shown) {
             set_icon(m_links.track_liked(m_video_id, m_liked) ? "icons/heart-fill.svg" : "icons/heart.svg");
@@ -55,10 +60,21 @@ protected:
     }
 
 private:
+    ui::Color icon_tint_target(const ui::Theme& theme, bool shown) const {
+        const auto input = input_state();
+        const bool highlighted = enabled() && shown && (input.hovered || input.active);
+        return highlighted ? theme.accent_color : theme.text_color;
+    }
+
+    void apply_icon_tint() {
+        icon().style().color(m_tint.value);
+    }
+
     MediaCardWidget& m_card;
     MediaLinkHandler& m_links;
     std::string m_video_id;
     bool m_liked;
+    ui::ColorValue m_tint;
 };
 
 TrackList::TrackList(MediaLinkHandler& links, std::string id) : VirtualLayout(std::move(id), 64.0f), m_links(links) {
@@ -73,19 +89,17 @@ TrackList::add_track(std::uint64_t key, const MusicItem& item, ThumbnailCache& t
 
     const bool has_like_button = !loading && is_playable(item);
     if (has_like_button) {
-        card.add<TrackLikeButton>(card, m_links, item);
+        card.add<trackLikeButton>(card, m_links, item);
     }
 
     if (!loading && !item.duration.empty()) {
         auto& duration = card.add<MusiqText>(item.duration, ui::FontWeight::Regular);
         duration.set_size({ui::fit(), ui::fit()});
         duration.set_alignment({1.0f, 0.5f});
-        duration.configure_all_styles([has_like_button](ui::Style& style) {
-            style.padding_right(8.0f);
-            if (has_like_button) {
-                style.padding_left(10.0f);
-            }
-        });
+        duration.style().padding_right(8.0f);
+        if (has_like_button) {
+            duration.style().padding_left(10.0f);
+        }
     }
 
     if (m_pending_lookup && !loading) {

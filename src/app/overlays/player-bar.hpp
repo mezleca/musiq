@@ -23,6 +23,9 @@ public:
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
+
+private:
+    void draw_after() override;
 };
 
 class PlayerBarOverlay final : public ui::Container {

@@ -20,11 +20,8 @@ public:
 protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
-        configure_all_styles([&theme](Style& style) {
-            style.background_color(theme.accent_color).color(rgb(255, 255, 255)).border_radius(20.0f);
-        });
-        style(StyleType::HOVER).background_color(theme.accent_hover_color);
-        style(StyleType::ACTIVE).background_color(theme.accent_hover_color);
+        style().background_color(theme.accent_color).color(rgb(255, 255, 255)).border_radius(20.0f);
+        set_highlight_color(theme.accent_hover_color);
     }
 };
 
@@ -62,7 +59,7 @@ QueueOverlay::QueueOverlay(
                 m_more_row = &m_tracks->add<Container>("load-more", StackDirection::Horizontal);
                 m_more_row->set_size({grow(), px(64)});
                 m_more_row->set_content_alignment(Anchor::Center);
-                m_more_row->configure_all_styles([](Style& style) { style.padding({0.0f, 8.0f}); });
+                m_more_row->style().padding({0.0f, 8.0f});
                 m_more = &m_more_row->add<QueueLoadMoreButton>();
                 m_more->set_enabled(m_playback.queue().current() && !m_playback.page_loading());
                 m_more->on_click([this] { m_playback.load_more(); });
