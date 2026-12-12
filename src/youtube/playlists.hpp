@@ -19,7 +19,6 @@ public:
     YoutubeResult<MusicPlaylistRecommendations>
     recommendations(std::string_view playlist_id, const MusicContinuation& continuation) const;
 
-    // writes require an authenticated session and return the server status
     YoutubeResult<MusicPlaylistCreated>
     create(const MusicPlaylistCreateRequest& request, const MusicRequestOptions& options = {}) const;
     YoutubeResult<void> erase(std::string_view playlist_id, const MusicRequestOptions& options = {}) const;

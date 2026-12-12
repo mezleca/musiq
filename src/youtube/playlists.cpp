@@ -3,6 +3,7 @@
 #include "catalog.hpp"
 #include "../utils/log.hpp"
 
+#include <algorithm>
 #include <utility>
 
 YoutubeMusicPlaylists::YoutubeMusicPlaylists(const YoutubeMusicClient& client) : m_client(client) {}
@@ -36,7 +37,41 @@ YoutubeResult<MusicPlaylist>
 YoutubeMusicPlaylists::get_album(const MusicBrowseRequest& request, const MusicRequestOptions& options) const {
     if (request.browse_id.empty()) return youtube_error(YoutubeErrorKind::Api, "album id required");
 
-    return read("album", request.browse_id, request, options);
+    auto album = read("album", request.browse_id, request, options);
+    if (!album || album->continuation) return album;
+
+    // YouTube Music can show the studio duration but link to the music video.
+    // fetch the playlist linked by that row to look up the studio recording.
+    const auto video = std::ranges::find_if(album->tracks, [](const MusicItem& track) {
+        return track.endpoint.music_video && !track.endpoint.playlist_id.empty();
+    });
+    if (video == album->tracks.end()) return album;
+
+    const auto playlist_id = playlist_write_id(video->endpoint.playlist_id);
+    auto audio = get(playlist_id, options);
+
+    // positional matching requires two complete lists of the same size
+    if (!audio || audio->continuation || audio->tracks.size() != album->tracks.size()) return album;
+
+    for (std::size_t index = 0; index < album->tracks.size(); ++index) {
+        auto& track = album->tracks[index];
+        if (!track.endpoint.music_video || playlist_write_id(track.endpoint.playlist_id) != playlist_id) continue;
+
+        auto& source = audio->tracks[index];
+        if (track.title.empty() || track.title != source.title) continue;
+        if (!source.available || source.endpoint.music_video || source.endpoint.video_id.empty() ||
+            source.endpoint.video_id == track.endpoint.video_id) {
+            continue;
+        }
+
+        // replace playback and like data while keeping the album metadata
+        track.endpoint.video_id = std::move(source.endpoint.video_id);
+        track.endpoint.params = std::move(source.endpoint.params);
+        track.endpoint.music_video = false;
+        track.liked = source.liked;
+    }
+
+    return album;
 }
 
 YoutubeResult<MusicPlaylist>
