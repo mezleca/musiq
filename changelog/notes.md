@@ -1,12 +1,16 @@
 # Unreleased
 - **Playlist:** 
 	- use link widget for author
-	- show playing status on playlist cards
-- **Navigation:** now the search box query will persist across pages (before, it would store query, params per page...)
+	- update card playing status on other places (home, profile, etc...)
+- **Track:** 
+    - fix track only being selected at queue's origin
+    - fix album track sometimes being linked to music videos
+    - preload next track
+- **Navigation:** 
+    - now the search box query will persist across pages (before, it would store query, params per page...)
+    - fixed some issues with the recommendation box
 - **Search:** dont show pending recommendations after search
 - **Profile:** fix parser error on unrecognized thumbnail renderer
-- **Track:** fix track only showing selected at origin playlist, 
-
 # v0.11.0
 - **Sidebar:**
     - match page background and show right border
