@@ -5,6 +5,7 @@
 #include "../../utils/text.hpp"
 #include "../../youtube/schema/catalog.hpp"
 
+#include <arbor/input/router.hpp>
 #include <arbor/layout/layer-container.hpp>
 #include <arbor/resources/texture-registry.hpp>
 #include <arbor/runtime.hpp>
@@ -60,6 +61,14 @@ public:
     }
 
 protected:
+    bool paint() override {
+        if (!LayerContainer::paint()) return false;
+
+        // the page is drawn later, so give the suggestions their own pointer scope above it
+        surface().input_router().register_blocker(*this, layout().layout_rect());
+        return true;
+    }
+
     ImGuiWindowFlags window_flags() const override {
         // suggestions can refresh while typing, so their window must leave focus in the input
         return LayerContainer::window_flags() | ImGuiWindowFlags_NoFocusOnAppearing;
@@ -68,7 +77,7 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         LayerContainer::apply_theme_defaults(theme);
         style().padding({8.0f});
-        style().background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
+        style().background_color(theme.background_secondary_color);
         style().border_radius(theme.controls.rounding);
         style().border_thickness(1.0f);
         style().border_color(theme.border_color);
@@ -91,8 +100,9 @@ public:
     }
 
 protected:
-    void mouse_press_event(UiEvent&) override {
-        // keep input focus until the suggestion's release click submits the query
+    void mouse_press_event(UiEvent& event) override {
+        // keep the native text input focused until the suggestion's release click submits the query
+        event.block_native_input();
     }
 
     void apply_theme_defaults(const Theme& theme) override {
