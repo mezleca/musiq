@@ -252,7 +252,7 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
 
     if (is_playlist_destination(item.endpoint)) {
         const bool album = is_album(item.endpoint);
-        add_menu_action(items, album ? "Open album" : "Open playlist", [this, item] { m_media_actions.open(item); });
+        add_menu_action(items, "Open", [this, item] { m_media_actions.open(item); });
         if (!signed_in || is_liked_music_playlist(item.endpoint.browse_id)) return items;
 
         const auto* view = find_playlist_view(item.endpoint.browse_id);
@@ -267,7 +267,7 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
 
         if (context.library_entry && !album) {
             if (item.playlist_owned) {
-                add_menu_action(items, "Delete playlist", [this, item] {
+                add_menu_action(items, "Delete", [this, item] {
                     m_playlist_items.try_emplace(playlist_browse_id(item.endpoint.browse_id), PlaylistItem{.media = item});
                     m_playlist_editor->show_delete(item.endpoint.browse_id, item.title);
                 });

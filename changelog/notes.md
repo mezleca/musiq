@@ -1,4 +1,4 @@
-# Unreleased
+# v0.12.0
 - **Playlist:** 
 	- use link widget for author
 	- update card playing status on other places (home, profile, etc...)
