@@ -8,4 +8,5 @@ struct AudioSource {
     std::string user_agent;
     std::int64_t size = 0;
     bool hls = false;
+    std::string prefix{};
 };

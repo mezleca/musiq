@@ -106,6 +106,7 @@ void PlaybackController::reset_source() {
 }
 
 void PlaybackController::set_session(const YoutubeMusicSession& session) {
+    if (!(m_resolving && m_prepared.id == m_track_id)) clear_prepared();
     m_session = session;
 }
 
@@ -380,9 +381,10 @@ bool PlaybackController::paused() const {
 }
 
 void PlaybackController::switch_track(const QueueEntry* track) {
-    m_player.stop();
+    const bool prepared = track && track->id == m_prepared.id;
+    const bool ready = prepared && m_prepared.result && m_prepared.result->has_value();
+    if (!ready) m_player.stop();
 
-    // discard the previous resolver result and recovery state before starting another track
     m_stream_tasks.clear();
     m_resolving = false;
 
@@ -391,9 +393,62 @@ void PlaybackController::switch_track(const QueueEntry* track) {
     m_resume = 0;
     m_audio_error.clear();
 
-    if (track) {
+    if (prepared && !m_prepared.result) {
+        m_resolving = true;
+    } else if (ready) {
+        auto source = std::move(*m_prepared.result);
+        clear_prepared();
+        load_stream(std::move(source));
+    } else {
+        clear_prepared();
+        if (!track) return;
+
         resolve_current();
     }
+}
+
+void PlaybackController::clear_prepared() {
+    m_next_tasks.clear();
+    m_prepared = {};
+}
+
+void PlaybackController::prepare_next() {
+    if (m_resolving && m_prepared.id == m_track_id) return;
+
+    const auto* next = m_queue.next();
+    const auto loop = m_queue.loop();
+    const bool repeats = loop == LoopMode::Once || loop == LoopMode::Track;
+    const auto id = next && next->id != m_track_id && !repeats ? next->id : 0;
+    if (id == m_prepared.id) return;
+
+    clear_prepared();
+    if (!id) return;
+
+    // resolve and buffer the next track without opening it in mpv
+    m_prepared.id = id;
+    m_tasks.enqueue(
+        m_next_tasks,
+        [stream = m_media_stream, session = m_session, video = next->media.endpoint.video_id, stop = m_next_tasks.token()] {
+            auto source = stream->resolve(session, video);
+            if (source) AudioStream::prefetch(*source, stop);
+            return source;
+        },
+        [this, id](auto outcome) {
+            auto source = youtube_result(std::move(outcome));
+            const auto* current = m_queue.current();
+            if (id != m_track_id || !current || current->id != id) {
+                m_prepared.result = std::move(source);
+                return;
+            }
+
+            clear_prepared();
+            if (source)
+                load_stream(std::move(source));
+            else
+                resolve_current();
+        },
+        TaskPriority::Background
+    );
 }
 
 void PlaybackController::load_stream(YoutubeResult<AudioSource> source) {
@@ -434,6 +489,8 @@ void PlaybackController::update_player() {
         if (repeat || m_queue.advance()) {
             if (repeat) {
                 m_player.restart();
+            } else {
+                switch_track(m_queue.current());
             }
             m_at_end = false;
             m_changed = true;
@@ -447,4 +504,6 @@ void PlaybackController::update_player() {
     if (state.loaded && m_resume > 0) {
         seek(std::exchange(m_resume, 0));
     }
+
+    prepare_next();
 }

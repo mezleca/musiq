@@ -35,6 +35,8 @@ public:
     bool remove(std::uint64_t id);
     void select(std::uint64_t id);
     bool advance();
+    // returns the occurrence advance() will select without changing playback or history
+    const QueueEntry* next() const;
     bool can_advance() const;
     void previous();
     bool can_go_previous() const;
@@ -78,6 +80,7 @@ private:
     void move_to(std::size_t position, bool new_round = false);
     void reset_visits();
     void changed();
+    std::optional<std::size_t> choose_next() const;
 
     std::vector<QueueEntry> m_entries;
     std::vector<std::uint64_t> m_previous_tracks;
@@ -85,6 +88,8 @@ private:
 
     std::string m_source;
     std::size_t m_position = 0;
+    std::optional<std::size_t> m_next_position;
+    std::uint64_t m_play_next_id = 0;
     std::uint64_t m_next_id = 1;
     bool m_random = false;
     RandomSelectionMethod m_random_selection_method = RandomSelectionMethod::TrueRandom;

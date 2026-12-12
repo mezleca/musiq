@@ -26,6 +26,11 @@ enum class PlaylistQueueState {
     LoadingRemainingPages
 };
 
+struct PreparedTrack {
+    std::uint64_t id = 0;
+    std::optional<YoutubeResult<AudioSource>> result;
+};
+
 class PlaybackController {
 public:
     explicit PlaybackController(MpvPlayer& player);
@@ -81,6 +86,8 @@ private:
     void resolve_current();
     void append_page(YoutubeResult<PlaybackPage> page);
     void load_stream(YoutubeResult<AudioSource> source);
+    void prepare_next();
+    void clear_prepared();
     void update_media_session();
 
     MpvPlayer& m_player;
@@ -91,6 +98,8 @@ private:
     TaskQueue& m_tasks = TaskQueue::instance();
     TaskScope m_page_tasks;
     TaskScope m_stream_tasks;
+    TaskScope m_next_tasks;
+    PreparedTrack m_prepared;
     std::optional<MusicContinuation> m_continuation;
     std::string m_playlist_source;
     std::string m_error;

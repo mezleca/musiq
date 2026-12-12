@@ -21,7 +21,8 @@ struct AudioLoad {
 
 class AudioReadStream {
 public:
-    explicit AudioReadStream(std::shared_ptr<AudioLoad> load) : m_load(std::move(load)) {
+    explicit AudioReadStream(std::shared_ptr<AudioLoad> load)
+        : m_load(std::move(load)), m_start(static_cast<std::int64_t>(m_load->source.prefix.size())) {
         const auto& url = m_load->source.url;
         const auto& user_agent = m_load->source.user_agent;
         curl_easy_setopt(m_http.handle, CURLOPT_URL, url.c_str());
@@ -46,9 +47,30 @@ public:
         stop_transfer();
     }
 
+    std::string read_prefix(std::stop_token stop) {
+        curl_easy_setopt(m_http.handle, CURLOPT_TIMEOUT_MS, 2000L);
+        start_transfer(128 * 1024);
+
+        while (m_active && !stop.stop_requested()) {
+            pump();
+            if (m_active) check(curl_multi_poll(m_transfer.handle, nullptr, 0, 100, nullptr));
+        }
+
+        return stop.stop_requested() ? std::string{} : std::move(m_chunk);
+    }
+
     std::int64_t read(char* buffer, std::uint64_t count) {
         if (m_cancel.stop_requested()) return -1;
         if (m_position == m_load->source.size || count == 0) return 0;
+
+        const auto& prefix = m_load->source.prefix;
+        if (static_cast<std::uint64_t>(m_position) < prefix.size()) {
+            const auto offset = static_cast<std::size_t>(m_position);
+            const auto size = std::min<std::uint64_t>(count, prefix.size() - offset);
+            std::memcpy(buffer, prefix.data() + offset, static_cast<std::size_t>(size));
+            m_position += static_cast<std::int64_t>(size);
+            return static_cast<std::int64_t>(size);
+        }
 
         // retries block only the demux reader, mpv keeps playing its buffered packets
         while (m_position == m_start + static_cast<std::int64_t>(m_chunk.size())) {
@@ -80,10 +102,13 @@ public:
 
     std::int64_t seek(std::int64_t offset) {
         if (offset < 0 || offset > m_load->source.size || m_cancel.stop_requested()) return MPV_ERROR_GENERIC;
-        if (offset < m_start || offset > m_start + static_cast<std::int64_t>(m_chunk.size())) {
+
+        // reuse the preloaded bytes before reopening the HTTP range
+        const auto network_offset = std::max(offset, static_cast<std::int64_t>(m_load->source.prefix.size()));
+        if (network_offset < m_start || network_offset > m_start + static_cast<std::int64_t>(m_chunk.size())) {
             stop_transfer();
             m_chunk.clear();
-            m_start = offset;
+            m_start = network_offset;
             m_retries = 0;
         }
         m_position = offset;
@@ -109,10 +134,10 @@ private:
         m_active = false;
     }
 
-    void start_transfer() {
+    void start_transfer(std::int64_t limit = 4 * 1024 * 1024) {
         const auto total = m_load->source.size;
         m_start = m_position;
-        m_end = std::min(total, m_start + 4 * 1024 * 1024);
+        m_end = std::min(total, m_start + limit);
         m_chunk.clear();
         m_expected_range = std::format("bytes {}-{}/{}", m_start, m_end - 1, total);
         curl_easy_setopt(m_http.handle, CURLOPT_RANGE, std::format("{}-{}", m_start, m_end - 1).c_str());
@@ -170,6 +195,17 @@ private:
     bool m_active = false;
     unsigned m_retries = 0;
 };
+
+void AudioStream::prefetch(AudioSource& source, std::stop_token stop) {
+    if (source.hls || source.size <= 0 || stop.stop_requested()) return;
+
+    try {
+        AudioReadStream reader(std::make_shared<AudioLoad>(source));
+        source.prefix = reader.read_prefix(stop);
+    } catch (const std::exception& error) {
+        LOG_INFO("[player] audio preload unavailable: {}", error.what());
+    }
+}
 
 void AudioStream::attach(mpv_handle* handle) {
     const auto result = mpv_stream_cb_add_ro(handle, "musiq", this, open_callback);

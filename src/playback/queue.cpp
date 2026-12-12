@@ -9,6 +9,7 @@ void PlaybackQueue::on_change(std::function<void()> callback) {
 }
 
 void PlaybackQueue::changed() {
+    m_next_position = choose_next();
     if (m_on_change) {
         m_on_change();
     }
@@ -18,6 +19,7 @@ void PlaybackQueue::replace(std::vector<MusicItem> tracks, std::size_t start, st
     if (matches(tracks, source)) return;
 
     m_source = std::move(source);
+    m_play_next_id = 0;
 
     m_previous_tracks.clear();
     m_entries.clear();
@@ -40,7 +42,8 @@ void PlaybackQueue::append(MusicItem track, bool preserve_source) {
 void PlaybackQueue::play_next(MusicItem track) {
     m_source.clear();
     const auto position = m_entries.empty() ? 0 : m_position + 1;
-    m_entries.insert(m_entries.begin() + static_cast<std::ptrdiff_t>(position), {m_next_id++, std::move(track)});
+    m_play_next_id = m_next_id++;
+    m_entries.insert(m_entries.begin() + static_cast<std::ptrdiff_t>(position), {m_play_next_id, std::move(track)});
     changed();
 }
 
@@ -89,6 +92,7 @@ void PlaybackQueue::select(std::uint64_t id) {
 
 void PlaybackQueue::move_to(std::size_t position, bool new_round) {
     if (position != m_position) {
+        m_play_next_id = 0;
         m_previous_tracks.push_back(m_entries[m_position].id);
         if (new_round) {
             reset_visits();
@@ -106,6 +110,7 @@ bool PlaybackQueue::remove(std::uint64_t id) {
     if (entry == m_entries.end()) return false;
 
     const auto removed_position = static_cast<std::size_t>(entry - m_entries.begin());
+    if (id == m_play_next_id || removed_position == m_position) m_play_next_id = 0;
     m_source.clear();
     m_entries.erase(entry);
 
@@ -130,12 +135,28 @@ bool PlaybackQueue::remove(std::uint64_t id) {
 }
 
 bool PlaybackQueue::advance() {
-    const auto count = m_entries.size();
-    if (!m_random || count < 2) {
-        if (!can_advance()) return false;
+    if (!m_next_position) return false;
 
-        move_to((m_position + 1) % count);
-        return true;
+    const bool new_round = m_random && m_random_selection_method == RandomSelectionMethod::NeverRepeat &&
+                           m_entries[*m_next_position].visited && m_loop == LoopMode::Playlist;
+    move_to(*m_next_position, new_round);
+    return true;
+}
+
+const QueueEntry* PlaybackQueue::next() const {
+    return m_next_position ? &m_entries[*m_next_position] : nullptr;
+}
+
+std::optional<std::size_t> PlaybackQueue::choose_next() const {
+    const auto count = m_entries.size();
+    if (m_play_next_id && m_position + 1 < count && m_entries[m_position + 1].id == m_play_next_id) {
+        return m_position + 1;
+    }
+
+    if (!m_random || count < 2) {
+        if (m_position + 1 < count) return m_position + 1;
+        if (count && m_loop == LoopMode::Playlist) return 0;
+        return std::nullopt;
     }
 
     const bool never_repeat = m_random_selection_method == RandomSelectionMethod::NeverRepeat;
@@ -146,27 +167,21 @@ bool PlaybackQueue::advance() {
             auto index = utils::random::random_index(static_cast<std::size_t>(remaining));
             for (std::size_t position = 0; position < count; ++position) {
                 if (eligible(m_entries[position]) && index-- == 0) {
-                    move_to(position);
-                    return true;
+                    return position;
                 }
             }
         }
 
-        if (m_loop != LoopMode::Playlist) return false;
+        if (m_loop != LoopMode::Playlist) return std::nullopt;
     }
 
     // draw directly from the queue, skipping the current position
     const auto index = utils::random::random_index(count - 1);
-    move_to(index < m_position ? index : index + 1, never_repeat);
-    return true;
+    return index < m_position ? index : index + 1;
 }
 
 bool PlaybackQueue::can_advance() const {
-    if (m_loop == LoopMode::Playlist && !m_entries.empty()) return true;
-    if (!m_random) return m_position + 1 < m_entries.size();
-    if (m_random_selection_method == RandomSelectionMethod::TrueRandom) return m_entries.size() > 1;
-
-    return std::ranges::any_of(m_entries, [this](const QueueEntry& entry) { return !entry.visited && &entry != current(); });
+    return m_next_position.has_value();
 }
 
 void PlaybackQueue::previous() {
@@ -175,6 +190,7 @@ void PlaybackQueue::previous() {
     const auto entry = std::ranges::find(m_entries, m_previous_tracks.back(), &QueueEntry::id);
     m_previous_tracks.pop_back();
     m_entries[m_position].visited = true;
+    m_play_next_id = 0;
     m_position = static_cast<std::size_t>(entry - m_entries.begin());
     changed();
 }

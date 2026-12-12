@@ -1,13 +1,21 @@
 #include "settings.hpp"
-#include "storage.hpp"
 #include "../utils/system.hpp"
 #include "../utils/log.hpp"
 
 #include <sqlite_orm/sqlite_orm.h>
 #include <algorithm>
 #include <memory>
+#include <stdexcept>
 
 using namespace sqlite_orm;
+
+static constexpr int SettingsVersion = 1;
+enum class SettingsStatus {
+    Ready,
+    Create,
+    InvalidSchema,
+    UnsupportedVersion
+};
 
 struct SettingsData {
     int id = 1;
@@ -20,23 +28,79 @@ struct SettingsData {
     std::string fallback_font;
 };
 
-static auto make_musiq_storage(const std::string& path) {
-    return make_storage(
-        path, make_table(
-                  "settings", make_column("id", &SettingsData::id, primary_key()), make_column("volume", &SettingsData::volume),
-                  make_column("repeat_mode", &SettingsData::repeat_mode, default_value(0)),
-                  make_column("random_selection_method", &SettingsData::random_selection_method, default_value(0)),
-                  make_column("main_font", &SettingsData::main_font, default_value("")),
-                  make_column("fallback_font", &SettingsData::fallback_font, default_value("")),
-                  make_column("interface_scale", &SettingsData::interface_scale, default_value(1.0f)),
-                  make_column("accent_color", &SettingsData::accent_color, default_value(MusiqSettings::DefaultAccentColor))
-              )
+static auto make_settings_table() {
+    return make_table(
+        "settings", make_column("id", &SettingsData::id, primary_key()), make_column("volume", &SettingsData::volume),
+        make_column("repeat_mode", &SettingsData::repeat_mode, default_value(0)),
+        make_column("random_selection_method", &SettingsData::random_selection_method, default_value(0)),
+        make_column("main_font", &SettingsData::main_font, default_value("")),
+        make_column("fallback_font", &SettingsData::fallback_font, default_value("")),
+        make_column("interface_scale", &SettingsData::interface_scale, default_value(1.0f)),
+        make_column("accent_color", &SettingsData::accent_color, default_value(MusiqSettings::DefaultAccentColor))
     );
 }
 
-using SettingsStorage = decltype(make_musiq_storage(""));
-
+using SettingsStorage = decltype(make_storage("", make_settings_table()));
 static std::unique_ptr<SettingsStorage> settings_storage;
+
+static bool migrate_settings(int version) {
+    // migration will happen on newer versions only
+    return version == SettingsVersion;
+}
+
+static SettingsStatus setup_settings(SettingsStorage& storage, int version) {
+    if (version != 0 && !migrate_settings(version)) {
+        return SettingsStatus::UnsupportedVersion;
+    }
+
+    const auto schema = storage.sync_schema_simulate().at("settings");
+    if (schema == sync_schema_result::already_in_sync) {
+        return SettingsStatus::Ready;
+    }
+
+    if (version == 0 && schema == sync_schema_result::new_table_created) {
+        return SettingsStatus::Create;
+    }
+
+    return SettingsStatus::InvalidSchema;
+}
+
+static void initialize_settings(SettingsStorage& storage) {
+    auto transaction = storage.immediate_transaction_guard();
+    const int version = storage.pragma.user_version();
+
+    switch (setup_settings(storage, version)) {
+        case SettingsStatus::UnsupportedVersion:
+            throw std::runtime_error("unsupported settings database version: " + std::to_string(version));
+        case SettingsStatus::InvalidSchema:
+            // rename the incompatible table so its settings remain recoverable after the reset
+            if (storage.table_exists("settings")) {
+                std::string backup = "settings_backup";
+                for (int suffix = 1; storage.table_exists(backup); ++suffix) {
+                    backup = "settings_backup_" + std::to_string(suffix);
+                }
+                storage.rename_table("settings", backup);
+                LOG_WARN("[settings] incompatible schema saved as {}, creating default settings", backup);
+            }
+            [[fallthrough]]; // tell the compiler we're not breaking on purpose
+        case SettingsStatus::Create:
+            storage.sync_schema();
+            break;
+        case SettingsStatus::Ready:
+            break;
+    }
+
+    if (!storage.get_pointer<SettingsData>(1)) {
+        storage.replace(SettingsData{});
+    }
+
+    // record v1 only after the schema and default settings are ready
+    if (version == 0) {
+        storage.pragma.user_version(SettingsVersion);
+    }
+
+    transaction.commit();
+}
 
 MusiqSettings& MusiqSettings::instance() {
     static MusiqSettings settings;
@@ -44,10 +108,9 @@ MusiqSettings& MusiqSettings::instance() {
 }
 
 MusiqSettings::MusiqSettings() {
-    settings_storage = open_storage((utils::get_app_dir() / "settings.sqlite").string(), "settings", make_musiq_storage);
-    if (!settings_storage->get_pointer<SettingsData>(1)) {
-        settings_storage->replace(SettingsData{});
-    }
+    auto storage = make_storage((utils::get_app_dir() / "settings.sqlite").string(), make_settings_table());
+    initialize_settings(storage);
+    settings_storage = std::make_unique<SettingsStorage>(std::move(storage));
 
     LOG_INFO("[settings] database ready");
 }
