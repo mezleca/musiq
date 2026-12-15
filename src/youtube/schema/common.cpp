@@ -1,5 +1,6 @@
 #include "common.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <stdexcept>
 #include <utility>
@@ -178,6 +179,33 @@ void from_json(const json& data, MusicItem& value) {
         item.thumbnails = data.at(thumbnail).get<std::vector<MusicThumbnail>>();
     } else if (data.contains(thumbnail_renderer)) {
         item.thumbnails = data.at(thumbnail_renderer).get<std::vector<MusicThumbnail>>();
+    }
+
+    static constexpr std::string_view types[] = {"Song", "Video", "Album", "EP", "Single", "Playlist"};
+    if (!item.subtitle.empty() && std::ranges::contains(types, item.subtitle.front().text)) {
+        item.type = item.subtitle.front().text;
+    }
+    const auto is_views = [](std::string_view text) {
+        return text.ends_with(" view") || text.ends_with(" views") || text.ends_with(" play") || text.ends_with(" plays");
+    };
+    for (const auto& run : item.subtitle) {
+        if (is_views(run.text)) {
+            item.views = run.text;
+            break;
+        }
+    }
+    if (item.views.empty() && columns != data.end()) {
+        for (const auto& column : *columns) {
+            const auto& text = column.at("musicResponsiveListItemFlexColumnRenderer").at("text");
+            const auto runs = text.find("runs");
+            if (runs == text.end()) continue;
+            const auto view =
+                std::ranges::find_if(*runs, [&](const json& run) { return is_views(run.value("text", std::string{})); });
+            if (view != runs->end()) {
+                item.views = view->at("text").get<std::string>();
+                break;
+            }
+        }
     }
 
     item.liked = !item.endpoint.video_id.empty() && music_track_liked(data);

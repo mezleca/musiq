@@ -1,7 +1,6 @@
 #include "app.hpp"
 #include "overlays/search.hpp"
 #include "overlays/channel-catalog.hpp"
-#include "overlays/home-catalog.hpp"
 #include "theme.hpp"
 #include "widgets/text.hpp"
 #include "../utils/media.hpp"
@@ -144,7 +143,7 @@ void MusiqApp::build_pages(Container& content) {
     m_pages = &content.add<Container>("pages", StackDirection::Vertical);
     m_pages->set_size({grow(), grow()});
 
-    m_home = &m_pages->add<HomeCatalogOverlay>(m_thumbnails, catalog_actions());
+    m_home = &m_pages->add<CatalogResultsWidget>("home", m_thumbnails, catalog_actions());
     m_current_page = m_home;
     m_history.visit(*m_home);
 

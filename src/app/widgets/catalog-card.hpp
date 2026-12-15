@@ -2,6 +2,7 @@
 
 #include "button.hpp"
 #include "context-menu.hpp"
+#include "media-link.hpp"
 #include <cstddef>
 
 struct MusicItem;
@@ -12,7 +13,8 @@ class PlaybackController;
 class MediaCardWidget final : public MusiqButtonWidget {
 public:
     MediaCardWidget(
-        const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool loading = false, std::size_t number = 0
+        const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool loading = false, std::size_t number = 0,
+        SubtitleFlags subtitle_flags = SubtitleFlags::Artist
     );
     void set_selected(bool selected);
 

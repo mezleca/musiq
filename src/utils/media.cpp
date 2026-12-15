@@ -29,6 +29,12 @@ std::string utils::media::subtitle_part(const MusicItem& item, int index) {
     return text;
 }
 
+std::string utils::media::media_type(const MusicItem& item) {
+    if (!item.type.empty()) return item.type;
+    if (!is_playlist_destination(item.endpoint)) return {};
+    return is_album(item.endpoint) ? "Album" : "Playlist";
+}
+
 std::string utils::media::media_artist(const MusicItem& item) {
     // prefer linked creators, falling back to the artist segment when the response has no channel link
     std::string artist;
@@ -41,7 +47,7 @@ std::string utils::media::media_artist(const MusicItem& item) {
     if (!artist.empty()) return artist;
 
     auto first = subtitle_part(item);
-    if (first == "Song" || first == "Video" || first == "Album" || first == "EP" || first == "Single" || first == "Playlist") {
+    if (!item.type.empty()) {
         first = subtitle_part(item, 1);
     }
 

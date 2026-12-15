@@ -14,6 +14,11 @@ class SpinnerWidget;
 class MediaLinkHandler;
 class PlaybackController;
 
+enum class CatalogShelfLayout {
+    Grid,
+    List,
+};
+
 struct CatalogActions {
     MediaLinkHandler& links;
     MediaMenuHandler& menu;
@@ -28,17 +33,20 @@ struct CatalogRows {
 
 class CatalogResultsWidget : public NavigationPage {
 public:
-    virtual void load(CatalogBrowser& browser, bool reload) = 0;
-    virtual bool update_results(CatalogBrowser& browser, const CatalogChanges& changes) = 0;
+    CatalogResultsWidget(std::string id, ThumbnailCache& thumbnails, CatalogActions actions, float inset = 24.0f);
+
+    virtual void load(CatalogBrowser& browser, bool reload);
+    virtual bool update_results(CatalogBrowser& browser, const CatalogChanges& changes);
     NavigationScrollStyle navigation_scroll_style() const override;
 
 protected:
-    CatalogResultsWidget(std::string id, ThumbnailCache& thumbnails, CatalogActions actions, float inset = 24.0f);
     void apply_theme_defaults(const ui::Theme& theme) override;
     bool near_bottom() const;
     void show(CatalogRows& rows, const CatalogPageState& state, const char* idle_message = "");
-
-    virtual void append_shelf(const CatalogRows& rows, std::size_t index) = 0;
+    virtual CatalogShelfLayout shelf_layout() const {
+        return CatalogShelfLayout::Grid;
+    }
+    void append_shelf(const CatalogRows& rows, std::size_t index);
 
     ThumbnailCache& m_thumbnails;
     CatalogActions m_actions;

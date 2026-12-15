@@ -15,7 +15,11 @@ public:
         return m_query;
     }
 
+protected:
+    CatalogShelfLayout shelf_layout() const override {
+        return CatalogShelfLayout::List;
+    }
+
 private:
-    void append_shelf(const CatalogRows& rows, std::size_t index) override;
     std::string m_query;
 };

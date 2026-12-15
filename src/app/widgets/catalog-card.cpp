@@ -35,7 +35,8 @@ static void add_card_cover(Container& container, const MusicItem& item, Thumbnai
 }
 
 MediaCardWidget::MediaCardWidget(
-    const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool loading, std::size_t number
+    const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool loading, std::size_t number,
+    SubtitleFlags subtitle_flags
 )
     : MusiqButtonWidget("", {grow(), fit()}), m_numbered(number != 0) {
     set_type_name("MediaCardWidget");
@@ -61,7 +62,7 @@ MediaCardWidget::MediaCardWidget(
     if (loading) {
         add_card_text(details, "", FontWeight::Regular, "artist", true);
     } else {
-        details.add<mediaBylineWidget>(links).set_item(item);
+        details.add<mediaBylineWidget>(links).set_item(item, subtitle_flags);
     }
 }
 
@@ -187,14 +188,7 @@ CatalogTileWidget::CatalogTileWidget(
     details.set_size({grow(), fit()});
     details.set_spacing(4.0f);
     add_card_text(details, item.title, FontWeight::Bold, "title", false);
-    std::string label;
-    if (is_playlist_destination(item.endpoint)) {
-        label = subtitle_part(item);
-        if (label != "EP" && label != "Single") {
-            label = is_album(item.endpoint) ? "Album" : "Playlist";
-        }
-    }
-    details.add<mediaBylineWidget>(links).set_item(item, std::move(label));
+    details.add<mediaBylineWidget>(links).set_item(item, SubtitleFlags::Type | SubtitleFlags::Artist);
 }
 
 void CatalogTileWidget::apply_theme_defaults(const Theme& theme) {

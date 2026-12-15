@@ -1,5 +1,4 @@
 #include "search.hpp"
-#include "catalog-shelves.hpp"
 #include "../../youtube/catalog-browser.hpp"
 
 #include <utility>
@@ -28,8 +27,4 @@ bool SearchOverlay::update_results(CatalogBrowser& browser, const CatalogChanges
 
     show(m_results, browser.search_state(), QUERY_MSG);
     return true;
-}
-
-void SearchOverlay::append_shelf(const CatalogRows& rows, std::size_t index) {
-    CatalogShelves(*rows.container, m_thumbnails, m_actions).append(rows.page, index, CatalogShelves::Layout::List);
 }

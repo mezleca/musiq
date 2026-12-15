@@ -32,6 +32,8 @@ struct MusicTextRun {
 // ref: https://ytjs.dev/api/youtubei.js/namespaces/YTNodes/classes/MusicResponsiveListItem#properties
 struct MusicItem {
     std::string title;
+    std::string type;
+    std::string views;
     std::vector<MusicTextRun> subtitle;
     MusicEndpoint endpoint;
     std::vector<MusicThumbnail> thumbnails;

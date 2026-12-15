@@ -26,13 +26,13 @@ void MusiqText::apply_theme_defaults(const Theme& theme) {
     }
 }
 
-MusiqSecondaryText::MusiqSecondaryText(std::string text) : TextWidget(std::move(text)) {
+MusiqSecondaryText::MusiqSecondaryText(std::string text, float size) : TextWidget(std::move(text)), m_size(size) {
     set_size({grow(), fit()});
     set_overflow(TextOverflow::Ellipsis);
 }
 
 void MusiqSecondaryText::apply_theme_defaults(const Theme& theme) {
-    style().color(theme.text_secondary_color).font_size(15.0f);
+    style().color(theme.text_secondary_color).font_size(m_size);
 }
 
 musiqLinkText::musiqLinkText(std::string text) : MusiqText(std::move(text)) {

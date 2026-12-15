@@ -21,7 +21,6 @@ private:
     void apply_theme_defaults(const ui::Theme& theme) override;
     void show_channel(CatalogBrowser& browser);
     void select_panel(std::size_t index);
-    void append_shelf(const CatalogRows& rows, std::size_t index) override;
 
     MusicBrowseRequest m_request;
     ui::Container* m_channel_header;

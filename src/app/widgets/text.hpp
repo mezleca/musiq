@@ -18,10 +18,13 @@ private:
 
 class MusiqSecondaryText final : public ui::TextWidget {
 public:
-    explicit MusiqSecondaryText(std::string text);
+    explicit MusiqSecondaryText(std::string text, float size = 15.0f);
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
+
+private:
+    float m_size;
 };
 
 class musiqLinkText : public MusiqText {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <arbor/layout/virtual-layout.hpp>
+#include "media-link.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -27,8 +28,10 @@ public:
 
     explicit TrackList(MediaLinkHandler& links, std::string id = "tracks");
 
-    MediaCardWidget&
-    add_track(std::uint64_t key, const MusicItem& item, ThumbnailCache& thumbnails, bool loading = false, std::size_t number = 0);
+    MediaCardWidget& add_track(
+        std::uint64_t key, const MusicItem& item, ThumbnailCache& thumbnails, bool loading = false, std::size_t number = 0,
+        SubtitleFlags subtitle_flags = SubtitleFlags::Artist
+    );
     MediaCardWidget* find_track(std::uint64_t key, bool loading = false);
 
     void retain(const std::function<bool(std::uint64_t)>& keep);

@@ -1,7 +1,7 @@
 #include "catalog.hpp"
-#include "../../utils/media.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 #include <type_traits>
@@ -30,35 +30,23 @@ void MusicPage::group_search_results() {
     const auto first = std::ranges::find_if(shelves, flat);
     if (first == shelves.end()) return;
 
-    MusicShelf songs{.title = "Songs"};
-    MusicShelf videos{.title = "Videos"};
-    MusicShelf albums{.title = "Albums"};
-    MusicShelf artists{.title = "Artists"};
-    MusicShelf playlists{.title = "Playlists"};
     MusicShelf other{.title = "Other results"};
     for (auto shelf = first; shelf != shelves.end(); ++shelf) {
         if (!flat(*shelf)) continue;
-        for (auto& item : shelf->items) {
-            const auto& endpoint = item.endpoint;
-            auto* group = &other;
-            if (is_album(endpoint))
-                group = &albums;
-            else if (utils::media::is_playlist_destination(endpoint))
-                group = &playlists;
-            else if (!endpoint.video_id.empty())
-                group = endpoint.music_video ? &videos : &songs;
-            else if (is_channel(endpoint))
-                group = &artists;
-            group->items.push_back(std::move(item));
-        }
+        for (auto& item : shelf->items)
+            other.items.push_back(std::move(item));
     }
 
     const auto index = first - shelves.begin();
     std::erase_if(shelves, flat);
-    auto position = shelves.begin() + index;
-    for (auto* group : {&songs, &videos, &albums, &artists, &playlists, &other}) {
-        if (!group->items.empty()) position = shelves.insert(position, std::move(*group)) + 1;
+    const auto existing = std::ranges::find(shelves, "Other results", &MusicShelf::title);
+    if (existing != shelves.end()) {
+        existing->items.insert(
+            existing->items.end(), std::make_move_iterator(other.items.begin()), std::make_move_iterator(other.items.end())
+        );
+        return;
     }
+    shelves.insert(shelves.begin() + index, std::move(other));
 }
 
 void to_json(json& data, const MusicSearchRequest& value) {

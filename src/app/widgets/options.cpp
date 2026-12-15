@@ -53,7 +53,7 @@ void OptionsWidget::set_playlist(const MusicItem& playlist) {
     m_playlist = playlist;
     m_cover->set_thumbnails(playlist.thumbnails);
     m_title->set_text(playlist.title);
-    m_creator->set_item(playlist);
+    m_creator->set_item(playlist, SubtitleFlags::Artist);
 }
 
 void OptionsWidget::set_selected(bool selected) {

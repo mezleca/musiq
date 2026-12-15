@@ -1,5 +1,4 @@
 #include "channel-catalog.hpp"
-#include "catalog-shelves.hpp"
 #include "../theme.hpp"
 #include "../widgets/button.hpp"
 #include "../widgets/media-cover.hpp"
@@ -126,10 +125,6 @@ bool ChannelCatalogOverlay::update_results(CatalogBrowser& browser, const Catalo
     }
 
     return changes.channel;
-}
-
-void ChannelCatalogOverlay::append_shelf(const CatalogRows& rows, std::size_t index) {
-    CatalogShelves(*rows.container, m_thumbnails, m_actions).append(rows.page, index, CatalogShelves::Layout::Grid);
 }
 
 NavigationScrollStyle ChannelCatalogOverlay::navigation_scroll_style() const {

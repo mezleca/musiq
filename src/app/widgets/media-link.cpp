@@ -48,39 +48,64 @@ mediaBylineWidget::mediaBylineWidget(MediaLinkHandler& links) : Container("artis
     style().overflow(Overflow::Clip);
 }
 
-void mediaBylineWidget::set_item(const MusicItem& item, std::string label) {
+void mediaBylineWidget::set_item(const MusicItem& item, SubtitleFlags flags) {
     clear();
-    bool has_link = false;
-    for (const auto& artist : item.subtitle) {
-        if (!is_channel(artist.endpoint) || !m_links.supports(artist.endpoint) || artist.text.empty()) continue;
-        if (has_link) {
-            add<MusiqText>(", ");
-        } else if (!label.empty()) {
-            add<MusiqText>(label + " by ");
+    bool has_content = false;
+    const auto add_separator = [&] {
+        if (has_content) {
+            add<MusiqText>(" • ");
         }
-        add<mediaLinkWidget>(m_links, artist);
-        has_link = true;
-    }
-    if (has_link) {
-        set_visible(true);
-        return;
+    };
+
+    if (has_flag(flags, SubtitleFlags::Type)) {
+        auto type = media_type(item);
+        // playlist sections already identify their contents, so the type would be redundant
+        if (!type.empty() && type != "Playlist") {
+            add<MusiqText>(std::move(type));
+            has_content = true;
+        }
     }
 
-    auto name = media_artist(item);
-    if (!name.empty() || !label.empty()) {
-        if (!label.empty()) {
-            name = name.empty() ? std::move(label) : label + " by " + name;
+    if (has_flag(flags, SubtitleFlags::Artist)) {
+        bool has_link = false;
+        for (const auto& artist : item.subtitle) {
+            if (!is_channel(artist.endpoint) || !m_links.supports(artist.endpoint) || artist.text.empty()) continue;
+            if (has_link) {
+                add<MusiqText>(", ");
+            } else {
+                add_separator();
+            }
+            add<mediaLinkWidget>(m_links, artist);
+            has_link = true;
         }
-        auto& artist = add<MusiqText>(std::move(name));
-        artist.set_size({grow(), fit()});
-        artist.set_overflow(TextOverflow::Ellipsis);
-        set_visible(true);
-    } else if (const auto* album = media_album(item); album && m_links.supports(album->endpoint)) {
-        add<mediaLinkWidget>(m_links, *album).set_size({grow(), fit()});
-        set_visible(true);
-    } else {
-        set_visible(false);
+        if (has_link) {
+            has_content = true;
+        } else {
+            auto name = media_artist(item);
+            if (!name.empty()) {
+                add_separator();
+                auto& artist = add<MusiqText>(std::move(name));
+                const bool trailing_views = has_flag(flags, SubtitleFlags::Views) && !item.views.empty();
+                // keep trailing views next to the artist instead of pushing them to the row end
+                artist.set_size({trailing_views ? fit() : grow(), fit()});
+                artist.set_overflow(TextOverflow::Ellipsis);
+                has_content = true;
+            } else if (!has_content) {
+                if (const auto* album = media_album(item); album && m_links.supports(album->endpoint)) {
+                    add<mediaLinkWidget>(m_links, *album).set_size({grow(), fit()});
+                    has_content = true;
+                }
+            }
+        }
     }
+
+    if (has_flag(flags, SubtitleFlags::Views) && !item.views.empty()) {
+        add_separator();
+        add<MusiqText>(item.views);
+        has_content = true;
+    }
+
+    set_visible(has_content);
 }
 
 void mediaBylineWidget::set_author(const MusicTextRun& author) {

@@ -30,6 +30,23 @@ TEST_CASE("a music item survives an unrecognized thumbnail renderer", "[youtube]
     CHECK(item.thumbnails.empty());
 }
 
+TEST_CASE("music items keep their media type and view count", "[youtube]") {
+    const auto data = nlohmann::json::parse(R"({
+        "flexColumns": [
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "A song"}]}}},
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                {"text": "Song"}, {"text": " • "}, {"text": "Artist"}
+            ]}}},
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "1.2M views"}]}}}
+        ]
+    })");
+
+    const auto item = data.get<MusicItem>();
+    CHECK(item.title == "A song");
+    CHECK(item.type == "Song");
+    CHECK(item.views == "1.2M views");
+}
+
 static YoutubeMusicConfig test_config() {
     const char* api_url = std::getenv("MUSIQ_TEST_API_URL");
     const char* web_url = std::getenv("MUSIQ_TEST_WEB_URL");
@@ -82,9 +99,9 @@ TEST_CASE("anonymous discovery flow", "[youtube][endpoint]") {
 
     const auto results = catalog.search({.query = "search query"});
     REQUIRE(results);
-    REQUIRE(results->shelves.size() == 2);
-    CHECK(results->shelves[0].title == "Songs");
-    CHECK(results->shelves[1].title == "Albums");
+    REQUIRE(results->shelves.size() == 1);
+    CHECK(results->shelves[0].title == "Other results");
+    CHECK(results->shelves[0].items.size() == 2);
 
     const auto home = catalog.browse({.browse_id = "FEmusic_home"});
     REQUIRE(home);
@@ -117,9 +134,7 @@ TEST_CASE("artist browse parses distinct discography links", "[youtube][endpoint
     CHECK(page->channel_header->subscribers == "4.41M subscribers");
     CHECK_FALSE(page->channel_header->thumbnails.empty());
 
-    const auto section = [&page](std::string_view title) {
-        return std::ranges::find(page->shelves, title, &MusicShelf::title);
-    };
+    const auto section = [&page](std::string_view title) { return std::ranges::find(page->shelves, title, &MusicShelf::title); };
     const auto albums = section("Albums");
     const auto singles = section("Singles & EPs");
     REQUIRE(albums != page->shelves.end());
@@ -271,8 +286,12 @@ TEST_CASE("authenticated account selection flow", "[youtube][endpoint]") {
 
 TEST_CASE("direct playback refreshes a rejected visitor before falling back", "[youtube][endpoint]") {
     std::string video_id;
-    SECTION("login required") { video_id = "visitor-recovery"; }
-    SECTION("HTTP bad request") { video_id = "visitor-recovery-http-400"; }
+    SECTION("login required") {
+        video_id = "visitor-recovery";
+    }
+    SECTION("HTTP bad request") {
+        video_id = "visitor-recovery-http-400";
+    }
 
     auto config = test_config();
     config.web_url += "/" + video_id;

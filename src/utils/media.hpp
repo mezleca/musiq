@@ -12,6 +12,7 @@ struct MusicTextRun;
 namespace utils::media {
     bool is_playlist_destination(const MusicEndpoint& endpoint);
     std::string subtitle_part(const MusicItem& item, int index = 0);
+    std::string media_type(const MusicItem& item);
     std::string media_artist(const MusicItem& item);
     const MusicTextRun* media_album(const MusicItem& item);
 
