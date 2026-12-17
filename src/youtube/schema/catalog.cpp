@@ -49,9 +49,27 @@ void MusicPage::group_search_results() {
     shelves.insert(shelves.begin() + index, std::move(other));
 }
 
+std::string_view search_filter_params(MusicSearchFilter filter) {
+    switch (filter) {
+        case MusicSearchFilter::All:
+            return {};
+        case MusicSearchFilter::Songs:
+            return "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
+        case MusicSearchFilter::Videos:
+            return "EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D";
+        case MusicSearchFilter::Albums:
+            return "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D";
+        case MusicSearchFilter::Artists:
+            return "EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D";
+        case MusicSearchFilter::Playlists:
+            return "EgeKAQQoAEABagoQAxAEEAoQCRAF";
+    }
+    return {};
+}
+
 void to_json(json& data, const MusicSearchRequest& value) {
     data = {{"query", value.query}};
-    if (!value.params.empty()) data["params"] = value.params;
+    if (const auto params = search_filter_params(value.filter); !params.empty()) data["params"] = params;
 }
 
 void to_json(json& data, const MusicBrowseRequest& value) {

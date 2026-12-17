@@ -7,7 +7,7 @@ YoutubeMusicCatalog::YoutubeMusicCatalog(const YoutubeMusicClient& client) : m_c
 YoutubeResult<MusicPage>
 YoutubeMusicCatalog::search(const MusicSearchRequest& request, const MusicRequestOptions& options) const {
     auto result = page(MusicRoute::Search, "search", request, options);
-    if (result && request.params.empty()) result->group_search_results();
+    if (result && request.filter == MusicSearchFilter::All) result->group_search_results();
     return result;
 }
 

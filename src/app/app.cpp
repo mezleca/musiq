@@ -34,11 +34,11 @@ static RuntimeConfig make_runtime_config() {
 }
 
 static SurfaceConfig make_surface_config(SDL_Window* window, SDL_GLContext context) {
-    const auto* debugger = std::getenv("MUSIQ_ENABLE_DEBUGGER");
-    bool enable_debugger = debugger && std::string_view(debugger) == "1";
+    const auto* inspector = std::getenv("MUSIQ_ENABLE_INSPECTOR");
+    const bool enable_inspector = inspector && std::string_view(inspector) == "1";
     return {
         .backend = std::make_unique<SdlBackend>(window, context),
-        .enable_debugger = enable_debugger,
+        .enable_inspector = enable_inspector,
         .file_dialog_backend = nullptr,
     };
 }

@@ -41,6 +41,27 @@ std::optional<MusicPlaylistPrivacy> playlist_privacy_from(std::string_view value
     return std::nullopt;
 }
 
+std::string_view playlist_sort_params(MusicPlaylistSort sort, MusicPlaylistSortOrder order) {
+    const bool reversed = order == MusicPlaylistSortOrder::Reversed;
+    switch (sort) {
+        case MusicPlaylistSort::Default:
+            return "2ggA";
+        case MusicPlaylistSort::Newest:
+            return reversed ? "2ggECAEQAw==" : "2ggECAIQAw==";
+        case MusicPlaylistSort::Oldest:
+            return reversed ? "2ggECAIQAw==" : "2ggECAEQAw==";
+        case MusicPlaylistSort::MostPlayed:
+            return reversed ? "2ggECAEQBA==" : "2ggECAIQBA==";
+        case MusicPlaylistSort::Title:
+            return reversed ? "2ggECAIQBQ==" : "2ggECAEQBQ==";
+        case MusicPlaylistSort::Artist:
+            return reversed ? "2ggECAIQBg==" : "2ggECAEQBg==";
+        case MusicPlaylistSort::Album:
+            return reversed ? "2ggECAIQBw==" : "2ggECAEQBw==";
+    }
+    return "2ggA";
+}
+
 void to_json(json& data, const MusicPlaylistCreateRequest& value) {
     data = {{"title", value.title}, {"privacyStatus", std::string(playlist_privacy_value(value.privacy))}};
     if (!value.description.empty()) data["description"] = value.description;

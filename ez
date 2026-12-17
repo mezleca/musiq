@@ -313,7 +313,7 @@ def main() -> None:
         if not resources_link.is_symlink():
             resources_link.symlink_to(RESOURCES_DIR, target_is_directory=True)
         environment = os.environ.copy()
-        environment["MUSIQ_ENABLE_DEBUGGER"] = "1"
+        environment["MUSIQ_ENABLE_INSPECTOR"] = "1"
         run([str(build_dir / "musiq")], env=environment)
 
 if __name__ == "__main__":

@@ -21,6 +21,23 @@ enum class MusicPlaylistPrivacy : uint8_t {
 std::string_view playlist_privacy_value(MusicPlaylistPrivacy privacy);
 std::optional<MusicPlaylistPrivacy> playlist_privacy_from(std::string_view value);
 
+enum class MusicPlaylistSort : uint8_t {
+    Default,
+    Newest,
+    Oldest,
+    Title,
+    Artist,
+    Album,
+    MostPlayed,
+};
+
+enum class MusicPlaylistSortOrder : uint8_t {
+    Normal,
+    Reversed,
+};
+
+std::string_view playlist_sort_params(MusicPlaylistSort sort, MusicPlaylistSortOrder order = MusicPlaylistSortOrder::Normal);
+
 // ref: https://ytmusicapi.readthedocs.io/en/stable/reference/playlists.html#ytmusicapi.YTMusic.get_playlist
 struct MusicPlaylistRequest {
     std::string playlist_id;

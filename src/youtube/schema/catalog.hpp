@@ -38,10 +38,21 @@ struct MusicPage {
 };
 
 // ref: https://ytmusicapi.readthedocs.io/en/stable/reference/search.html#ytmusicapi.YTMusic.search
+enum class MusicSearchFilter : uint8_t {
+    All,
+    Songs,
+    Videos,
+    Albums,
+    Artists,
+    Playlists,
+};
+
 struct MusicSearchRequest {
     std::string query;
-    std::string params;
+    MusicSearchFilter filter = MusicSearchFilter::All;
 };
+
+std::string_view search_filter_params(MusicSearchFilter filter);
 
 struct MusicQuerySuggestion {
     std::string query;
