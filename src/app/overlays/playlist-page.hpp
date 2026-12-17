@@ -1,0 +1,81 @@
+#pragma once
+
+#include "navigation-page.hpp"
+#include "../../youtube/playlist-browser.hpp"
+#include "../widgets/context-menu.hpp"
+#include "../widgets/track-list.hpp"
+
+#include <functional>
+#include <optional>
+
+class ThumbnailCache;
+class PlaybackController;
+class MediaCoverWidget;
+class MusiqText;
+class mediaBylineWidget;
+class MusiqIconButtonWidget;
+class playlistControlWidget;
+class SpinnerWidget;
+class playlistDescriptionWidget;
+
+struct PlaylistTrackReveal {
+    std::string video_id;
+    std::string set_video_id;
+    ui::ScrollBehavior behavior;
+};
+
+class PlaylistPage final : public NavigationPage {
+public:
+    explicit PlaylistPage(
+        MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
+        std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu,
+        TrackList::PendingLookup pending_track = {}
+    );
+    void load(const YoutubeMusicSession& session, PlaylistLoad mode = PlaylistLoad::Normal);
+    void invalidate();
+    bool append_added_track(MusicItem track);
+    void remove_track(std::string_view set_video_id);
+    void update_cover(const std::vector<MusicThumbnail>& thumbnails);
+    PlaylistChange poll();
+    void update_playback();
+    bool editable() const;
+    const std::string& browse_id() const;
+    NavigationScrollStyle navigation_scroll_style() const override;
+    void show_action_error(std::string message);
+    void reveal_track(const MusicItem& track, ui::ScrollBehavior behavior);
+    const MusicPlaylist& playlist() const {
+        return m_browser.playlist();
+    }
+
+protected:
+    void apply_theme_defaults(const ui::Theme& theme) override;
+    void draw_children() override;
+
+private:
+    void refresh();
+    void refresh_recommendations();
+    void refresh_track_count();
+    void play(std::size_t start);
+    ui::Color gradient_color() const;
+
+    MusicItem m_item;
+    ThumbnailCache& m_thumbnails;
+    PlaybackController& m_playback;
+    PlaylistBrowser m_browser;
+    std::optional<PlaylistTrackReveal> m_track_reveal;
+    ui::Container* m_controls;
+    MediaCoverWidget* m_cover;
+    MusiqText* m_title;
+    mediaBylineWidget* m_author;
+    MusiqText* m_details;
+    playlistDescriptionWidget* m_description;
+    MusiqText* m_status;
+    SpinnerWidget* m_loading;
+    playlistControlWidget* m_play;
+    MusiqIconButtonWidget* m_edit;
+    TrackList* m_tracks;
+    ui::Container* m_recommended_section;
+    MusiqText* m_recommended_status;
+    TrackList* m_recommended_tracks;
+    MediaMenuHandler& m_menu;
+};

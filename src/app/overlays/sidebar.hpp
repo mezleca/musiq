@@ -12,9 +12,9 @@ class ThumbnailCache;
 class MediaLinkHandler;
 struct MusicItem;
 
-class SideBarOverlay final : public ui::ResizableContainer {
+class Sidebar final : public ui::ResizableContainer {
 public:
-    explicit SideBarOverlay(
+    explicit Sidebar(
         ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu,
         std::function<void(std::string_view)> navigate, std::function<void()> create_playlist, OpenMenu open_playlist_menu
     );

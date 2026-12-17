@@ -5,14 +5,14 @@
 #include "../utils/navigation-history.hpp"
 #include "../session/session.hpp"
 #include "resources/thumbnails.hpp"
-#include "overlays/catalog-results.hpp"
-#include "overlays/channel-picker.hpp"
-#include "overlays/playlist-editor.hpp"
-#include "overlays/loading.hpp"
+#include "overlays/channel-picker-overlay.hpp"
+#include "overlays/home-page.hpp"
+#include "overlays/loading-overlay.hpp"
+#include "overlays/playlist-editor-overlay.hpp"
 #include "overlays/player-bar.hpp"
-#include "overlays/playlist.hpp"
-#include "overlays/queue.hpp"
-#include "overlays/settings.hpp"
+#include "overlays/playlist-page.hpp"
+#include "overlays/queue-overlay.hpp"
+#include "overlays/settings-page.hpp"
 #include "overlays/sidebar.hpp"
 #include "widgets/button.hpp"
 #include "media-actions.hpp"
@@ -34,13 +34,13 @@
 
 struct PlaylistItem {
     MusicItem media;
-    PlaylistOverlay* view = nullptr;
+    PlaylistPage* view = nullptr;
     ItemActionState deletion = ItemActionState::Idle;
     // an empty occurrence id identifies an addition, which targets a video rather than an existing row
     std::map<std::pair<std::string, std::string>, std::weak_ptr<ItemActionState>> track_actions{};
 };
 
-class SearchOverlay;
+class SearchPage;
 
 class MusiqApp {
 public:
@@ -83,8 +83,8 @@ private:
     void update_tracks(ui::Node& root);
     void open_playlist(MusicItem item);
     void update_playlists();
-    PlaylistOverlay& playlist_view(const std::string& id);
-    PlaylistOverlay* find_playlist_view(const std::string& id) const;
+    PlaylistPage& playlist_view(const std::string& id);
+    PlaylistPage* find_playlist_view(const std::string& id) const;
     void show_on_playlist(const std::string& source, const MusicItem& track);
     void save_playlist(PlaylistDraft draft);
     void create_playlist(PlaylistDraft&& draft);
@@ -100,10 +100,10 @@ private:
 
     MediaActions m_media_actions{*this};
     MusiqSession m_session;
-    SideBarOverlay* m_sidebar = nullptr;
+    Sidebar* m_sidebar = nullptr;
     UserProfileWidget* m_profile = nullptr;
     LoadingOverlay* m_loading = nullptr;
-    SettingsOverlay* m_settings_overlay = nullptr;
+    SettingsPage* m_settings_page = nullptr;
     ChannelPickerOverlay* m_channel_picker = nullptr;
     PlaylistEditorOverlay* m_playlist_editor = nullptr;
 
@@ -116,8 +116,9 @@ private:
     TaskQueue& m_tasks = TaskQueue::instance();
     CatalogBrowser m_catalog;
 
-    CatalogResultsWidget* m_home = nullptr;
-    SearchOverlay* m_search = nullptr;
+    HomePage* m_home = nullptr;
+    SearchPage* m_search = nullptr;
+    MusicSearchFilter m_search_filter = MusicSearchFilter::All;
     std::vector<NavigationPage*> m_page_order;
     ui::Container* m_pages = nullptr;
     NavigationPage* m_current_page = nullptr;
@@ -126,7 +127,7 @@ private:
     ThumbnailCache m_thumbnails;
     MpvPlayer m_player;
     PlaybackController m_playback;
-    PlayerBarOverlay* m_player_bar = nullptr;
+    PlayerBar* m_player_bar = nullptr;
     QueueOverlay* m_queue_overlay = nullptr;
 
     ui::Runtime m_runtime;

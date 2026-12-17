@@ -1,8 +1,7 @@
 #include "app.hpp"
-#include "overlays/search.hpp"
-#include "overlays/channel-catalog.hpp"
+#include "overlays/channel-page.hpp"
+#include "overlays/search-page.hpp"
 #include "theme.hpp"
-#include "widgets/text.hpp"
 #include "../utils/media.hpp"
 #include "../database/cache.hpp"
 #include "../database/settings.hpp"
@@ -14,10 +13,8 @@
 #include <arbor/backends/opengl/texture-loader.hpp>
 #include <arbor/backends/sdl/backend.hpp>
 #include <arbor/layout/container.hpp>
-#include <algorithm>
 #include <cstdlib>
 #include <memory>
-#include <optional>
 #include <utility>
 
 static constexpr size_t MAX_PAGES = 8;
@@ -53,7 +50,7 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
     main.set_size({grow(), grow()});
 
     const auto create_playlist = [this] { m_playlist_editor->show_create(); };
-    m_sidebar = &main.add<SideBarOverlay>(
+    m_sidebar = &main.add<Sidebar>(
         m_thumbnails, m_media_actions, m_media_actions, [this](std::string_view option) { navigate(option); }, create_playlist,
         [this, create_playlist](ImVec2 position) { return open_playlist_section_menu(position, create_playlist); }
     );
@@ -143,14 +140,14 @@ void MusiqApp::build_pages(Container& content) {
     m_pages = &content.add<Container>("pages", StackDirection::Vertical);
     m_pages->set_size({grow(), grow()});
 
-    m_home = &m_pages->add<CatalogResultsWidget>("home", m_thumbnails, catalog_actions());
+    m_home = &m_pages->add<HomePage>("home", m_thumbnails, catalog_actions());
     m_current_page = m_home;
     m_history.visit(*m_home);
 
-    m_search = &m_pages->add<SearchOverlay>("", m_thumbnails, catalog_actions());
+    m_search = &m_pages->add<SearchPage>("", m_thumbnails, catalog_actions(), m_search_filter);
     m_search->set_visible(false);
 
-    m_settings_overlay = &m_pages->add<SettingsOverlay>(
+    m_settings_page = &m_pages->add<SettingsPage>(
         m_runtime.fonts(), [this] { log_out(); },
         [this](int volume) {
             m_player_bar->set_volume(volume);
@@ -163,12 +160,12 @@ void MusiqApp::build_pages(Container& content) {
 }
 
 void MusiqApp::build_player() {
-    m_playback.on_volume([this](int volume) { m_settings_overlay->set_volume(volume); });
+    m_playback.on_volume([this](int volume) { m_settings_page->set_volume(volume); });
 
     auto& player = m_surface.root().add<Container>("player", StackDirection::Vertical);
     player.set_size({grow(), fit()});
-    m_player_bar = &player.add<PlayerBarOverlay>(
-        m_thumbnails, m_player, m_playback, [this](int volume) { m_settings_overlay->set_volume(volume); }, m_media_actions,
+    m_player_bar = &player.add<PlayerBar>(
+        m_thumbnails, m_player, m_playback, [this](int volume) { m_settings_page->set_volume(volume); }, m_media_actions,
         m_media_actions
     );
 
@@ -186,7 +183,7 @@ void MusiqApp::navigate(std::string_view page) {
         open_page(*m_search);
         m_navigation->focus_search();
     } else if (page == "settings") {
-        open_page(*m_settings_overlay);
+        open_page(*m_settings_page);
     } else {
         open_page(*m_home);
     }
@@ -199,9 +196,9 @@ void MusiqApp::open_page(NavigationPage& page) {
 
 void MusiqApp::show_page(PlaylistLoad playlist_load) {
     auto* next = m_history.current();
-    auto* playlist = dynamic_cast<PlaylistOverlay*>(next);
-    auto* catalog = dynamic_cast<CatalogResultsWidget*>(next);
-    auto* search = dynamic_cast<SearchOverlay*>(next);
+    auto* playlist = dynamic_cast<PlaylistPage*>(next);
+    auto* results = dynamic_cast<ResultsPage*>(next);
+    auto* search = dynamic_cast<SearchPage*>(next);
 
     std::string_view selected = next->id();
     if (playlist) {
@@ -210,13 +207,13 @@ void MusiqApp::show_page(PlaylistLoad playlist_load) {
         selected = "search";
     }
     m_sidebar->select(selected);
-    m_navigation->set_title(next == m_settings_overlay ? "Settings" : "");
+    m_navigation->set_title(next == m_settings_page ? "Settings" : "");
 
     // drop suggestions from the previous query so their late response cannot reopen the popup
     m_catalog.suggest({});
 
-    if (catalog) {
-        catalog->load(m_catalog, playlist_load == PlaylistLoad::Reload);
+    if (results) {
+        results->load(m_catalog, playlist_load == PlaylistLoad::Reload);
     } else if (playlist) {
         playlist->load(m_session.youtube(), playlist_load);
     }
@@ -230,7 +227,7 @@ void MusiqApp::show_page(PlaylistLoad playlist_load) {
 
     update_tracks(*m_current_page);
 
-    if (next != m_home && next != m_settings_overlay && next != m_search) {
+    if (next != m_home && next != m_settings_page && next != m_search) {
         std::erase(m_page_order, next);
         m_page_order.push_back(next);
     }
@@ -241,7 +238,7 @@ void MusiqApp::remove_page(NavigationPage& page) {
     m_history.discard(page);
     std::erase(m_page_order, &page);
 
-    if (const auto* playlist = dynamic_cast<const PlaylistOverlay*>(&page)) {
+    if (const auto* playlist = dynamic_cast<const PlaylistPage*>(&page)) {
         m_playlist_items.at(playlist->browse_id()).view = nullptr;
     }
 
@@ -261,26 +258,26 @@ void MusiqApp::prune_pages() {
 
 void MusiqApp::open_search(std::string query) {
     for (auto* page : m_page_order) {
-        auto* view = dynamic_cast<SearchOverlay*>(page);
+        auto* view = dynamic_cast<SearchPage*>(page);
         if (view && view->query() == query) {
             open_page(*view);
             return;
         }
     }
 
-    open_page(m_pages->add<SearchOverlay>(std::move(query), m_thumbnails, catalog_actions()));
+    open_page(m_pages->add<SearchPage>(std::move(query), m_thumbnails, catalog_actions(), m_search_filter));
 }
 
 void MusiqApp::open_channel(MusicBrowseRequest request) {
     for (auto* page : m_page_order) {
-        auto* view = dynamic_cast<ChannelCatalogOverlay*>(page);
+        auto* view = dynamic_cast<ChannelPage*>(page);
         if (view && view->request() == request) {
             open_page(*view);
             return;
         }
     }
 
-    open_page(m_pages->add<ChannelCatalogOverlay>(std::move(request), m_thumbnails, catalog_actions()));
+    open_page(m_pages->add<ChannelPage>(std::move(request), m_thumbnails, catalog_actions()));
 }
 
 void MusiqApp::update_catalog() {
@@ -292,7 +289,7 @@ void MusiqApp::update_catalog() {
         });
     }
 
-    if (auto* view = dynamic_cast<CatalogResultsWidget*>(m_current_page); view && view->update_results(m_catalog, changed)) {
+    if (auto* view = dynamic_cast<ResultsPage*>(m_current_page); view && view->update_results(m_catalog, changed)) {
         update_tracks(*view);
     }
 
@@ -305,10 +302,10 @@ CatalogActions MusiqApp::catalog_actions() {
     return {m_media_actions, m_media_actions, m_playback};
 }
 
-PlaylistOverlay& MusiqApp::playlist_view(const std::string& id) {
+PlaylistPage& MusiqApp::playlist_view(const std::string& id) {
     auto& entry = m_playlist_items.at(id);
     if (!entry.view) {
-        entry.view = &m_pages->add<PlaylistOverlay>(
+        entry.view = &m_pages->add<PlaylistPage>(
             entry.media, m_thumbnails, m_playback, m_media_actions,
             [this](const MusicPlaylist& playlist) { m_playlist_editor->show_edit(playlist); }, m_media_actions,
             [this, id](const std::string& video_id, const std::string& occurrence_id) {
@@ -324,7 +321,7 @@ PlaylistOverlay& MusiqApp::playlist_view(const std::string& id) {
     return *entry.view;
 }
 
-PlaylistOverlay* MusiqApp::find_playlist_view(const std::string& id) const {
+PlaylistPage* MusiqApp::find_playlist_view(const std::string& id) const {
     const auto entry = m_playlist_items.find(id);
     return entry == m_playlist_items.end() ? nullptr : entry->second.view;
 }
@@ -358,11 +355,11 @@ void MusiqApp::update_playback() {
         return;
     }
 
-    m_settings_overlay->refresh_playback();
+    m_settings_page->refresh_playback();
     m_player_bar->refresh();
     m_queue_overlay->refresh();
 
-    if (auto* playlist = dynamic_cast<PlaylistOverlay*>(m_current_page)) {
+    if (auto* playlist = dynamic_cast<PlaylistPage*>(m_current_page)) {
         playlist->update_playback();
     }
 }

@@ -48,12 +48,12 @@ void QueueButtonWidget::draw_after() {
     surface().input_router().register_blocker(*this, layout().visual_rect());
 }
 
-PlayerBarOverlay::PlayerBarOverlay(
+PlayerBar::PlayerBar(
     ThumbnailCache& thumbnails, MpvPlayer& player, PlaybackController& playback, std::function<void(int)> volume_changed,
     MediaLinkHandler& links, MediaMenuHandler& menu
 )
     : Container("player-bar", StackDirection::Horizontal), m_player(player), m_playback(playback) {
-    set_type_name("PlayerBarOverlay");
+    set_type_name("PlayerBar");
     set_size({grow(), px(104)});
     set_content_alignment(Anchor::CenterLeft);
 
@@ -153,7 +153,7 @@ PlayerBarOverlay::PlayerBarOverlay(
     });
 }
 
-void PlayerBarOverlay::refresh() {
+void PlayerBar::refresh() {
     const auto& queue = m_playback.queue();
     const auto* current = queue.current();
 
@@ -213,7 +213,7 @@ void PlayerBarOverlay::refresh() {
     m_status->set_visible(!error.empty());
 }
 
-void PlayerBarOverlay::apply_theme_defaults(const Theme& theme) {
+void PlayerBar::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
     style().background_color(theme.background_tertiary_color);

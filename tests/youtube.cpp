@@ -92,16 +92,10 @@ TEST_CASE("anonymous discovery flow", "[youtube][endpoint]") {
     REQUIRE(visitor->visitor_data == "CgtlocalVisitor");
 
     const YoutubeMusicCatalog catalog(client);
-    const auto suggestions = YoutubeMusicCatalog(client).suggestions("seed query");
+    const auto suggestions = catalog.suggestions("la vie en rose");
     REQUIRE(suggestions);
-    REQUIRE(suggestions->queries.size() == 1);
-    REQUIRE(suggestions->queries.front().query == "la vie en rose karaoke");
-
-    const auto results = catalog.search({.query = "search query"});
-    REQUIRE(results);
-    REQUIRE(results->shelves.size() == 1);
-    CHECK(results->shelves[0].title == "Other results");
-    CHECK(results->shelves[0].items.size() == 2);
+    REQUIRE(suggestions->queries.size() == 6);
+    CHECK(suggestions->queries.front().query == "la vie en rose");
 
     const auto home = catalog.browse({.browse_id = "FEmusic_home"});
     REQUIRE(home);
@@ -111,27 +105,50 @@ TEST_CASE("anonymous discovery flow", "[youtube][endpoint]") {
     REQUIRE(more_home);
 }
 
+TEST_CASE("filtered song search follows the recorded continuation", "[youtube][endpoint]") {
+    const YoutubeMusicSession session;
+    const YoutubeMusicClient client(session, test_config());
+    const YoutubeMusicCatalog catalog(client);
+
+    const auto results = catalog.search({.query = "oasis wonderwall", .filter = MusicSearchFilter::Songs});
+    REQUIRE(results);
+    REQUIRE(results->shelves.size() == 1);
+    REQUIRE(results->shelves.front().items.size() == 20);
+    CHECK(results->shelves.front().items.front().endpoint.video_id == "hpSrLjc5SMs");
+    REQUIRE(results->continuation);
+
+    const auto next = catalog.more(*results->continuation);
+    REQUIRE(next);
+    REQUIRE(next->shelves.size() == 1);
+    REQUIRE(next->shelves.front().items.size() == 20);
+    CHECK(next->shelves.front().items.front().endpoint.video_id == "nJtCgHOkE0Y");
+    CHECK(next->continuation.has_value());
+}
+
 TEST_CASE("artist browse parses distinct discography links", "[youtube][endpoint]") {
     CatalogBrowser browser(test_config());
-    const auto wait_for_page = [&browser] {
+    const auto wait_for_page = [&browser](const MusicBrowseRequest* request = nullptr) {
+        const auto state = [&]() -> const CatalogPageState& {
+            return request ? browser.channel_section_state(*request) : browser.channel_state();
+        };
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-        while (browser.channel_content().loading && std::chrono::steady_clock::now() < deadline) {
+        while (state().loading && std::chrono::steady_clock::now() < deadline) {
             TaskQueue::instance().drain();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        REQUIRE_FALSE(browser.channel_content().loading);
-        INFO(browser.channel_content().error);
-        REQUIRE(browser.channel_content().page);
+        REQUIRE_FALSE(state().loading);
+        INFO(state().error);
+        REQUIRE(state().page);
     };
 
-    browser.channel({.browse_id = "2026_05_get_artist2.json"});
+    browser.channel({.browse_id = "FEmusic_charts"});
     browser.channel({.browse_id = "UCJwGWV914kBlV4dKRn7AEFA"});
     REQUIRE(browser.channel_state().loading);
     wait_for_page();
     const auto page = browser.channel_state().page;
     REQUIRE(page->channel_header);
     CHECK(page->channel_header->title == "Hatsune Miku");
-    CHECK(page->channel_header->subscribers == "4.41M subscribers");
+    CHECK(page->channel_header->subscribers == "4.81M subscribers");
     CHECK_FALSE(page->channel_header->thumbnails.empty());
 
     const auto section = [&page](std::string_view title) { return std::ranges::find(page->shelves, title, &MusicShelf::title); };
@@ -147,39 +164,38 @@ TEST_CASE("artist browse parses distinct discography links", "[youtube][endpoint
     CHECK(albums->browse->params == "ggMIegYIARoCAQI%3D");
     CHECK(singles->browse->params == "ggMIegYIAhoCAQI%3D");
 
-    REQUIRE(browser.select_channel_section(albums->browse));
-    wait_for_page();
-    const auto releases = browser.channel_content().page;
+    browser.channel_section(*albums->browse);
+    wait_for_page(&*albums->browse);
+    const auto releases = browser.channel_section_state(*albums->browse).page;
     REQUIRE(releases->shelves.size() == 1);
     REQUIRE_FALSE(releases->shelves.front().items.empty());
-    CHECK(releases->shelves.front().items.front().title == "Moon Glow");
+    CHECK(releases->shelves.front().items.front().title == "Route C");
     CHECK(browser.channel_state().page == page);
 
-    REQUIRE(browser.more_channel_section());
-    wait_for_page();
-    REQUIRE(browser.channel_content().page == releases);
+    REQUIRE(browser.more_channel_section(*albums->browse));
+    wait_for_page(&*albums->browse);
+    REQUIRE(browser.channel_section_state(*albums->browse).page == releases);
     REQUIRE(releases->shelves.size() == 2);
     REQUIRE_FALSE(releases->shelves.back().items.empty());
     CHECK(releases->shelves.back().items.front().title == "Mirai To Aru Machi Sorae");
 
-    REQUIRE(browser.select_channel_section(singles->browse));
-    wait_for_page();
-    REQUIRE(browser.channel_content().page->shelves.size() == 1);
-    REQUIRE_FALSE(browser.channel_content().page->shelves.front().items.empty());
-    CHECK(browser.channel_content().page->shelves.front().items.front().title == "Capsule");
+    browser.channel_section(*singles->browse);
+    wait_for_page(&*singles->browse);
+    const auto singles_page = browser.channel_section_state(*singles->browse).page;
+    REQUIRE(singles_page->shelves.size() == 1);
+    REQUIRE_FALSE(singles_page->shelves.front().items.empty());
+    CHECK(singles_page->shelves.front().items.front().title == "Dema");
 
-    browser.select_channel_section(std::nullopt);
-    CHECK(browser.channel_content().page == page);
+    CHECK(browser.channel_state().page == page);
 
-    REQUIRE(browser.select_channel_section(albums->browse));
-    CHECK_FALSE(browser.channel_content().loading);
-    REQUIRE(browser.channel_content().page == releases);
-    CHECK(browser.channel_content().page->shelves.size() == 2);
+    browser.channel_section(*albums->browse);
+    CHECK_FALSE(browser.channel_section_state(*albums->browse).loading);
+    REQUIRE(browser.channel_section_state(*albums->browse).page == releases);
 }
 
 TEST_CASE("playlist browse separates track and recommendation continuations", "[youtube][endpoint]") {
     const auto config = test_config();
-    const auto session = authenticated_session(config);
+    const YoutubeMusicSession session;
     const YoutubeMusicClient client(session, config);
     const auto playlist = YoutubeMusicPlaylists(client).get("PLaZPMsuQNCsWn0iVMtGbaUXO6z-EdZaZm");
     REQUIRE(playlist);
@@ -187,8 +203,58 @@ TEST_CASE("playlist browse separates track and recommendation continuations", "[
     REQUIRE_FALSE(playlist->tracks.empty());
     REQUIRE(playlist->continuation);
     REQUIRE(playlist->recommendations_continuation);
-    CHECK(playlist->continuation->token.starts_with("4qmFsgL5"));
-    CHECK(playlist->recommendations_continuation->token.starts_with("4qmFsgI4"));
+    CHECK(playlist->continuation->token.starts_with("4qmFsgKHAR"));
+    CHECK(playlist->continuation->in_body);
+    CHECK(playlist->recommendations_continuation->token.starts_with("4qmFsgI0"));
+    CHECK_FALSE(playlist->recommendations_continuation->in_body);
+}
+
+TEST_CASE("playlist recommendation tokens retain channel scope", "[youtube]") {
+    const YoutubeMusicSession session;
+    const YoutubeMusicClient client(session);
+    MusicContinuation continuation;
+    continuation.set_scope(MusicRoute::Playlist, {.auth = MusicAuth::Required}, "other-channel");
+
+    const auto result = YoutubeMusicPlaylists(client).recommendations("PLtest", continuation);
+    REQUIRE_FALSE(result);
+    CHECK(result.error().kind == YoutubeErrorKind::Authentication);
+}
+
+TEST_CASE("playlist loading keeps recommendations separate from tracks", "[youtube][endpoint]") {
+    const auto config = test_config();
+    const auto session = authenticated_session(config);
+    bool fail = false;
+    SECTION("successful suggestions") {}
+    SECTION("failed suggestions leave the playlist usable") { fail = true; }
+
+    const MusicItem item{.endpoint = {.browse_id = fail ? "VLPLrecommendations-failure" : "VLPLrecommendations"}};
+    PlaylistBrowser browser(config);
+    REQUIRE(browser.load(session, item));
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while ((browser.loading() || browser.recommendations_loading()) && std::chrono::steady_clock::now() < deadline) {
+        TaskQueue::instance().drain();
+        browser.poll(item);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE_FALSE(browser.loading());
+    REQUIRE_FALSE(browser.recommendations_loading());
+    CHECK(browser.error().empty());
+    REQUIRE(browser.playlist().tracks.size() == 1);
+    CHECK(browser.playlist().tracks.front().endpoint.video_id == "actual");
+
+    if (fail) {
+        CHECK_FALSE(browser.recommendations_error().empty());
+        CHECK(browser.recommendations().empty());
+    } else {
+        CHECK(browser.recommendations_error().empty());
+        REQUIRE(browser.recommendations().size() == 1);
+        CHECK(browser.recommendations().front().endpoint.video_id == "suggested");
+        CHECK(browser.recommendations().front().playlist_set_video_id.empty());
+    }
+
+    browser.invalidate();
+    CHECK(browser.recommendations().empty());
 }
 
 TEST_CASE("album links use the release header and track shelf", "[youtube][endpoint]") {
@@ -224,34 +290,35 @@ TEST_CASE("channel playlist does not paginate recommendations as tracks", "[yout
     const auto config = test_config();
     const YoutubeMusicSession session;
     const YoutubeMusicClient client(session, config);
-    const auto playlist = YoutubeMusicPlaylists(client).get("PLxyTaDz8f5PBc-8kE36gvB-eflhODG2dw");
+    const auto playlist = YoutubeMusicPlaylists(client).get("PLlocal-recommendations");
     REQUIRE(playlist);
     REQUIRE(playlist->recommendations_continuation);
     REQUIRE_FALSE(playlist->continuation);
 
     CatalogBrowser browser(config);
-    REQUIRE(browser.select_channel_section(MusicBrowseRequest{.browse_id = "VLPLxyTaDz8f5PBc-8kE36gvB-eflhODG2dw"}));
+    const MusicBrowseRequest request{.browse_id = "VLPLlocal-recommendations"};
+    browser.channel_section(request);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (browser.channel_content().loading && std::chrono::steady_clock::now() < deadline) {
+    while (browser.channel_section_state(request).loading && std::chrono::steady_clock::now() < deadline) {
         TaskQueue::instance().drain();
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    REQUIRE(browser.channel_content().page);
-    CHECK_FALSE(browser.more_channel_section());
+    REQUIRE(browser.channel_section_state(request).page);
+    CHECK_FALSE(browser.more_channel_section(request));
 }
 
-TEST_CASE("catalog browse parses the recorded YouTube Music layouts", "[youtube][endpoint]") {
+TEST_CASE("catalog browse parses the YouTube Music fixtures", "[youtube][endpoint]") {
     const YoutubeMusicSession session;
     const YoutubeMusicClient client(session, test_config());
     const YoutubeMusicCatalog catalog(client);
-    const auto index = client.post("test/recorded-browse", json::object(), {});
+    const auto index = client.post("test/browse-fixtures", json::object(), {});
     REQUIRE(index);
-    const auto fixtures = index->data.at("fixtures").get<std::vector<std::string>>();
-    REQUIRE_FALSE(fixtures.empty());
+    const auto browse_ids = index->data.at("browseIds").get<std::vector<std::string>>();
+    REQUIRE_FALSE(browse_ids.empty());
 
-    for (const auto& fixture : fixtures) {
-        CAPTURE(fixture);
-        const auto page = catalog.browse({.browse_id = fixture});
+    for (const auto& browse_id : browse_ids) {
+        CAPTURE(browse_id);
+        const auto page = catalog.browse({.browse_id = browse_id});
         if (!page) {
             FAIL_CHECK(page.error().message);
         }

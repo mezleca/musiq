@@ -28,9 +28,9 @@ private:
     void draw_after() override;
 };
 
-class PlayerBarOverlay final : public ui::Container {
+class PlayerBar final : public ui::Container {
 public:
-    PlayerBarOverlay(
+    PlayerBar(
         ThumbnailCache& thumbnails, MpvPlayer& player, PlaybackController& playback, std::function<void(int)> volume_changed,
         MediaLinkHandler& links, MediaMenuHandler& menu
     );

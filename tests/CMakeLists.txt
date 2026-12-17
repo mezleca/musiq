@@ -48,8 +48,3 @@ add_test(
     NAME youtube_endpoint_tests
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/python/server.py" "$<TARGET_FILE:tests>"
 )
-
-add_test(
-    NAME playlist_recommendations_endpoint_tests
-    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/python/playlist-recommendations.py" "$<TARGET_FILE:tests>"
-)

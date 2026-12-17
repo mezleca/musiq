@@ -482,10 +482,10 @@ void MusiqApp::update_playlist_cover(const std::string& browse_id, const std::ve
 
 void MusiqApp::update_playlists() {
     bool refresh_library = false;
-    PlaylistOverlay* ready_playlist = nullptr;
+    PlaylistPage* ready_playlist = nullptr;
 
     for (const auto& page : m_pages->children()) {
-        auto* view = dynamic_cast<PlaylistOverlay*>(page.get());
+        auto* view = dynamic_cast<PlaylistPage*>(page.get());
         if (!view || view->removal_pending()) {
             continue;
         }

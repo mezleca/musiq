@@ -7,4 +7,9 @@ class QueueEndpoint(Endpoint):
             return False
         return request.get("videoId") == "video-id" or request.get("continuation") == "queue-token"
 
-ENDPOINTS = (QueueEndpoint("POST", "/youtubei/v1/next", "next.json"),)
+    def response_body(self, handler, request, query):
+        return b'''{"continuationContents":{"playlistPanelContinuation":{
+            "contents":[],"continuations":[{"nextContinuationData":{"continuation":"queue-token"}}]
+        }}}'''
+
+ENDPOINTS = (QueueEndpoint("POST", "/youtubei/v1/next"),)

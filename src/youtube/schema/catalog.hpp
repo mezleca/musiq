@@ -30,7 +30,6 @@ struct MusicChannelHeader {
 struct MusicPage {
     void set_scope(MusicRoute route, const MusicRequestOptions& options, std::string_view identity);
     void append(MusicPage page);
-    void group_search_results();
 
     std::vector<MusicShelf> shelves;
     std::optional<MusicContinuation> continuation;
@@ -45,6 +44,7 @@ enum class MusicSearchFilter : uint8_t {
     Albums,
     Artists,
     Playlists,
+    Profiles,
 };
 
 struct MusicSearchRequest {

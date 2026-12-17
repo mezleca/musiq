@@ -1,14 +1,13 @@
 #include "catalog.hpp"
 #include "client.hpp"
+#include <algorithm>
 #include <utility>
 
 YoutubeMusicCatalog::YoutubeMusicCatalog(const YoutubeMusicClient& client) : m_client(client) {}
 
 YoutubeResult<MusicPage>
 YoutubeMusicCatalog::search(const MusicSearchRequest& request, const MusicRequestOptions& options) const {
-    auto result = page(MusicRoute::Search, "search", request, options);
-    if (result && request.filter == MusicSearchFilter::All) result->group_search_results();
-    return result;
+    return page(MusicRoute::Search, "search", request, options);
 }
 
 YoutubeResult<MusicSuggestions>
@@ -36,13 +35,14 @@ YoutubeResult<MusicPage> YoutubeMusicCatalog::more(const MusicContinuation& cont
         return youtube_error(YoutubeErrorKind::Authentication, "continuation belongs to another channel");
     }
 
-    if (continuation.route == MusicRoute::Browse && continuation.in_body) {
-        return page(MusicRoute::Browse, "browse", {{"continuation", continuation.token}}, continuation.request_options());
+    const auto endpoint = continuation.route == MusicRoute::Search ? "search" : "browse";
+    if (continuation.in_body) {
+        return page(continuation.route, endpoint, {{"continuation", continuation.token}}, continuation.request_options());
     }
 
     return page(
-        continuation.route, continuation.route == MusicRoute::Search ? "search" : "browse", json::object(),
-        continuation.request_options(), {{"ctoken", continuation.token}, {"continuation", continuation.token}, {"type", "next"}}
+        continuation.route, endpoint, json::object(), continuation.request_options(),
+        {{"ctoken", continuation.token}, {"continuation", continuation.token}, {"type", "next"}}
     );
 }
 
@@ -64,6 +64,13 @@ YoutubeResult<MusicPage> YoutubeMusicCatalog::page(
     }
 
     auto result = youtube_parse<MusicPage>(std::move(response));
-    if (result) result->set_scope(route, resolved, m_client.identity());
+    if (result) {
+        if (route == MusicRoute::Search && !result->continuation) {
+            const auto shelf =
+                std::ranges::find_if(result->shelves, [](const MusicShelf& shelf) { return shelf.continuation.has_value(); });
+            if (shelf != result->shelves.end()) result->continuation = shelf->continuation;
+        }
+        result->set_scope(route, resolved, m_client.identity());
+    }
     return result;
 }

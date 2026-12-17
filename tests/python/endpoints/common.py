@@ -1,15 +1,11 @@
 import json
 from dataclasses import dataclass
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-
-FIXTURES = Path(__file__).parent.parent / "fixtures"
 
 @dataclass(frozen=True)
 class Endpoint:
     method: str
     path: str
-    fixture: str | None = None
 
     def matches(self, method: str, url: str) -> bool:
         return method == self.method and urlsplit(url).path == self.path
@@ -22,6 +18,11 @@ class Endpoint:
             handler.send_error(400)
             return
 
+        status = self.response_status(request, query)
+        if status != 200:
+            handler.send_error(status)
+            return
+
         body = self.response_body(handler, request, query)
         if body is None:
             handler.respond(200)
@@ -29,7 +30,10 @@ class Endpoint:
             handler.respond(200, body, {"Content-Type": "application/json"})
 
     def response_body(self, handler, request, query) -> bytes | None:
-        return (FIXTURES / self.fixture).read_bytes() if self.fixture is not None else None
+        return None
+
+    def response_status(self, request, query) -> int:
+        return 200
 
     def validate(self, handler, request: dict, query: dict[str, list[str]], raw: bytes) -> bool:
         if self.path.startswith("/youtubei/v1/"):

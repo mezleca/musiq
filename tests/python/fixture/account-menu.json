@@ -1,0 +1,299 @@
+{
+  "responseContext": {
+    "visitorData": "<redacted>"
+  },
+  "actions": [
+    {
+      "openPopupAction": {
+        "popup": {
+          "multiPageMenuRenderer": {
+            "header": {
+              "activeAccountHeaderRenderer": {
+                "accountName": {
+                  "runs": [
+                    {
+                      "text": "<redacted>"
+                    }
+                  ]
+                },
+                "accountPhoto": {
+                  "thumbnails": [
+                    {
+                      "url": "<redacted>",
+                      "width": 108,
+                      "height": 108
+                    }
+                  ]
+                },
+                "settingsEndpoint": {
+                  "applicationSettingsEndpoint": {
+                    "hack": true
+                  }
+                },
+                "manageAccountTitle": {
+                  "runs": [
+                    {
+                      "text": "Manage your Google Account",
+                      "navigationEndpoint": {
+                        "urlEndpoint": {
+                          "url": "<redacted>",
+                          "target": "TARGET_NEW_WINDOW"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "channelHandle": {
+                  "runs": [
+                    {
+                      "text": "<redacted>"
+                    }
+                  ]
+                }
+              }
+            },
+            "sections": [
+              {
+                "multiPageMenuSectionRenderer": {
+                  "items": [
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "ACCOUNT_BOX"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Your channel"
+                            }
+                          ]
+                        },
+                        "navigationEndpoint": {
+                          "browseEndpoint": {
+                            "browseId": "<redacted>",
+                            "canonicalBaseUrl": "<redacted>",
+                            "browseEndpointContextSupportedConfigs": {
+                              "browseEndpointContextMusicConfig": {
+                                "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "UNLIMITED"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Get Music Premium"
+                            }
+                          ]
+                        },
+                        "navigationEndpoint": {
+                          "browseEndpoint": {
+                            "browseId": "<redacted>",
+                            "params": "<redacted>",
+                            "canonicalBaseUrl": "<redacted>"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "SWITCH_ACCOUNTS"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Switch account"
+                            }
+                          ]
+                        },
+                        "secondaryIcon": {
+                          "iconType": "CHEVRON_RIGHT"
+                        },
+                        "serviceEndpoint": {
+                          "getAccountSwitcherEndpoint": {
+                            "hack": true
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "EXIT_TO_APP"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Sign out"
+                            }
+                          ]
+                        },
+                        "navigationEndpoint": {
+                          "signOutEndpoint": {
+                            "hack": true
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "multiPageMenuSectionRenderer": {
+                  "items": [
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "CLOUD_UPLOAD"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Upload music"
+                            }
+                          ]
+                        },
+                        "serviceEndpoint": {
+                          "signalServiceEndpoint": {
+                            "signal": "CLIENT_SIGNAL",
+                            "actions": [
+                              {
+                                "signalAction": {
+                                  "signal": "OPEN_FILE_PICKER"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "WATCH_HISTORY"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "History"
+                            }
+                          ]
+                        },
+                        "navigationEndpoint": {
+                          "browseEndpoint": {
+                            "browseId": "FEmusic_history"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "SETTINGS"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Settings"
+                            }
+                          ]
+                        },
+                        "navigationEndpoint": {
+                          "applicationSettingsEndpoint": {
+                            "hack": true
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "PRIVACY_INFO"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Terms & privacy policy"
+                            }
+                          ]
+                        },
+                        "navigationEndpoint": {
+                          "urlEndpoint": {
+                            "url": "<redacted>"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "HELP"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Help"
+                            }
+                          ]
+                        },
+                        "serviceEndpoint": {
+                          "signalServiceEndpoint": {
+                            "signal": "CLIENT_SIGNAL",
+                            "actions": [
+                              {
+                                "signalAction": {
+                                  "signal": "HELP"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "compactLinkRenderer": {
+                        "icon": {
+                          "iconType": "FEEDBACK"
+                        },
+                        "title": {
+                          "runs": [
+                            {
+                              "text": "Send feedback"
+                            }
+                          ]
+                        },
+                        "serviceEndpoint": {
+                          "signalServiceEndpoint": {
+                            "signal": "CLIENT_SIGNAL",
+                            "actions": [
+                              {
+                                "sendFeedbackAction": {
+                                  "bucket": "Kevlar"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "style": "MULTI_PAGE_MENU_STYLE_TYPE_ACCOUNT"
+          }
+        },
+        "popupType": "DROPDOWN",
+        "reusePopup": true
+      }
+    }
+  ]
+}

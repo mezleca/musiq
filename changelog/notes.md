@@ -1,3 +1,7 @@
+# v0.13.0
+- **Search:** added search filters
+- **Overlay:** fixed home and search overlay flicking on load
+
 # v0.12.0
 - **Playlist:** 
 	- use link widget for author
@@ -11,6 +15,7 @@
     - fixed some issues with the recommendation box
 - **Search:** dont show pending recommendations after search
 - **Profile:** fix parser error on unrecognized thumbnail renderer
+
 # v0.11.0
 - **Sidebar:**
     - match page background and show right border

@@ -21,7 +21,7 @@ struct CatalogPageState {
 };
 
 struct CatalogSearch {
-    std::string query;
+    MusicSearchRequest request;
     CatalogPageState state;
 };
 
@@ -42,11 +42,11 @@ public:
     }
     void home(bool refresh = false);
     bool more_home();
-    void search(std::string query, bool refresh = false);
+    void search(MusicSearchRequest request, bool refresh = false);
+    bool more_search(const MusicSearchRequest& request);
     void channel(MusicBrowseRequest request, bool refresh = false);
-    // returns whether the selection changed and starts loading a newly selected section
-    bool select_channel_section(const std::optional<MusicBrowseRequest>& request);
-    bool more_channel_section();
+    void channel_section(const MusicBrowseRequest& request);
+    bool more_channel_section(const MusicBrowseRequest& request);
     void suggest(std::string query);
 
     // reloads the saved playlists for the current session, keeping home and search state
@@ -61,47 +61,38 @@ public:
         return m_home;
     }
 
-    const std::string& search_query() const {
-        return m_query;
-    }
-
-    const CatalogPageState& search_state() const;
+    const CatalogPageState& search_state(const MusicSearchRequest& request) const;
     const CatalogPageState& channel_state() const {
         return m_channel;
     }
 
-    const CatalogPageState& channel_content() const {
-        return m_channel_section_request ? m_channel_section : m_channel;
-    }
-
-    const std::optional<MusicBrowseRequest>& channel_section() const {
-        return m_channel_section_request;
-    }
+    const CatalogPageState& channel_section_state(const MusicBrowseRequest& request) const;
 
     const MusicSuggestions& suggestions() const {
         return m_suggestions;
     }
 
 private:
-    void queue_page(std::string query, CatalogPageState& state);
+    CatalogSearch* find_search(const MusicSearchRequest& request);
+    const CatalogSearch* find_search(const MusicSearchRequest& request) const;
+    void queue_home();
+    void queue_search(CatalogSearch& search, std::optional<MusicContinuation> continuation = {});
     void prune_searches();
     void load_library_page(std::optional<MusicContinuation> continuation = {});
     void accept_library(YoutubeResult<MusicPage> result);
-    void accept_page(std::string query, bool append, YoutubeResult<MusicPage> result);
+    void accept_home(bool append, YoutubeResult<MusicPage> result);
+    void accept_search(MusicSearchRequest request, bool append, YoutubeResult<MusicPage> result);
     void publish_page(CatalogPageState& state, std::string_view name, bool append, YoutubeResult<MusicPage> result);
-    void load_channel_section(std::optional<MusicContinuation> continuation = {});
+    void load_channel_section(const MusicBrowseRequest& request, std::optional<MusicContinuation> continuation = {});
 
     YoutubeMusicConfig m_config;
     YoutubeMusicSession m_session;
     CatalogPageState m_home;
     CatalogPageState m_channel;
     MusicBrowseRequest m_channel_request;
-    CatalogPageState m_channel_section;
-    std::optional<MusicBrowseRequest> m_channel_section_request;
     std::vector<std::pair<MusicBrowseRequest, CatalogPageState>> m_channel_sections;
 
     std::vector<CatalogSearch> m_searches;
-    std::string m_query;
     MusicSuggestions m_suggestions;
 
     std::vector<MusicItem> m_library;

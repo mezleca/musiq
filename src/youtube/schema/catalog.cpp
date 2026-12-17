@@ -1,7 +1,5 @@
 #include "catalog.hpp"
 
-#include <algorithm>
-#include <iterator>
 #include <stdexcept>
 #include <utility>
 #include <type_traits>
@@ -25,44 +23,22 @@ void MusicPage::set_scope(MusicRoute route, const MusicRequestOptions& options, 
     }
 }
 
-void MusicPage::group_search_results() {
-    const auto flat = [](const MusicShelf& shelf) { return shelf.title.empty() && !shelf.carousel && !shelf.continuation; };
-    const auto first = std::ranges::find_if(shelves, flat);
-    if (first == shelves.end()) return;
-
-    MusicShelf other{.title = "Other results"};
-    for (auto shelf = first; shelf != shelves.end(); ++shelf) {
-        if (!flat(*shelf)) continue;
-        for (auto& item : shelf->items)
-            other.items.push_back(std::move(item));
-    }
-
-    const auto index = first - shelves.begin();
-    std::erase_if(shelves, flat);
-    const auto existing = std::ranges::find(shelves, "Other results", &MusicShelf::title);
-    if (existing != shelves.end()) {
-        existing->items.insert(
-            existing->items.end(), std::make_move_iterator(other.items.begin()), std::make_move_iterator(other.items.end())
-        );
-        return;
-    }
-    shelves.insert(shelves.begin() + index, std::move(other));
-}
-
 std::string_view search_filter_params(MusicSearchFilter filter) {
     switch (filter) {
         case MusicSearchFilter::All:
             return {};
         case MusicSearchFilter::Songs:
-            return "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
+            return "EgWKAQIIAWoMEA4QChADEAQQCRAF";
         case MusicSearchFilter::Videos:
-            return "EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D";
+            return "EgWKAQIQAWoMEA4QChADEAQQCRAF";
         case MusicSearchFilter::Albums:
-            return "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D";
+            return "EgWKAQIYAWoMEA4QChADEAQQCRAF";
         case MusicSearchFilter::Artists:
-            return "EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D";
+            return "EgWKAQIgAWoMEA4QChADEAQQCRAF";
         case MusicSearchFilter::Playlists:
-            return "EgeKAQQoAEABagoQAxAEEAoQCRAF";
+            return "Eg-KAQwIABAAGAAgACgBMABqChAEEAMQCRAFEAo%3D";
+        case MusicSearchFilter::Profiles:
+            return "EgWKAQJYAWoMEA4QChADEAQQCRAF";
     }
     return {};
 }
@@ -144,8 +120,11 @@ static void append_shelf(const json& entry, std::vector<MusicShelf>& shelves) {
     const auto section = entry.find("itemSectionRenderer");
     if (section != entry.end()) {
         MusicShelf shelf;
-        shelf.items = catalog_items(section->at("contents"));
-        if (!shelf.items.empty()) shelves.push_back(std::move(shelf));
+        const auto& items = section->at("contents");
+        shelf.items = catalog_items(items);
+        shelf.continuation = music_continuation(*section);
+        if (!shelf.continuation && !items.empty()) shelf.continuation = music_continuation_item(items.back());
+        if (!shelf.items.empty() || shelf.continuation) shelves.push_back(std::move(shelf));
         return;
     }
     const auto card = entry.find("musicCardShelfRenderer");
@@ -206,6 +185,7 @@ void from_json(const json& data, MusicPage& value) {
     };
     static const auto paths = {
         json::json_pointer("/contents/tabbedSearchResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer"),
+        json::json_pointer("/contents/sectionListRenderer"),
         json::json_pointer("/contents/singleColumnBrowseResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer"),
         json::json_pointer("/contents/twoColumnBrowseResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer"),
         json::json_pointer("/contents/twoColumnBrowseResultsRenderer/secondaryContents/sectionListRenderer"),

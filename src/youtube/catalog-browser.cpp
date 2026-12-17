@@ -13,7 +13,7 @@ CatalogBrowser::CatalogBrowser(YoutubeMusicConfig config) : m_config(std::move(c
 void CatalogBrowser::set_session(const YoutubeMusicSession& session) {
     m_pages.clear();
     m_channel_tasks.clear();
-    select_channel_section(std::nullopt);
+    m_channel_section_tasks.clear();
     m_channel_sections.clear();
 
     m_changes = {};
@@ -22,7 +22,6 @@ void CatalogBrowser::set_session(const YoutubeMusicSession& session) {
     m_channel = {};
     m_channel_request = {};
     m_searches.clear();
-    m_query.clear();
     m_library.clear();
     m_added_playlist_ids.clear();
     refresh_library();
@@ -97,31 +96,75 @@ void CatalogBrowser::remove_playlist(std::string_view browse_id) {
     m_changes.library = true;
 }
 
-const CatalogPageState& CatalogBrowser::search_state() const {
-    static const CatalogPageState empty;
-    const auto entry = std::ranges::find(m_searches, m_query, &CatalogSearch::query);
-    return entry == m_searches.end() ? empty : entry->state;
+CatalogSearch* CatalogBrowser::find_search(const MusicSearchRequest& request) {
+    const auto match = [&](const CatalogSearch& search) {
+        return search.request.query == request.query && search.request.filter == request.filter;
+    };
+    const auto entry = std::ranges::find_if(m_searches, match);
+    return entry == m_searches.end() ? nullptr : &*entry;
 }
 
-void CatalogBrowser::queue_page(std::string query, CatalogPageState& state) {
-    state.loading = true;
-    state.error.clear();
+const CatalogSearch* CatalogBrowser::find_search(const MusicSearchRequest& request) const {
+    const auto match = [&](const CatalogSearch& search) {
+        return search.request.query == request.query && search.request.filter == request.filter;
+    };
+    const auto entry = std::ranges::find_if(m_searches, match);
+    return entry == m_searches.end() ? nullptr : &*entry;
+}
 
-    LOG_INFO("[catalog] loading {}", query.empty() ? "home" : "search");
+const CatalogPageState& CatalogBrowser::search_state(const MusicSearchRequest& request) const {
+    static const CatalogPageState empty;
+    const auto* search = find_search(request);
+    return search ? search->state : empty;
+}
+
+void CatalogBrowser::queue_home() {
+    m_home.loading = true;
+    m_home.error.clear();
+
+    LOG_INFO("[catalog] loading home");
 
     m_tasks.enqueue(
         m_pages,
-        [session = m_session, config = m_config, query] {
+        [session = m_session, config = m_config] {
             const YoutubeMusicClient client(session, config);
-            const YoutubeMusicCatalog catalog(client);
-            return query.empty() ? catalog.browse({.browse_id = "FEmusic_home"}) : catalog.search({.query = query});
+            return YoutubeMusicCatalog(client).browse({.browse_id = "FEmusic_home"});
         },
-        [this, query](auto result) { accept_page(query, false, youtube_result(std::move(result))); }
+        [this](auto result) { accept_home(false, youtube_result(std::move(result))); }
+    );
+}
+
+void CatalogBrowser::queue_search(CatalogSearch& search, std::optional<MusicContinuation> continuation) {
+    search.state.loading = true;
+    search.state.error.clear();
+
+    LOG_INFO("[catalog] loading search");
+
+    const auto request = search.request;
+    if (continuation) {
+        m_tasks.enqueue(
+            m_pages,
+            [session = m_session, config = m_config, continuation = std::move(*continuation)] {
+                const YoutubeMusicClient client(session, config);
+                return YoutubeMusicCatalog(client).more(continuation);
+            },
+            [this, request](auto result) { accept_search(request, true, youtube_result(std::move(result))); }
+        );
+        return;
+    }
+
+    m_tasks.enqueue(
+        m_pages,
+        [session = m_session, config = m_config, request] {
+            const YoutubeMusicClient client(session, config);
+            return YoutubeMusicCatalog(client).search(request);
+        },
+        [this, request](auto result) { accept_search(request, false, youtube_result(std::move(result))); }
     );
 }
 
 void CatalogBrowser::home(bool refresh) {
-    if (!m_home.loading && (refresh || !m_home.page)) queue_page({}, m_home);
+    if (!m_home.loading && (refresh || !m_home.page)) queue_home();
 }
 
 bool CatalogBrowser::more_home() {
@@ -135,31 +178,46 @@ bool CatalogBrowser::more_home() {
             const YoutubeMusicClient client(session, config);
             return YoutubeMusicCatalog(client).more(continuation);
         },
-        [this](auto result) { accept_page({}, true, youtube_result(std::move(result))); }
+        [this](auto result) { accept_home(true, youtube_result(std::move(result))); }
     );
 
     return true;
 }
 
-void CatalogBrowser::search(std::string query, bool refresh) {
-    m_query = std::move(query);
-    if (m_query.empty()) {
+void CatalogBrowser::search(MusicSearchRequest request, bool refresh) {
+    if (request.query.empty()) {
         return;
     }
 
-    const auto entry = std::ranges::find(m_searches, m_query, &CatalogSearch::query);
-    if (entry == m_searches.end()) {
-        m_searches.push_back({m_query, {}});
-    } else if (entry != m_searches.end() - 1) {
-        auto search = std::move(*entry);
-        m_searches.erase(entry);
-        m_searches.push_back(std::move(search));
+    auto entry = find_search(request);
+    if (entry == nullptr) {
+        m_searches.push_back({std::move(request), {}});
+        entry = &m_searches.back();
+    } else {
+        const auto index = static_cast<std::size_t>(entry - m_searches.data());
+        if (index != m_searches.size() - 1) {
+            auto search = std::move(*entry);
+            m_searches.erase(m_searches.begin() + index);
+            m_searches.push_back(std::move(search));
+            entry = &m_searches.back();
+        }
     }
 
-    auto& state = m_searches.back().state;
-    if (!state.loading && (refresh || !state.page)) {
-        queue_page(m_query, state);
+    if (!entry->state.loading && (refresh || !entry->state.page)) {
+        queue_search(*entry);
     }
+}
+
+bool CatalogBrowser::more_search(const MusicSearchRequest& request) {
+    auto* search = find_search(request);
+    if (!search || search->state.loading || !search->state.error.empty() || !search->state.page ||
+        !search->state.page->continuation) {
+        return false;
+    }
+
+    const auto continuation = *search->state.page->continuation;
+    queue_search(*search, continuation);
+    return true;
 }
 
 void CatalogBrowser::channel(MusicBrowseRequest request, bool refresh) {
@@ -170,7 +228,7 @@ void CatalogBrowser::channel(MusicBrowseRequest request, bool refresh) {
     }
     if (m_channel.loading || (!refresh && m_channel.page)) return;
 
-    select_channel_section(std::nullopt);
+    m_channel_section_tasks.clear();
     m_channel_sections.clear();
     m_channel.loading = true;
     m_channel.error.clear();
@@ -187,54 +245,44 @@ void CatalogBrowser::channel(MusicBrowseRequest request, bool refresh) {
     );
 }
 
-bool CatalogBrowser::select_channel_section(const std::optional<MusicBrowseRequest>& request) {
-    if (request == m_channel_section_request) return false;
-
-    // cancel the old request before switching the state its callback would update
-    m_channel_section_tasks.clear();
-    // keep completed rows so a canceled continuation can resume from the same token
-    if (m_channel_section_request && m_channel_section.page) {
-        m_channel_section.loading = false;
-        m_channel_sections.emplace_back(std::move(*m_channel_section_request), std::move(m_channel_section));
-    }
-
-    m_channel_section = {};
-    m_channel_section_request = request;
-    m_changes.channel = true;
-    if (request) {
-        const auto cached = std::ranges::find_if(m_channel_sections, [&](const auto& entry) { return entry.first == *request; });
-        if (cached != m_channel_sections.end()) {
-            m_channel_section = std::move(cached->second);
-            m_channel_sections.erase(cached);
-        } else {
-            load_channel_section();
-        }
-    }
-    return true;
+const CatalogPageState& CatalogBrowser::channel_section_state(const MusicBrowseRequest& request) const {
+    static const CatalogPageState empty;
+    const auto section = std::ranges::find(m_channel_sections, request, &decltype(m_channel_sections)::value_type::first);
+    return section == m_channel_sections.end() ? empty : section->second;
 }
 
-bool CatalogBrowser::more_channel_section() {
-    const auto& state = m_channel_section;
+void CatalogBrowser::channel_section(const MusicBrowseRequest& request) {
+    const auto& state = channel_section_state(request);
+    if (!state.loading && !state.page) {
+        load_channel_section(request);
+    }
+}
+
+bool CatalogBrowser::more_channel_section(const MusicBrowseRequest& request) {
+    const auto& state = channel_section_state(request);
     if (state.loading || !state.error.empty() || !state.page || !state.page->continuation) return false;
 
-    load_channel_section(state.page->continuation);
+    load_channel_section(request, state.page->continuation);
     return true;
 }
 
-void CatalogBrowser::load_channel_section(std::optional<MusicContinuation> continuation) {
-    m_channel_section.loading = true;
+void CatalogBrowser::load_channel_section(const MusicBrowseRequest& request, std::optional<MusicContinuation> continuation) {
+    auto section = std::ranges::find(m_channel_sections, request, &decltype(m_channel_sections)::value_type::first);
+    auto& state = section == m_channel_sections.end() ? m_channel_sections.emplace_back(request, CatalogPageState{}).second
+                                                      : section->second;
+    state.loading = true;
+    state.error.clear();
     const bool append = continuation.has_value();
-    const bool playlist = !append && m_channel_section_request->browse_id.starts_with("VL");
+    const bool playlist = !append && request.browse_id.starts_with("VL");
 
     m_tasks.enqueue(
         m_channel_section_tasks,
-        [session = m_session, config = m_config, request = append ? std::nullopt : m_channel_section_request,
-         continuation = std::move(continuation)] {
+        [session = m_session, config = m_config, request, continuation = std::move(continuation)] {
             const YoutubeMusicClient client(session, config);
             const YoutubeMusicCatalog catalog(client);
-            return continuation ? catalog.more(*continuation) : catalog.browse(*request);
+            return continuation ? catalog.more(*continuation) : catalog.browse(request);
         },
-        [this, append, playlist](auto outcome) {
+        [this, request, append, playlist](auto outcome) {
             auto result = youtube_result(std::move(outcome));
 
             // the initial playlist's page token is for recommendations even when the track shelf has no token
@@ -244,7 +292,8 @@ void CatalogBrowser::load_channel_section(std::optional<MusicContinuation> conti
                 result->continuation = shelf == result->shelves.end() ? std::nullopt : shelf->continuation;
             }
 
-            publish_page(m_channel_section, "channel section", append, std::move(result));
+            const auto section = std::ranges::find(m_channel_sections, request, &decltype(m_channel_sections)::value_type::first);
+            publish_page(section->second, "channel section", append, std::move(result));
             m_changes.channel = true;
         }
     );
@@ -252,7 +301,7 @@ void CatalogBrowser::load_channel_section(std::optional<MusicContinuation> conti
 
 void CatalogBrowser::prune_searches() {
     for (auto entry = m_searches.begin(); m_searches.size() > 12 && entry != m_searches.end();) {
-        if (entry->query != m_query && !entry->state.loading) {
+        if (!entry->state.loading) {
             entry = m_searches.erase(entry);
         } else {
             ++entry;
@@ -306,12 +355,19 @@ void CatalogBrowser::accept_library(YoutubeResult<MusicPage> result) {
     m_changes.library = true;
 }
 
-void CatalogBrowser::accept_page(std::string query, bool append, YoutubeResult<MusicPage> result) {
-    const bool home = query.empty();
-    auto& state = home ? m_home : std::ranges::find(m_searches, query, &CatalogSearch::query)->state;
-    publish_page(state, home ? "home" : "search", append, std::move(result));
-    m_changes.home |= home;
-    m_changes.search |= !home && query == m_query;
+void CatalogBrowser::accept_home(bool append, YoutubeResult<MusicPage> result) {
+    publish_page(m_home, "home", append, std::move(result));
+    m_changes.home = true;
+}
+
+void CatalogBrowser::accept_search(MusicSearchRequest request, bool append, YoutubeResult<MusicPage> result) {
+    auto* search = find_search(request);
+    if (!search) {
+        return;
+    }
+
+    publish_page(search->state, "search", append, std::move(result));
+    m_changes.search = true;
 }
 
 void CatalogBrowser::publish_page(CatalogPageState& state, std::string_view name, bool append, YoutubeResult<MusicPage> result) {

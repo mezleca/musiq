@@ -23,7 +23,7 @@ class PlaylistLibraryEndpoint(Endpoint):
             return b'[]'
 
         handler.server.playlist_saved = self.path.endswith("/like")
-        return super().response_body(handler, request, query)
+        return b'{"responseContext": {}}'
 
 # playlist deletion: https://github.com/sigma67/ytmusicapi/blob/488dbf31d8f9173331c80375fdc2fb6de6d45f6d/ytmusicapi/mixins/playlists.py#L423
 class PlaylistDeleteEndpoint(Endpoint):
@@ -41,7 +41,7 @@ class PlaylistDeleteEndpoint(Endpoint):
             return b'{"status": "STATUS_FAILED"}'
         if playlist_id == "PLlocal-no-status":
             return b'{"responseContext": {}}'
-        return super().response_body(handler, request, query)
+        return b'{"status":"STATUS_SUCCEEDED"}'
 
 # playlist creation and edits: https://github.com/sigma67/ytmusicapi/blob/488dbf31d8f9173331c80375fdc2fb6de6d45f6d/ytmusicapi/mixins/playlists.py#L255
 # cover removal: https://github.com/SimoHypers/limusic/blob/f82fc1ec0fe1e12ea023cb6da1550a911aa80eaf/crates/innertube/src/endpoints.rs#L1334
@@ -97,10 +97,15 @@ class PlaylistEndpoint(Endpoint):
 
         return validated == required.keys()
 
+    def response_body(self, handler, request, query):
+        if self.path.endswith("/playlist/create"):
+            return b'{"playlistId":"PLlocal-created","status":"STATUS_SUCCEEDED"}'
+        return b'{"status":"STATUS_SUCCEEDED"}'
+
 ENDPOINTS = (
-    PlaylistLibraryEndpoint("POST", "/youtubei/v1/like/like", "playlist-library.json"),
-    PlaylistLibraryEndpoint("POST", "/youtubei/v1/like/removelike", "playlist-library.json"),
-    PlaylistEndpoint("POST", "/youtubei/v1/playlist/create", "playlist-create.json"),
-    PlaylistDeleteEndpoint("POST", "/youtubei/v1/playlist/delete", "playlist-delete.json"),
-    PlaylistEndpoint("POST", "/youtubei/v1/browse/edit_playlist", "playlist-edit.json"),
+    PlaylistLibraryEndpoint("POST", "/youtubei/v1/like/like"),
+    PlaylistLibraryEndpoint("POST", "/youtubei/v1/like/removelike"),
+    PlaylistEndpoint("POST", "/youtubei/v1/playlist/create"),
+    PlaylistDeleteEndpoint("POST", "/youtubei/v1/playlist/delete"),
+    PlaylistEndpoint("POST", "/youtubei/v1/browse/edit_playlist"),
 )

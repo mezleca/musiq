@@ -1,6 +1,5 @@
 #include "app.hpp"
 #include "../database/cache.hpp"
-#include "../utils/json.hpp"
 #include "../utils/log.hpp"
 #include "../utils/media.hpp"
 #include "login.hpp"
@@ -200,7 +199,7 @@ void MusiqApp::update_profile() {
 
 void MusiqApp::refresh_profile() {
     const auto& user = m_session.youtube().user();
-    m_settings_overlay->set_authenticated(user.has_value());
+    m_settings_page->set_authenticated(user.has_value());
     if (!user) {
         m_profile->clear_user();
         return;

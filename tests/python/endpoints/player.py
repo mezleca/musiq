@@ -27,6 +27,6 @@ class PlayerEndpoint(Endpoint):
                     "itag":140,"mimeType":"audio/mp4","url":"https://example.com/direct-audio","contentLength":"1234","bitrate":128000
                 }]}}'''
 
-        return super().response_body(handler, request, query)
+        return b'{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in"}}'
 
-ENDPOINTS = (PlayerEndpoint("POST", "/youtubei/v1/player", "player.json"),)
+ENDPOINTS = (PlayerEndpoint("POST", "/youtubei/v1/player"),)

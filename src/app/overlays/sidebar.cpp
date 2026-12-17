@@ -12,12 +12,12 @@
 
 using namespace ui;
 
-SideBarOverlay::SideBarOverlay(
+Sidebar::Sidebar(
     ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu, std::function<void(std::string_view)> navigate,
     std::function<void()> create_playlist, OpenMenu open_playlist_menu
 )
     : ResizableContainer("sidebar"), m_thumbnails(thumbnails), m_navigate(std::move(navigate)), m_links(links), m_menu(menu) {
-    set_type_name("SideBarOverlay");
+    set_type_name("Sidebar");
     set_resize(ResizeAxes::X);
     set_size({{px(280), percent(10), percent(50)}, grow()});
     set_spacing(16.0f);
@@ -54,7 +54,7 @@ SideBarOverlay::SideBarOverlay(
     attach_context_menu(*m_playlists, std::move(open_playlist_menu));
 }
 
-void SideBarOverlay::apply_theme_defaults(const Theme& theme) {
+void Sidebar::apply_theme_defaults(const Theme& theme) {
     Container::apply_theme_defaults(theme);
 
     style().padding({8.0f, 12.0f, 8.0f, 12.0f});
@@ -66,7 +66,7 @@ void SideBarOverlay::apply_theme_defaults(const Theme& theme) {
     m_options->style().padding_bottom(16.0f).border_bottom(1.0f).border_radius(0.0f).border_color(theme.border_color);
 }
 
-void SideBarOverlay::on_draw_end() {
+void Sidebar::on_draw_end() {
     if (layout().visual_rect().contains(ImGui::GetMousePos())) {
         ResizableContainer::on_draw_end();
         return;
@@ -80,7 +80,7 @@ void SideBarOverlay::on_draw_end() {
     style.Alpha = previous_alpha;
 }
 
-void SideBarOverlay::add_option(std::string id, std::string text, std::string icon_path, bool selected) {
+void Sidebar::add_option(std::string id, std::string text, std::string icon_path, bool selected) {
     auto& option = m_options->add<OptionsWidget>(id, std::move(text), std::move(icon_path), selected);
     if (selected) {
         m_selected_option = &option;
@@ -93,7 +93,7 @@ void SideBarOverlay::add_option(std::string id, std::string text, std::string ic
     });
 }
 
-void SideBarOverlay::select(std::string_view id) {
+void Sidebar::select(std::string_view id) {
     m_selected_id = id;
 
     auto* option = static_cast<OptionsWidget*>(m_options->find(id));
@@ -116,15 +116,13 @@ void SideBarOverlay::select(std::string_view id) {
     m_selected_option = option;
 }
 
-void SideBarOverlay::set_playlist_pending(std::string_view id, bool pending) {
+void Sidebar::set_playlist_pending(std::string_view id, bool pending) {
     if (auto* option = static_cast<OptionsWidget*>(m_playlists->find(id))) {
         ItemActionFeedback::set_pending(*option, pending);
     }
 }
 
-void SideBarOverlay::set_playlists(
-    const std::vector<MusicItem>& playlists, const std::function<bool(const MusicItem&)>& pending
-) {
+void Sidebar::set_playlists(const std::vector<MusicItem>& playlists, const std::function<bool(const MusicItem&)>& pending) {
     std::unordered_map<std::string_view, OptionsWidget*> remaining;
     std::vector<OptionsWidget*> ordered;
 

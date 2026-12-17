@@ -1,6 +1,5 @@
 from .account import ENDPOINTS as ACCOUNT
 from .browse import ENDPOINTS as BROWSE
-from .common import FIXTURES, Endpoint
 from .player import ENDPOINTS as PLAYER
 from .playlist import ENDPOINTS as PLAYLIST
 from .queue import ENDPOINTS as QUEUE

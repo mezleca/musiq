@@ -72,7 +72,7 @@ def is_build_configured(build_dir: Path) -> bool:
         and source_dir is not None and Path(source_dir).resolve() == CWD
     )
 
-def configure(build_type: str) -> Path:
+def configure(build_type: str, *, tests: bool = False) -> Path:
     build_dir = BUILD_DIR / build_type.lower()
     sccache = shutil.which("sccache") or ""
     cxx = os.environ.get("CXX", "clang++")
@@ -85,6 +85,9 @@ def configure(build_type: str) -> Path:
         f"-DCMAKE_C_COMPILER_LAUNCHER={sccache}",
         f"-DCMAKE_CXX_COMPILER_LAUNCHER={sccache}",
     ]
+    if tests:
+        command.append("-DMUSIQ_BUILD_TESTS=ON")
+
     run(command)
     return build_dir
 
@@ -104,6 +107,18 @@ def build(build_type: str) -> Path:
         configure(build_type)
     run(["cmake", "--build", str(build_dir), "--parallel"])
     return build_dir
+
+def test(build_type: str, endpoints: bool) -> None:
+    build_dir = BUILD_DIR / build_type.lower()
+    cache = build_dir / "CMakeCache.txt"
+    if not is_build_configured(build_dir) or "MUSIQ_BUILD_TESTS:BOOL=ON" not in cache.read_text().splitlines():
+        configure(build_type, tests=True)
+
+    run(["cmake", "--build", str(build_dir), "--target", "tests", "--parallel"])
+    command = ["ctest", "--test-dir", str(build_dir), "--output-on-failure"]
+    if endpoints:
+        command.extend(["-R", "^youtube_endpoint_tests$"])
+    run(command)
 
 def format_code() -> None:
     sources = [str(path) for path in (CWD / "src").rglob("*") if path.suffix in {".h", ".hpp", ".cpp", ".cc", ".cxx"}]
@@ -249,6 +264,10 @@ def main() -> None:
     configure_parser = subparsers.add_parser("configure")
     configure_parser.add_argument("--type", choices=("debug", "release"), default="debug")
 
+    test_parser = subparsers.add_parser("test")
+    test_parser.add_argument("--type", choices=("debug", "release"), default="debug")
+    test_parser.add_argument("--endpoints", action="store_true", help="run only the endpoint suites")
+
     subparsers.add_parser("init")
     subparsers.add_parser("format")
 
@@ -306,6 +325,8 @@ def main() -> None:
         copy_compile_commands(configure(build_type))
     elif args.command == "build":
         copy_compile_commands(build(build_type))
+    elif args.command == "test":
+        test(build_type, args.endpoints)
     else:
         build_dir = build(build_type)
         copy_compile_commands(build_dir)
