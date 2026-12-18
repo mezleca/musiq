@@ -24,6 +24,10 @@ Color MusiqTheme::cover_placeholder_gradient(const Theme& theme) {
     );
 }
 
+Color MusiqTheme::cover_gradient_color(const Theme& theme, const Color& accent) {
+    return interpolate_color(theme.background_color, accent, 0.55f);
+}
+
 Color MusiqTheme::navigation_control_background(const Color& background, float opacity) {
     const auto color = background.rgba();
     return rgba(color.x, color.y, color.z, color.w * opacity);

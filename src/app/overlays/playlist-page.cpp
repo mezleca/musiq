@@ -291,12 +291,12 @@ void PlaylistPage::update_cover(const std::vector<MusicThumbnail>& thumbnails) {
 }
 
 NavigationScrollStyle PlaylistPage::navigation_scroll_style() const {
-    return {.background_distance = 380.0f, .gradient_color = gradient_color()};
+    return {.background_distance = ArtworkBackgroundDistance, .gradient_color = gradient_color()};
 }
 
 Color PlaylistPage::gradient_color() const {
     const auto& theme = surface().theme();
-    return interpolate_color(theme.background_color, m_cover->accent().value_or(theme.background_secondary_color), 0.55f);
+    return MusiqTheme::cover_gradient_color(theme, m_cover->accent().value_or(theme.background_secondary_color));
 }
 
 bool PlaylistPage::editable() const {

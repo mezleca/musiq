@@ -16,6 +16,9 @@ public:
     );
     void set_thumbnails(std::span<const MusicThumbnail> thumbnails);
     std::optional<ui::Color> accent() const;
+    bool awaiting_artwork() const {
+        return !m_url.empty() && !m_loaded;
+    }
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
