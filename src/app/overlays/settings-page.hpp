@@ -1,6 +1,6 @@
 #pragma once
 
-#include "navigation-page.hpp"
+#include "overlay-base.hpp"
 #include "../../playback/queue.hpp"
 
 #include <functional>
@@ -9,7 +9,7 @@
 class MusiqText;
 class SettingsDropdown;
 
-class SettingsPage final : public NavigationPage {
+class SettingsPage final : public OverlayBase {
 public:
     SettingsPage(
         ui::FontRegistry& fonts, std::function<void()> log_out, std::function<void(int)> volume_changed,
@@ -19,7 +19,6 @@ public:
     void set_authenticated(bool authenticated);
     void set_volume(int volume);
     void refresh_playback();
-    NavigationScrollStyle navigation_scroll_style() const override;
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;

@@ -68,9 +68,9 @@ private:
     void refresh_profile();
 
     void navigate(std::string_view page);
-    void open_page(NavigationPage& page);
+    void open_page(OverlayBase& page);
     void show_page(PlaylistLoad playlist_load = PlaylistLoad::Normal);
-    void remove_page(NavigationPage& page);
+    void remove_page(OverlayBase& page);
     void prune_pages();
     void open_search(std::string query);
     void open_channel(MusicBrowseRequest request);
@@ -112,16 +112,16 @@ private:
     std::string m_playlist_to_open;
 
     MediaContextMenu* m_context_menu = nullptr;
-    NavigationHistory<NavigationPage> m_history;
+    NavigationHistory<OverlayBase> m_history;
     TaskQueue& m_tasks = TaskQueue::instance();
     CatalogBrowser m_catalog;
 
     HomePage* m_home = nullptr;
     SearchPage* m_search = nullptr;
     MusicSearchFilter m_search_filter = MusicSearchFilter::All;
-    std::vector<NavigationPage*> m_page_order;
+    std::vector<OverlayBase*> m_page_order;
     ui::Container* m_pages = nullptr;
-    NavigationPage* m_current_page = nullptr;
+    OverlayBase* m_current_page = nullptr;
     NavigationBar* m_navigation = nullptr;
 
     ThumbnailCache m_thumbnails;

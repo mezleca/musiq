@@ -189,7 +189,7 @@ void MusiqApp::navigate(std::string_view page) {
     }
 }
 
-void MusiqApp::open_page(NavigationPage& page) {
+void MusiqApp::open_page(OverlayBase& page) {
     m_history.visit(page);
     show_page();
 }
@@ -234,7 +234,7 @@ void MusiqApp::show_page(PlaylistLoad playlist_load) {
     prune_pages();
 }
 
-void MusiqApp::remove_page(NavigationPage& page) {
+void MusiqApp::remove_page(OverlayBase& page) {
     m_history.discard(page);
     std::erase(m_page_order, &page);
 

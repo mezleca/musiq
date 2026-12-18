@@ -11,7 +11,6 @@ public:
 
     void load(CatalogBrowser& browser, bool reload) override;
     bool update_results(CatalogBrowser& browser, const CatalogChanges& changes) override;
-    NavigationScrollStyle navigation_scroll_style() const override;
 
     const MusicBrowseRequest& request() const {
         return m_request;

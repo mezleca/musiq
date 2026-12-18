@@ -81,7 +81,7 @@ SettingsPage::SettingsPage(
     std::function<void()> clear_cookies, std::function<void()> fonts_changed, PlaybackQueue& queue, Color accent_color,
     std::function<void(int)> accent_changed
 )
-    : NavigationPage("settings", StackDirection::Vertical), m_volume_changed(std::move(volume_changed)),
+    : OverlayBase("settings", StackDirection::Vertical), m_volume_changed(std::move(volume_changed)),
       m_fonts_changed(std::move(fonts_changed)), m_queue(queue) {
     set_type_name("SettingsPage");
     set_size({grow(), grow()});
@@ -254,10 +254,6 @@ SettingsPage::SettingsPage(
             m_status->set_text("Could not clear browser cookies. Try again.");
         }
     });
-}
-
-NavigationScrollStyle SettingsPage::navigation_scroll_style() const {
-    return {};
 }
 
 void SettingsPage::set_authenticated(bool authenticated) {

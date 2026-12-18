@@ -2,7 +2,9 @@
 
 #include "../../youtube/schema/catalog.hpp"
 
+#include <arbor/style/color.hpp>
 #include <memory>
+#include <optional>
 
 namespace ui {
     class Container;
@@ -32,8 +34,9 @@ struct CatalogActions {
 
 struct CatalogRows {
     ui::Container* container = nullptr;
-    std::shared_ptr<const MusicPage> page;
+    std::shared_ptr<const MusicPage> page{};
     std::size_t next_shelf = 0;
+    std::optional<ui::Color> cover_accent{};
 };
 
 void append_result_section(

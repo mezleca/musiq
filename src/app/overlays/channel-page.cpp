@@ -95,6 +95,9 @@ ChannelPage::ChannelPage(MusicBrowseRequest request, ThumbnailCache& thumbnails,
     m_channel_header->set_spacing(20.0f);
     m_channel_header->style().padding_top(20.0f);
     m_channel_cover = &m_channel_header->add<MediaCoverWidget>(m_thumbnails, 208.0f);
+    set_cover_gradient(
+        [this] { return m_channel_cover->accent(); }, {.background_distance = NavigationGradientHeight, .cover_mix = 1.0f}
+    );
 
     auto& details = m_channel_header->add<Container>("metadata", StackDirection::Vertical);
     details.set_size({grow(), fit()});
@@ -129,12 +132,6 @@ bool ChannelPage::update_results(CatalogBrowser& browser, const CatalogChanges& 
     }
 
     return changes.channel;
-}
-
-NavigationScrollStyle ChannelPage::navigation_scroll_style() const {
-    const auto gradient_color =
-        m_channel_overview && m_channel_overview->channel_header ? m_channel_cover->accent() : std::nullopt;
-    return {.background_distance = NavigationGradientHeight, .gradient_color = gradient_color};
 }
 
 void ChannelPage::select_panel(std::size_t index) {
@@ -185,7 +182,7 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
 
                 const bool selected = index == 0;
                 panel.set_visible(selected);
-                m_sections.push_back({.container = &panel, .page = {}});
+                m_sections.push_back({.container = &panel});
 
                 auto& tab = m_channel_tabs->add<channelTabButton>(std::move(title));
                 tab.update_selection(selected);

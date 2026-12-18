@@ -1,5 +1,6 @@
 #include "results-page.hpp"
 #include "../widgets/catalog-card.hpp"
+#include "../widgets/media-cover.hpp"
 #include "../widgets/text.hpp"
 #include "../widgets/track-list.hpp"
 #include "../../youtube/catalog-browser.hpp"
@@ -9,8 +10,22 @@
 
 using namespace ui;
 
+static const MediaCoverWidget* first_result_cover(const Node& node) {
+    if (!node.visible() || node.removal_pending()) return nullptr;
+
+    if (const auto* cover = dynamic_cast<const MediaCoverWidget*>(&node)) {
+        return cover->awaiting_artwork() || cover->accent() ? cover : nullptr;
+    }
+
+    for (const auto& child : node.children()) {
+        if (const auto* cover = first_result_cover(*child)) return cover;
+    }
+
+    return nullptr;
+}
+
 ResultsPage::ResultsPage(std::string id, ThumbnailCache& thumbnails, CatalogActions actions, float inset)
-    : NavigationPage(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(actions), m_inset(inset) {
+    : OverlayBase(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(actions), m_inset(inset) {
     set_type_name("ResultsPage");
     set_size({grow(), grow()});
     set_scrollable(true);
@@ -32,8 +47,19 @@ bool ResultsPage::near_bottom() const {
     return layout().size().y > 0.0f && scroll().max().y - scroll().position().y < 400.0f;
 }
 
-NavigationScrollStyle ResultsPage::navigation_scroll_style() const {
-    return {};
+void ResultsPage::set_gradient_source(CatalogRows& rows) {
+    if (!m_gradient_source) {
+        set_cover_gradient([this] { return m_gradient_source->cover_accent; });
+    }
+    m_gradient_source = &rows;
+}
+
+void ResultsPage::on_update(float) {
+    if (!m_gradient_source || !m_gradient_source->page || m_gradient_source->cover_accent) return;
+
+    if (const auto* cover = first_result_cover(*m_gradient_source->container)) {
+        m_gradient_source->cover_accent = cover->accent();
+    }
 }
 
 void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const char* idle_message, ResultSectionOptions options) {
@@ -44,6 +70,7 @@ void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const c
         container.clear();
         rows.page = state.page;
         rows.next_shelf = 0;
+        rows.cover_accent.reset();
         scroll().seek_to({0.0f, 0.0f}, ScrollBehavior::Instant);
     }
 

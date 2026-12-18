@@ -1,6 +1,5 @@
 #include "playlist-page.hpp"
 #include "../widgets/media-link.hpp"
-#include "../theme.hpp"
 #include "../../utils/media.hpp"
 #include "../widgets/catalog-card.hpp"
 #include "../widgets/text.hpp"
@@ -129,8 +128,8 @@ PlaylistPage::PlaylistPage(
     MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
     std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu, TrackList::PendingLookup pending_track
 )
-    : NavigationPage("playlist", StackDirection::Vertical), m_item(std::move(item)), m_thumbnails(thumbnails),
-      m_playback(playback), m_menu(menu) {
+    : OverlayBase("playlist", StackDirection::Vertical), m_item(std::move(item)), m_thumbnails(thumbnails), m_playback(playback),
+      m_menu(menu) {
     set_type_name("PlaylistPage");
     set_size({grow(), grow()});
     set_spacing(PlaylistSpacing);
@@ -143,6 +142,7 @@ PlaylistPage::PlaylistPage(
     header.set_content_alignment(Anchor::TopLeft);
     header.style().padding({20.0f, 8.0f, 20.0f, 0.0f});
     m_cover = &header.add<MediaCoverWidget>(m_thumbnails, 208.0f, m_item.thumbnails, true);
+    set_cover_gradient([this] { return m_cover->accent(); }, {.use_theme_fallback = true});
 
     auto& details = header.add<Container>("info", StackDirection::Vertical);
     details.set_size({grow(), grow()});
@@ -290,15 +290,6 @@ void PlaylistPage::update_cover(const std::vector<MusicThumbnail>& thumbnails) {
     m_cover->set_thumbnails(thumbnails.empty() ? m_item.thumbnails : thumbnails);
 }
 
-NavigationScrollStyle PlaylistPage::navigation_scroll_style() const {
-    return {.background_distance = ArtworkBackgroundDistance, .gradient_color = gradient_color()};
-}
-
-Color PlaylistPage::gradient_color() const {
-    const auto& theme = surface().theme();
-    return MusiqTheme::cover_gradient_color(theme, m_cover->accent().value_or(theme.background_secondary_color));
-}
-
 bool PlaylistPage::editable() const {
     return playlist().owned && !is_liked_music_playlist(m_item.endpoint.browse_id);
 }
@@ -372,7 +363,7 @@ void PlaylistPage::reveal_track(const MusicItem& track, ScrollBehavior behavior)
 }
 
 void PlaylistPage::draw_children() {
-    m_play->set_background(gradient_color());
+    if (const auto gradient = navigation_scroll_style().gradient_color) m_play->set_background(*gradient);
 
     Container::draw_children();
 

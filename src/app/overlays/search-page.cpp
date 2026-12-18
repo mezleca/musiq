@@ -1,10 +1,7 @@
 #include "search-page.hpp"
-#include "../theme.hpp"
 #include "../widgets/button.hpp"
-#include "../widgets/media-cover.hpp"
 #include "../../youtube/catalog-browser.hpp"
 
-#include <arbor/surface.hpp>
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -32,20 +29,6 @@ static constexpr ResultSectionOptions SearchSections{.tracks = CatalogShelfLayou
 
 static bool is_track_filter(MusicSearchFilter filter) {
     return filter == MusicSearchFilter::Songs || filter == MusicSearchFilter::Videos;
-}
-
-static const MediaCoverWidget* first_result_cover(const Node& node) {
-    if (!node.visible() || node.removal_pending()) return nullptr;
-
-    if (const auto* cover = dynamic_cast<const MediaCoverWidget*>(&node)) {
-        return cover->awaiting_artwork() || cover->accent() ? cover : nullptr;
-    }
-
-    for (const auto& child : node.children()) {
-        if (const auto* cover = first_result_cover(*child)) return cover;
-    }
-
-    return nullptr;
 }
 
 class searchFilterButton final : public MusiqButtonWidget {
@@ -135,8 +118,9 @@ SearchPage::SearchPage(std::string query, ThumbnailCache& thumbnails, CatalogAct
         panel.set_size({grow(), fit()});
         panel.set_spacing(is_track_filter(option.filter) ? 2.0f : 24.0f);
         panel.set_visible(m_panels.empty());
-        m_panels.push_back({.rows = {.container = &panel}});
+        m_panels.push_back({.container = &panel});
     }
+    set_gradient_source(m_panels.front());
 }
 
 void SearchPage::load(CatalogBrowser& browser, bool reload) {
@@ -160,25 +144,6 @@ bool SearchPage::update_results(CatalogBrowser& browser, const CatalogChanges& c
         show_results(browser);
     }
     return changes.search;
-}
-
-void SearchPage::on_update(float) {
-    auto& panel = m_panels[m_selected_filter];
-    if (panel.rows.page && !panel.cover_accent) {
-        if (const auto* cover = first_result_cover(*panel.rows.container)) {
-            panel.cover_accent = cover->accent();
-        }
-    }
-}
-
-NavigationScrollStyle SearchPage::navigation_scroll_style() const {
-    const auto& accent = m_panels[m_selected_filter].cover_accent;
-    if (!accent) return ResultsPage::navigation_scroll_style();
-
-    return {
-        .background_distance = ArtworkBackgroundDistance,
-        .gradient_color = MusiqTheme::cover_gradient_color(surface().theme(), *accent),
-    };
 }
 
 void SearchPage::ensure_filters(CatalogBrowser& browser) {
@@ -211,16 +176,16 @@ void SearchPage::sync_filter() {
         m_filter_buttons[index]->set_selected(true);
     }
 
-    m_panels[m_selected_filter].rows.container->set_visible(false);
+    m_panels[m_selected_filter].container->set_visible(false);
     m_selected_filter = index;
-    m_panels[index].rows.container->set_visible(true);
+    m_panels[index].container->set_visible(true);
+    set_gradient_source(m_panels[index]);
     scroll().seek_to({0.0f, 0.0f}, ScrollBehavior::Instant);
 }
 
 void SearchPage::show_results(CatalogBrowser& browser) {
-    auto& panel = m_panels[m_selected_filter];
     if (m_query.empty()) {
-        show(panel.rows, {}, QUERY_MSG);
+        show(m_panels[m_selected_filter], {}, QUERY_MSG);
         return;
     }
 
@@ -230,7 +195,5 @@ void SearchPage::show_results(CatalogBrowser& browser) {
         sections.section_bottom_padding = 0.0f;
     }
 
-    const auto& state = browser.search_state(request);
-    if (panel.rows.page != state.page) panel.cover_accent.reset();
-    show(panel.rows, state, QUERY_MSG, sections);
+    show(m_panels[m_selected_filter], browser.search_state(request), QUERY_MSG, sections);
 }
