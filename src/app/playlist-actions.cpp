@@ -14,12 +14,20 @@
 using namespace ui;
 using namespace utils::media;
 
+class playlistDestinationLabel final : public TextWidget {
+public:
+    using TextWidget::TextWidget;
+
+private:
+    void apply_theme_defaults(const Theme&) override {}
+};
+
 class PlaylistDestinationWidget final : public Widget {
 public:
     PlaylistDestinationWidget(std::string title, TextureHandle check, std::shared_ptr<ItemActionState> status)
         : Widget({}, StackDirection::Horizontal, "PlaylistDestination", InputMode::None), m_status(std::move(status)) {
         set_size({grow(), grow()});
-        m_label = &add<TextWidget>(std::move(title));
+        m_label = &add<playlistDestinationLabel>(std::move(title));
         m_label->set_size({grow(), grow()});
         m_label->set_alignment(Anchor::CenterLeft);
         m_label->set_overflow(TextOverflow::Ellipsis);
@@ -42,6 +50,7 @@ private:
             }
             return;
         }
+
         if (m_displayed == *m_status) return;
         m_displayed = *m_status;
         const bool idle = m_displayed == ItemActionState::Idle;

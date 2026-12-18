@@ -116,8 +116,6 @@ class BrowseEndpoint(Endpoint):
         name = PUBLIC_BROWSE.get((browse_id, request.get("params")))
         if name:
             return fixture_path(name).read_bytes()
-        if browse_id is None and query.get("continuation") == [fixture_albums_continuation()]:
-            return fixture_path("artist-albums-next").read_bytes()
 
         if browse_id == "VLPLlocal-pending":
             attempt = getattr(handler.server, "playlist_browse_attempts", 0) + 1
@@ -136,6 +134,8 @@ class BrowseEndpoint(Endpoint):
             response = {"continuationContents": {"sectionListContinuation": {"contents": [
                 {"musicShelfRenderer": {"contents": [track("Suggested track", "suggested", "to_be_updated_by_client")]}}
             ]}}}
+        elif browse_id is None and query.get("continuation") not in (None, ["browse-token"]):
+            return fixture_path("artist-albums-next").read_bytes()
         elif browse_id == "VLPLlocal-recommendations" or browse_id in RECOMMENDATION_PLAYLISTS:
             response = playlist_with_recommendations(browse_id)
         elif browse_id == "VLPLlocal-created":
@@ -149,8 +149,11 @@ class BrowseEndpoint(Endpoint):
 
 class BrowseFixtureIndex(Endpoint):
     def response_body(self, handler, request, query):
-        browse_ids = [browse_id for browse_id, params in PUBLIC_BROWSE if params is None]
-        return json.dumps({"browseIds": browse_ids}).encode()
+        fixtures = [
+            {"name": name, **FIXTURES[name].payload, "hasNext": fixture_path(f"{name}-next").is_file()}
+            for name in PUBLIC_BROWSE.values()
+        ]
+        return json.dumps({"fixtures": fixtures}).encode()
 
 
 ENDPOINTS = (

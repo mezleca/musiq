@@ -1,9 +1,25 @@
 #include "context-menu.hpp"
 #include "button.hpp"
 
+#include <arbor/surface.hpp>
+
 #include <utility>
 
 using namespace ui;
+
+static void style_context_menu(ContextMenuWidget& menu, const Theme& theme) {
+    const auto background = theme.background_secondary_color.rgba();
+    menu.style()
+        .background_color(rgba(background.x, background.y, background.z, 0.8f))
+        .border_color(interpolate_color(theme.border_color, theme.text_color, 0.25f))
+        .blur(8);
+
+    for (const auto& child : menu.children()) {
+        if (auto* submenu = dynamic_cast<ContextMenuWidget*>(child.get())) {
+            style_context_menu(*submenu, theme);
+        }
+    }
+}
 
 bool MediaContextMenu::open_at(ContextMenuItems items, ImVec2 position, bool above) {
     if (items.empty()) {
@@ -11,6 +27,9 @@ bool MediaContextMenu::open_at(ContextMenuItems items, ImVec2 position, bool abo
     }
 
     set_items(std::move(items));
+    set_text_only_hover(true);
+    style_context_menu(*this, surface().theme());
+
     m_position = position;
     m_above = above;
     ContextMenuWidget::open_at(position);
