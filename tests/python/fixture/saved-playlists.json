@@ -858,7 +858,6 @@
                                             "onEmptyQueue": {
                                               "watchEndpoint": {
                                                 "playlistId": "<redacted>",
-                                                "playerParams": "0gcJCbEBfxgHrFLt",
                                                 "loggingContext": {
                                                   "vssLoggingContext": {
                                                     "serializedContextData": "<redacted>"
@@ -1786,6 +1785,7 @@
                                             "onEmptyQueue": {
                                               "watchEndpoint": {
                                                 "playlistId": "<redacted>",
+                                                "playerParams": "0gcJCV0LYeQlTpbE",
                                                 "loggingContext": {
                                                   "vssLoggingContext": {
                                                     "serializedContextData": "<redacted>"
@@ -2225,7 +2225,7 @@
                                             "onEmptyQueue": {
                                               "watchEndpoint": {
                                                 "playlistId": "<redacted>",
-                                                "playerParams": "0gcJCVwLYeQlTpbE",
+                                                "playerParams": "0gcJCV0LYeQlTpbE",
                                                 "loggingContext": {
                                                   "vssLoggingContext": {
                                                     "serializedContextData": "<redacted>"
@@ -2787,7 +2787,7 @@
                                                 },
                                                 "content": {
                                                   "radioButtonGroupViewModel": {
-                                                    "key": "6dd29427-0000-282a-91cd-582429abe974",
+                                                    "key": "6c0cbd81-0000-28cf-8de4-3c286d4c16f2",
                                                     "radioButtons": [
                                                       {
                                                         "radioButtonItemViewModel": {
@@ -3808,7 +3808,7 @@
                                                 },
                                                 "content": {
                                                   "radioButtonGroupViewModel": {
-                                                    "key": "6dd29428-0000-282a-91cd-582429abe974",
+                                                    "key": "6c0cbd82-0000-28cf-8de4-3c286d4c16f2",
                                                     "radioButtons": [
                                                       {
                                                         "radioButtonItemViewModel": {
@@ -4732,7 +4732,7 @@
                                                 },
                                                 "content": {
                                                   "radioButtonGroupViewModel": {
-                                                    "key": "6dd29429-0000-282a-91cd-582429abe974",
+                                                    "key": "6c0cbd83-0000-28cf-8de4-3c286d4c16f2",
                                                     "radioButtons": [
                                                       {
                                                         "radioButtonItemViewModel": {
@@ -5111,7 +5111,6 @@
                                             "onEmptyQueue": {
                                               "watchEndpoint": {
                                                 "playlistId": "<redacted>",
-                                                "playerParams": "0gcJCbEBfxgHrFLt",
                                                 "loggingContext": {
                                                   "vssLoggingContext": {
                                                     "serializedContextData": "<redacted>"
@@ -5565,7 +5564,7 @@
                                                 },
                                                 "content": {
                                                   "radioButtonGroupViewModel": {
-                                                    "key": "6dd2942a-0000-282a-91cd-582429abe974",
+                                                    "key": "6c0cbd84-0000-28cf-8de4-3c286d4c16f2",
                                                     "radioButtons": [
                                                       {
                                                         "radioButtonItemViewModel": {
@@ -6115,7 +6114,7 @@
                                                 },
                                                 "content": {
                                                   "radioButtonGroupViewModel": {
-                                                    "key": "6dd2942b-0000-282a-91cd-582429abe974",
+                                                    "key": "6c0cbd85-0000-28cf-8de4-3c286d4c16f2",
                                                     "radioButtons": [
                                                       {
                                                         "radioButtonItemViewModel": {
@@ -6982,6 +6981,7 @@
                                             "onEmptyQueue": {
                                               "watchEndpoint": {
                                                 "playlistId": "<redacted>",
+                                                "playerParams": "0gcJCV0LYeQlTpbE",
                                                 "loggingContext": {
                                                   "vssLoggingContext": {
                                                     "serializedContextData": "<redacted>"
@@ -7394,13 +7394,13 @@
                                           {
                                             "musicCheckboxFormItemMutatedCommand": {
                                               "formItemEntityKey": "<redacted>",
-                                              "newCheckedState": false
+                                              "newCheckedState": true
                                             }
                                           },
                                           {
                                             "musicCheckboxFormItemMutatedCommand": {
                                               "formItemEntityKey": "<redacted>",
-                                              "newCheckedState": true
+                                              "newCheckedState": false
                                             }
                                           },
                                           {
@@ -7554,78 +7554,6 @@
           }
         }
       ]
-    }
-  },
-  "overlay": {
-    "mealbarPromoRenderer": {
-      "messageTexts": [
-        {
-          "runs": [
-            {
-              "text": "Try YouTube Music family plan for ad-free music for up to 6 members of your household"
-            }
-          ]
-        }
-      ],
-      "actionButton": {
-        "buttonRenderer": {
-          "size": "SIZE_DEFAULT",
-          "text": {
-            "runs": [
-              {
-                "text": "1 month free"
-              }
-            ]
-          },
-          "serviceEndpoint": {
-            "feedbackEndpoint": {
-              "feedbackToken": "<redacted>",
-              "uiActions": {
-                "hideEnclosingContainer": true
-              }
-            }
-          },
-          "navigationEndpoint": {
-            "browseEndpoint": {
-              "browseId": "<redacted>",
-              "params": "<redacted>"
-            }
-          }
-        }
-      },
-      "dismissButton": {
-        "buttonRenderer": {
-          "size": "SIZE_DEFAULT",
-          "text": {
-            "runs": [
-              {
-                "text": "No thanks"
-              }
-            ]
-          },
-          "serviceEndpoint": {
-            "feedbackEndpoint": {
-              "feedbackToken": "<redacted>",
-              "uiActions": {
-                "hideEnclosingContainer": true
-              }
-            }
-          }
-        }
-      },
-      "triggerCondition": "TRIGGER_CONDITION_DEFAULT",
-      "style": "STYLE_MODERN",
-      "impressionEndpoints": [
-        {
-          "feedbackEndpoint": {
-            "feedbackToken": "<redacted>",
-            "uiActions": {
-              "hideEnclosingContainer": false
-            }
-          }
-        }
-      ],
-      "isVisible": true
     }
   },
   "frameworkUpdates": {
