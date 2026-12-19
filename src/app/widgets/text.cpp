@@ -35,7 +35,7 @@ void MusiqSecondaryText::apply_theme_defaults(const Theme& theme) {
     style().color(theme.text_secondary_color).font_size(m_size);
 }
 
-musiqLinkText::musiqLinkText(std::string text) : MusiqText(std::move(text)) {
+musiqLinkText::musiqLinkText(std::string text, FontWeight weight) : MusiqText(std::move(text), weight) {
     set_input_mode(InputMode::Target);
     style().cursor(ImGuiMouseCursor_Hand);
 }

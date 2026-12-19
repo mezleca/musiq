@@ -4,6 +4,9 @@
 #include <arbor/imgui/painter.hpp>
 #include <arbor/resources/texture-registry.hpp>
 
+#include <functional>
+#include <memory>
+
 namespace ui {
     class ImageWidget;
 }
@@ -12,6 +15,23 @@ enum class ItemActionState {
     Idle,
     Pending,
     Succeeded
+};
+
+class itemActionStatus {
+public:
+    using Listener = std::function<void(ItemActionState)>;
+
+    explicit itemActionStatus(ItemActionState state = ItemActionState::Idle) : m_state(state) {}
+
+    ItemActionState state() const {
+        return m_state;
+    }
+    void set_state(ItemActionState state);
+    void observe(const std::shared_ptr<Listener>& listener);
+
+private:
+    ItemActionState m_state;
+    std::weak_ptr<Listener> m_listener;
 };
 
 void paint_spinner(const ui::Painter& painter, ui::Rect rect, const ui::Color& color);

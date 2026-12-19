@@ -184,7 +184,6 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
 
         m_channel_tabs->clear();
 
-        // replace the panels only when the overview supplies a new set of tabs
         m_results.container->clear();
         m_sections.clear();
         m_selected_section = 0;
@@ -229,7 +228,10 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
     }
 
     auto& rows = m_sections.empty() ? m_results : m_sections[m_selected_section];
-    show(rows, m_section_request ? browser.channel_section_state(*m_section_request) : browser.channel_state());
+    show(
+        rows, m_section_request ? browser.channel_section_state(*m_section_request) : browser.channel_state(), "",
+        {.show_titles = m_selected_section == 0}
+    );
 }
 
 void ChannelPage::apply_theme_defaults(const Theme& theme) {

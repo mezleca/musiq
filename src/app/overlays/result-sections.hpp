@@ -26,6 +26,7 @@ struct ResultSectionOptions {
     float section_bottom_padding = 8.0f;
     std::optional<float> spacing{};
     bool force_rows = false;
+    bool show_titles = true;
 };
 
 struct CatalogActions {

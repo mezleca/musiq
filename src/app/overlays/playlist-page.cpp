@@ -1,7 +1,7 @@
 #include "playlist-page.hpp"
 #include "../widgets/media-link.hpp"
 #include "../../utils/media.hpp"
-#include "../widgets/catalog-card.hpp"
+#include "../widgets/media-card.hpp"
 #include "../widgets/text.hpp"
 #include "../widgets/media-cover.hpp"
 #include "../widgets/spinner.hpp"
@@ -161,7 +161,7 @@ PlaylistPage::PlaylistPage(
         text->set_overflow(TextOverflow::Ellipsis);
     }
 
-    // the spacer consumes spare cover height without constraining an expanded description
+    // fill spare cover height without limiting the expanded description
     details.add<Container>("controls-spacer").set_size({grow(), grow()});
 
     auto& controls = details.add<Container>("controls", StackDirection::Horizontal);
@@ -276,6 +276,10 @@ bool PlaylistPage::append_added_track(MusicItem track) {
     return true;
 }
 
+void PlaylistPage::set_track_pending(std::string_view set_video_id, bool pending) {
+    m_tracks->set_track_pending(set_video_id, pending);
+}
+
 void PlaylistPage::remove_track(std::string_view set_video_id) {
     const auto index = m_browser.remove_track(set_video_id);
     if (!index) return;
@@ -316,14 +320,24 @@ void PlaylistPage::load(const YoutubeMusicSession& session, PlaylistLoad mode) {
     }
 }
 
-PlaylistChange PlaylistPage::poll() {
-    const auto change = m_browser.poll(m_item);
-    if (change == PlaylistChange::None) return change;
+void PlaylistPage::on_change(std::function<void(PlaylistPage&, PlaylistChange)> notify) {
+    m_browser.on_change([this, notify = std::move(notify)](PlaylistChange change) {
+        if (removal_pending()) return;
 
+        refresh_from_browser(change);
+        notify(*this, change);
+    });
+}
+
+void PlaylistPage::retry_load() {
+    m_browser.retry_load(m_item);
+}
+
+void PlaylistPage::refresh_from_browser(PlaylistChange change) {
     if (change == PlaylistChange::Recommendations) {
         m_recommended_tracks->clear_tracks();
         refresh_recommendations();
-        return change;
+        return;
     }
 
     if (change == PlaylistChange::Loaded) {
@@ -333,7 +347,6 @@ PlaylistChange PlaylistPage::poll() {
         m_controls->fade_in({0.22f});
     }
     refresh();
-    return change;
 }
 
 void PlaylistPage::play(std::size_t start) {

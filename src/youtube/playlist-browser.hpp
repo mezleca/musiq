@@ -7,6 +7,7 @@
 #include "../utils/task-queue.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -49,7 +50,8 @@ public:
     bool append_added_track(MusicItem track);
     std::optional<std::size_t> remove_track(std::string_view set_video_id);
     void set_thumbnails(const std::vector<MusicThumbnail>& thumbnails);
-    PlaylistChange poll(const MusicItem& item);
+    void on_change(std::function<void(PlaylistChange)> notify);
+    void retry_load(const MusicItem& item);
 
     // includes outstanding rows while a continuation can still fill them
     std::size_t track_count() const;
@@ -90,6 +92,7 @@ private:
     void queue_load(const MusicItem& item);
     void accept(YoutubeResult<MusicPlaylist> result);
     void load_recommendations();
+    void publish_change(PlaylistChange change);
 
     TaskQueue& m_tasks = TaskQueue::instance();
     YoutubeMusicConfig m_config;
@@ -101,7 +104,7 @@ private:
     TaskScope m_scope;
     TaskScope m_recommendations_scope;
     PlaylistState m_state = PlaylistState::Idle;
-    PlaylistChange m_change = PlaylistChange::None;
+    std::function<void(PlaylistChange)> m_notify;
     Debounce m_retry{std::chrono::seconds(1)};
     unsigned m_attempts_left = 0;
     bool m_wait_for_cover = false;

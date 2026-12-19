@@ -1,8 +1,7 @@
 #include "catalog-card.hpp"
-#include "text.hpp"
+#include "media-card.hpp"
 #include "media-cover.hpp"
 #include "media-link.hpp"
-#include "placeholder.hpp"
 #include "../media-link-handler.hpp"
 #include "../../playback/controller.hpp"
 #include "../../utils/media.hpp"
@@ -11,75 +10,6 @@
 
 using namespace ui;
 using namespace utils::media;
-
-static void add_card_text(Container& container, std::string text, FontWeight weight, std::string id, bool loading) {
-    MusiqText* label;
-
-    if (loading) {
-        label = &container.add<PlaceholderText>(weight);
-    } else {
-        label = &container.add<MusiqText>(std::move(text), weight);
-    }
-
-    label->set_id(std::move(id));
-    label->set_size({grow(), fit()});
-    label->set_overflow(TextOverflow::Ellipsis);
-}
-
-static void add_card_cover(Container& container, const MusicItem& item, ThumbnailCache& thumbnails, float size, bool loading) {
-    if (loading) {
-        container.add<PlaceholderCover>(size);
-    } else {
-        container.add<MediaCoverWidget>(thumbnails, size, item.thumbnails);
-    }
-}
-
-MediaCardWidget::MediaCardWidget(
-    const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool loading, std::size_t number,
-    SubtitleFlags subtitle_flags
-)
-    : MusiqButtonWidget("", {grow(), fit()}), m_numbered(number != 0) {
-    set_type_name("MediaCardWidget");
-    set_direction(StackDirection::Horizontal);
-    set_spacing(10.0f);
-    set_content_alignment(Anchor::CenterLeft);
-    set_enabled(!loading);
-
-    if (m_numbered) {
-        auto& index = add<MusiqText>(std::to_string(number), FontWeight::Regular);
-        index.set_id("index");
-        index.set_size({px(28), fit()});
-        index.set_alignment({0.5f, 0.5f});
-    }
-
-    add_card_cover(*this, item, thumbnails, m_numbered ? 44.0f : 48.0f, loading);
-
-    auto& details = add<Container>("details", StackDirection::Vertical);
-    details.set_size({grow(), fit()});
-    details.set_spacing(m_numbered ? 2.0f : 4.0f);
-
-    add_card_text(details, item.title, FontWeight::Bold, "title", loading);
-    if (loading) {
-        add_card_text(details, "", FontWeight::Regular, "artist", true);
-    } else {
-        details.add<mediaBylineWidget>(links).set_item(item, subtitle_flags);
-    }
-}
-
-void MediaCardWidget::apply_theme_defaults(const Theme& theme) {
-    MusiqButtonWidget::apply_theme_defaults(theme);
-
-    style()
-        .padding(BoxInsets{8.0f, m_numbered ? 6.0f : 8.0f})
-        .background_color(theme.transparent)
-        .border_radius(theme.controls.rounding)
-        .border_thickness(0.0f);
-    set_highlight_color(theme.controls.hover_color);
-}
-
-void MediaCardWidget::set_selected(bool selected) {
-    static_cast<MusiqText*>(find("title"))->set_accented(selected);
-}
 
 class PlaylistPlayButton final : public MusiqIconButtonWidget {
 public:
@@ -137,7 +67,6 @@ protected:
 
         const bool playing = m_playback.queue().current_from(m_source) && !m_playback.paused();
 
-        // swap icons before drawing so the button stays in the bottom-right corner
         if (m_button && playing != m_playing) {
             m_playing = playing;
             m_button->set_icon(playing ? "icons/pause.svg" : "icons/play.svg");
@@ -187,7 +116,7 @@ CatalogTileWidget::CatalogTileWidget(
     auto& details = add<Container>("details", StackDirection::Vertical);
     details.set_size({grow(), fit()});
     details.set_spacing(4.0f);
-    add_card_text(details, item.title, FontWeight::Bold, "title", false);
+    add_media_card_text(details, item.title, FontWeight::Bold, "title");
     details.add<mediaBylineWidget>(links).set_item(item, SubtitleFlags::Type | SubtitleFlags::Artist);
 }
 

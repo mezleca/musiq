@@ -103,3 +103,14 @@ void ItemActionFeedback::apply_theme_defaults(const Theme& theme) {
     m_spinner->set_size({size, size});
     if (m_check) m_check->set_size({size, size});
 }
+
+void itemActionStatus::set_state(ItemActionState state) {
+    if (m_state == state) return;
+    m_state = state;
+    if (const auto listener = m_listener.lock()) (*listener)(state);
+}
+
+void itemActionStatus::observe(const std::shared_ptr<Listener>& listener) {
+    m_listener = listener;
+    (*listener)(m_state);
+}

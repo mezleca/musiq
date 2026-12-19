@@ -24,7 +24,7 @@ struct TrackRow {
 
 class TrackList : public ui::VirtualLayout {
 public:
-    using PendingLookup = std::function<bool(const std::string&, const std::string&)>;
+    using PendingLookup = std::function<bool(const std::string& occurrence_id)>;
 
     explicit TrackList(MediaLinkHandler& links, std::string id = "tracks");
 
@@ -38,6 +38,7 @@ public:
     void clear_tracks();
     void set_current(std::string_view video_id);
     void set_pending_lookup(PendingLookup lookup);
+    void set_track_pending(std::string_view occurrence_id, bool pending);
 
 private:
     void on_update(float dt) override;
@@ -49,5 +50,4 @@ private:
     std::uint64_t m_update = 0;
 };
 
-/// updates visible lists under root
 void update_track_lists(ui::Node& root, std::string_view video_id);

@@ -18,6 +18,8 @@
 #include <utility>
 
 static constexpr size_t MAX_PAGES = 8;
+static constexpr size_t CPU_BUDGET_MB = 24 * 1024 * 1024;
+static constexpr size_t GPU_BUDGET_MB = 128 * 1024 * 1024;
 
 using namespace ui;
 using namespace utils::media;
@@ -26,7 +28,7 @@ static RuntimeConfig make_runtime_config() {
     return {
         .performance_directory = {},
         .texture_loader = std::make_unique<OpenGLTextureLoader>(),
-        .texture_cache = {.cpu_budget_bytes = 24 * 1024 * 1024, .gpu_budget_bytes = 128 * 1024 * 1024},
+        .texture_cache = {.cpu_budget_bytes = CPU_BUDGET_MB, .gpu_budget_bytes = GPU_BUDGET_MB},
     };
 }
 
@@ -52,7 +54,7 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
     const auto create_playlist = [this] { m_playlist_editor->show_create(); };
     m_sidebar = &main.add<Sidebar>(
         m_thumbnails, m_media_actions, m_media_actions, [this](std::string_view option) { navigate(option); }, create_playlist,
-        [this, create_playlist](ImVec2 position) { return open_playlist_section_menu(position, create_playlist); }
+        [this, create_playlist](ImVec2 position) { return m_playlist_actions.open_section_menu(position, create_playlist); }
     );
 
     auto& content = main.add<Container>("content", StackDirection::Vertical);
@@ -68,13 +70,12 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
 
     m_loading = &m_surface.root().add<LoadingOverlay>();
     m_channel_picker = &m_surface.root().add<ChannelPickerOverlay>(*m_profile, [this](std::string identity) {
-        // channel selection reuses the credentials already owned by the authenticated session
         authenticate({}, std::move(identity));
     });
 
     m_playlist_editor = &m_surface.root().add<PlaylistEditorOverlay>(
-        m_thumbnails, [this](PlaylistDraft draft) { save_playlist(std::move(draft)); },
-        [this](std::string id) { delete_playlist(std::move(id)); }
+        m_thumbnails, [this](PlaylistDraft draft) { m_playlist_actions.save(std::move(draft)); },
+        [this](std::string id) { m_playlist_actions.erase(std::move(id)); }
     );
 
     // keep the popup outside the scrolling cards so their bounds cannot clip it
@@ -258,6 +259,21 @@ void MusiqApp::prune_pages() {
     m_navigation->set_history_enabled(m_history.can_back(), m_history.can_forward());
 }
 
+void MusiqApp::close_playlist(const std::string& id) {
+    if (auto* view = find_playlist_view(id)) {
+        remove_page(*view);
+        m_navigation->set_history_enabled(m_history.can_back(), m_history.can_forward());
+    }
+}
+
+bool MusiqApp::open_context_menu(ContextMenuItems items, ImVec2 position, bool above) {
+    return m_context_menu->open_at(std::move(items), position, above);
+}
+
+void MusiqApp::set_playlist_pending(const std::string& id, bool pending) {
+    m_sidebar->set_playlist_pending(id, pending);
+}
+
 void MusiqApp::open_search(std::string query) {
     for (auto* page : m_page_order) {
         auto* view = dynamic_cast<SearchPage*>(page);
@@ -314,15 +330,11 @@ PlaylistPage& MusiqApp::playlist_view(const std::string& id) {
         entry.view = &m_pages->add<PlaylistPage>(
             entry.media, m_thumbnails, m_playback, m_media_actions,
             [this](const MusicPlaylist& playlist) { m_playlist_editor->show_edit(playlist); }, m_media_actions,
-            [this, id](const std::string& video_id, const std::string& occurrence_id) {
-                if (occurrence_id.empty()) return false;
-
-                const auto& actions = m_playlist_items.at(id).track_actions;
-                const auto action = actions.find({video_id, occurrence_id});
-                const auto state = action == actions.end() ? nullptr : action->second.lock();
-                return state && *state == ItemActionState::Pending;
-            }
+            [this, id](const std::string& occurrence_id) { return m_playlist_actions.track_pending(id, occurrence_id); }
         );
+        entry.view->on_change([this](PlaylistPage& page, PlaylistChange change) {
+            m_playlist_actions.page_changed(page, change);
+        });
     }
     return *entry.view;
 }
@@ -412,7 +424,7 @@ void MusiqApp::initialize() {
             last_activity = SDL_GetTicks();
         }
 
-        // event handlers can close the surface before the next frame starts
+        // stop if an event handler closed the surface
         if (m_surface.is_done()) {
             break;
         }
@@ -424,18 +436,22 @@ void MusiqApp::initialize() {
         {
             update_shortcuts();
             update_catalog();
-            update_playlists();
+            m_playlist_actions.update();
             update_playback();
+
+            // update cover gradient based on scroll
             m_navigation->update_scroll(m_current_page->scroll(), m_current_page->navigation_scroll_style());
 
+            // draw ui
             m_surface.update(ImGui::GetIO().DeltaTime);
             m_surface.draw();
 
+            // cleanup unused thumbnails
             m_thumbnails.collect();
         }
         m_surface.end_frame();
     }
 
-    // discard ui callbacks before the surface and its widgets are destroyed
+    // discard ui callbacks before destroying the surface
     m_tasks.clear();
 }

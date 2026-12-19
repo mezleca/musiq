@@ -1,12 +1,13 @@
-# v0.13.0
+# v0.12.1
 - **Search:** 
     - added search filters
     - added cover gradient
 - **Profile:** 
     - use correct avatar for users and artists
     - show channel tabs for sections without a browse link
-- **Overlay:** fixed home and search overlay flicks on load
 - **Home:** added cover gradient
+- **Track:** added "copy url" action
+- **Overlay:** fixed home and search overlay flicks on load
 
 # v0.12.0
 - **Playlist:** 

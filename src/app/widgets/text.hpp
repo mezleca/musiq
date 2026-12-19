@@ -29,5 +29,5 @@ private:
 
 class musiqLinkText : public MusiqText {
 public:
-    explicit musiqLinkText(std::string text);
+    explicit musiqLinkText(std::string text, ui::FontWeight weight = ui::FontWeight::Regular);
 };

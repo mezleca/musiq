@@ -28,6 +28,8 @@ public:
     void reload_track_likes();
 
 private:
+    ui::ContextMenuItems track_menu(const MusicItem& item, MediaMenuContext context);
+
     MusiqApp& m_app;
 
     std::map<std::string, TrackLike, std::less<>> m_track_likes;

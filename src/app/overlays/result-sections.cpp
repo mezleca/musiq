@@ -2,6 +2,7 @@
 #include "../media-link-handler.hpp"
 #include "../widgets/catalog-card.hpp"
 #include "../widgets/channel-card.hpp"
+#include "../widgets/media-card.hpp"
 #include "../widgets/text.hpp"
 #include "../widgets/track-list.hpp"
 #include "../../playback/controller.hpp"
@@ -116,7 +117,9 @@ static Container& add_section(Container& rows, const MusicShelf& shelf, ResultSe
 
     if (!shelf.title.empty()) {
         section.style().padding_bottom(options.section_bottom_padding);
-        section.add<MusiqText>(shelf.title, FontWeight::Bold, 22.0f);
+        if (options.show_titles) {
+            section.add<MusiqText>(shelf.title, FontWeight::Bold, 22.0f);
+        }
     }
 
     return section;

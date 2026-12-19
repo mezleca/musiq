@@ -83,7 +83,6 @@ void PlaylistBrowser::invalidate(bool keep_page) {
     m_recommendations_error.clear();
     m_recommendations_loading = false;
     m_state = PlaylistState::Idle;
-    m_change = PlaylistChange::None;
 }
 
 bool PlaylistBrowser::append_added_track(MusicItem track) {
@@ -117,7 +116,6 @@ bool PlaylistBrowser::load_more() {
 
     m_state = PlaylistState::Appending;
     m_error.clear();
-    m_change = PlaylistChange::None;
     m_scope.clear();
 
     m_tasks.enqueue(
@@ -140,9 +138,16 @@ bool PlaylistBrowser::load_more() {
     return true;
 }
 
-PlaylistChange PlaylistBrowser::poll(const MusicItem& item) {
+void PlaylistBrowser::retry_load(const MusicItem& item) {
     if (m_retry.poll()) queue_load(item);
-    return std::exchange(m_change, PlaylistChange::None);
+}
+
+void PlaylistBrowser::on_change(std::function<void(PlaylistChange)> notify) {
+    m_notify = std::move(notify);
+}
+
+void PlaylistBrowser::publish_change(PlaylistChange change) {
+    if (m_notify) m_notify(change);
 }
 
 void PlaylistBrowser::accept(YoutubeResult<MusicPlaylist> result) {
@@ -167,22 +172,21 @@ void PlaylistBrowser::accept(YoutubeResult<MusicPlaylist> result) {
     }
 
     if (!result) {
-        m_change = missing && !created ? PlaylistChange::Missing : PlaylistChange::Failed;
         m_state = PlaylistState::Failed;
         m_error = missing && created ? "Playlist is not available yet." : result.error().message;
         LOG_ERROR("[playlist] page failed: {}", m_error);
+        publish_change(missing && !created ? PlaylistChange::Missing : PlaylistChange::Failed);
         return;
     }
 
     auto page = std::move(*result);
     std::erase_if(page.tracks, [](const MusicItem& track) { return !is_playable(track); });
 
-    if (m_state != PlaylistState::Appending) {
-        m_change = PlaylistChange::Loaded;
+    const bool appending = m_state == PlaylistState::Appending;
+    if (!appending) {
         m_playlist = std::move(page);
         load_recommendations();
     } else {
-        m_change = PlaylistChange::Appended;
         for (auto& track : page.tracks) {
             m_playlist.tracks.push_back(std::move(track));
         }
@@ -190,6 +194,7 @@ void PlaylistBrowser::accept(YoutubeResult<MusicPlaylist> result) {
     }
 
     m_state = PlaylistState::Ready;
+    publish_change(appending ? PlaylistChange::Appended : PlaylistChange::Loaded);
 }
 
 void PlaylistBrowser::load_recommendations() {
@@ -215,7 +220,7 @@ void PlaylistBrowser::load_recommendations() {
             } else {
                 m_recommendations_error = result.error().message;
             }
-            if (m_change == PlaylistChange::None) m_change = PlaylistChange::Recommendations;
+            publish_change(PlaylistChange::Recommendations);
         }
     );
 }

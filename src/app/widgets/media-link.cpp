@@ -12,17 +12,21 @@ using namespace utils::media;
 
 class mediaLinkWidget final : public musiqLinkText {
 public:
-    mediaLinkWidget(MediaLinkHandler& links, const MusicTextRun& link)
-        : musiqLinkText(link.text), m_links(links), m_endpoint(link.endpoint) {
+    mediaLinkWidget(MediaLinkHandler& links, const MusicTextRun& link, FontWeight weight = FontWeight::Regular, bool muted = true)
+        : musiqLinkText(link.text, weight), m_links(links), m_endpoint(link.endpoint), m_muted(muted) {
         set_overflow(TextOverflow::Ellipsis);
     }
 
 protected:
+    void apply_theme_defaults(const Theme& theme) override {
+        musiqLinkText::apply_theme_defaults(theme);
+        update_color(theme);
+    }
+
     void input_state_changed() override {
         musiqLinkText::input_state_changed();
         if (const auto* current_theme = theme()) {
-            const auto input = input_state();
-            style().color(input.hovered || input.active ? current_theme->text_secondary_color : current_theme->text_color);
+            update_color(*current_theme);
         }
     }
 
@@ -39,8 +43,15 @@ protected:
     }
 
 private:
+    void update_color(const Theme& theme) {
+        const auto input = input_state();
+        const bool muted = (input.hovered || input.active) ? !m_muted : m_muted;
+        style().color(muted ? theme.text_secondary_color : theme.text_color);
+    }
+
     MediaLinkHandler& m_links;
     MusicEndpoint m_endpoint;
+    bool m_muted;
 };
 
 mediaBylineWidget::mediaBylineWidget(MediaLinkHandler& links) : Container("artist", StackDirection::Horizontal), m_links(links) {
@@ -84,7 +95,7 @@ void mediaBylineWidget::set_item(const MusicItem& item, SubtitleFlags flags) {
             auto name = media_artist(item);
             if (!name.empty()) {
                 add_separator();
-                auto& artist = add<MusiqText>(std::move(name));
+                auto& artist = add<MusiqSecondaryText>(std::move(name), 17.0f);
                 const bool trailing_views = has_flag(flags, SubtitleFlags::Views) && !item.views.empty();
                 // keep trailing views next to the artist instead of pushing them to the row end
                 artist.set_size({trailing_views ? fit() : grow(), fit()});
@@ -116,9 +127,9 @@ void mediaBylineWidget::set_author(const MusicTextRun& author) {
     }
 
     if (m_links.supports(author.endpoint)) {
-        add<mediaLinkWidget>(m_links, author).set_size({grow(), fit()});
+        add<mediaLinkWidget>(m_links, author, FontWeight::Semibold, false).set_size({grow(), fit()});
     } else {
-        auto& text = add<MusiqText>(author.text);
+        auto& text = add<MusiqText>(author.text, FontWeight::Semibold);
         text.set_size({grow(), fit()});
         text.set_overflow(TextOverflow::Ellipsis);
     }

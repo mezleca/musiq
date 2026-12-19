@@ -34,8 +34,6 @@ public:
 
 using OpenMenu = std::function<bool(ImVec2)>;
 
-void add_menu_action(ui::ContextMenuItems& items, std::string label, std::function<void()> run);
-
 void attach_context_menu(
     ui::Widget& owner, OpenMenu open, ui::Container* button_parent = nullptr, ImVec2 anchor = ui::Anchor::TopRight
 );

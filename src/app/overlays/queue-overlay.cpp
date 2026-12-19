@@ -1,7 +1,7 @@
 #include "queue-overlay.hpp"
 #include "../widgets/spinner.hpp"
 #include "../widgets/button.hpp"
-#include "../widgets/catalog-card.hpp"
+#include "../widgets/media-card.hpp"
 #include "../widgets/text.hpp"
 #include "../../playback/controller.hpp"
 
@@ -106,7 +106,7 @@ void QueueOverlay::refresh(bool entries_changed) {
 
     m_tracks->set_current(current ? current->media.endpoint.video_id : "");
 
-    // cards stay mapped by entry id, so a removal only drops the matching card
+    // retain cards for queue entries that still exist
     if (entries_changed) {
         std::unordered_set<std::uint64_t> ids;
         ids.reserve(entries.size());

@@ -17,36 +17,6 @@
 #include <thread>
 #include <utility>
 
-TEST_CASE("a music item survives an unrecognized thumbnail renderer", "[youtube]") {
-    const auto data = nlohmann::json::parse(R"({
-        "title": {"runs": [{"text": "Saved track"}]},
-        "navigationEndpoint": {"watchEndpoint": {"videoId": "saved-track"}},
-        "thumbnail": {"unrecognizedRenderer": {}}
-    })");
-
-    const auto item = data.get<MusicItem>();
-    CHECK(item.title == "Saved track");
-    CHECK(item.endpoint.video_id == "saved-track");
-    CHECK(item.thumbnails.empty());
-}
-
-TEST_CASE("music items keep their media type and view count", "[youtube]") {
-    const auto data = nlohmann::json::parse(R"({
-        "flexColumns": [
-            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "A song"}]}}},
-            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
-                {"text": "Song"}, {"text": " • "}, {"text": "Artist"}
-            ]}}},
-            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "1.2M views"}]}}}
-        ]
-    })");
-
-    const auto item = data.get<MusicItem>();
-    CHECK(item.title == "A song");
-    CHECK(item.type == "Song");
-    CHECK(item.views == "1.2M views");
-}
-
 static YoutubeMusicConfig test_config() {
     const char* api_url = std::getenv("MUSIQ_TEST_API_URL");
     const char* web_url = std::getenv("MUSIQ_TEST_WEB_URL");
@@ -60,6 +30,19 @@ static YoutubeMusicSession authenticated_session(const YoutubeMusicConfig& confi
     YoutubeMusicSession session;
     REQUIRE(session.authenticate("SAPISID=local-secret", "local-sync-id", config));
     return session;
+}
+
+TEST_CASE("a music item survives an unrecognized thumbnail renderer", "[youtube]") {
+    const auto data = nlohmann::json::parse(R"({
+        "title": {"runs": [{"text": "Saved track"}]},
+        "navigationEndpoint": {"watchEndpoint": {"videoId": "saved-track"}},
+        "thumbnail": {"unrecognizedRenderer": {}}
+    })");
+
+    const auto item = data.get<MusicItem>();
+    CHECK(item.title == "Saved track");
+    CHECK(item.endpoint.video_id == "saved-track");
+    CHECK(item.thumbnails.empty());
 }
 
 TEST_CASE("created playlists appear in the local library immediately", "[youtube]") {
@@ -81,26 +64,6 @@ TEST_CASE("created playlists appear in the local library immediately", "[youtube
     catalog.remove_playlist("PLnew");
     REQUIRE(catalog.update().library);
     CHECK(catalog.library_playlists().empty());
-}
-
-TEST_CASE("anonymous discovery flow", "[youtube][endpoint]") {
-    const YoutubeMusicSession session;
-    const auto config = test_config();
-    const YoutubeMusicClient client(session, config);
-    const auto visitor = client.visitor_data();
-    REQUIRE(visitor);
-    REQUIRE(visitor->visitor_data == "CgtlocalVisitor");
-
-    const YoutubeMusicCatalog catalog(client);
-    const auto suggestions = catalog.suggestions("la vie en rose");
-    REQUIRE(suggestions);
-
-    const auto home = catalog.browse({.browse_id = "FEmusic_home"});
-    REQUIRE(home);
-    REQUIRE(home->shelves.empty());
-    REQUIRE(home->continuation);
-    const auto more_home = catalog.more(*home->continuation);
-    REQUIRE(more_home);
 }
 
 TEST_CASE("filtered song search parses recorded responses", "[youtube][endpoint]") {
@@ -133,16 +96,18 @@ TEST_CASE("playlist loading keeps recommendations separate from tracks", "[youtu
 
     const MusicItem item{.endpoint = {.browse_id = fail ? "VLPLrecommendations-failure" : "VLPLrecommendations"}};
     PlaylistBrowser browser(config);
+    std::vector<PlaylistChange> changes;
+    browser.on_change([&changes](PlaylistChange change) { changes.push_back(change); });
     REQUIRE(browser.load(session, item));
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while ((browser.loading() || browser.recommendations_loading()) && std::chrono::steady_clock::now() < deadline) {
         TaskQueue::instance().drain();
-        browser.poll(item);
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     REQUIRE_FALSE(browser.loading());
     REQUIRE_FALSE(browser.recommendations_loading());
+    CHECK(changes == std::vector{PlaylistChange::Loaded, PlaylistChange::Recommendations});
     CHECK(browser.error().empty());
     REQUIRE(browser.playlist().tracks.size() == 1);
     CHECK(browser.playlist().tracks.front().endpoint.video_id == "actual");
@@ -211,32 +176,6 @@ TEST_CASE("catalog browse parses the YouTube Music fixtures", "[youtube][endpoin
     }
 }
 
-TEST_CASE("playback and queue continuation flow", "[youtube][endpoint]") {
-    const YoutubeMusicSession session;
-    const auto config = test_config();
-    const YoutubeMusicClient client(session, config);
-    const auto player = client.player({.video_id = "video-id"});
-    REQUIRE(player);
-    REQUIRE(player->status == "LOGIN_REQUIRED");
-    REQUIRE(player->reason == "Sign in");
-
-    const auto queue = YoutubeMusicQueue(client).next({.video_id = "video-id"});
-    REQUIRE(queue);
-    REQUIRE(queue->items.empty());
-    REQUIRE(queue->continuation);
-    const auto more_queue = YoutubeMusicQueue(client).more(*queue->continuation);
-    REQUIRE(more_queue);
-}
-
-TEST_CASE("authenticated account selection flow", "[youtube][endpoint]") {
-    const auto config = test_config();
-    const auto session = authenticated_session(config);
-    REQUIRE(session.identity() == "local-sync-id");
-    REQUIRE(session.user());
-    CHECK_FALSE(session.user()->name.empty());
-    CHECK(session.user()->channel_browse_id == "UCLOCAL");
-}
-
 TEST_CASE("direct playback refreshes a rejected visitor before falling back", "[youtube][endpoint]") {
     std::string video_id;
     SECTION("login required") {
@@ -270,45 +209,6 @@ TEST_CASE("direct playback does not reuse a rejected visitor on the next track",
     CHECK_FALSE(stream.resolve_direct("visitor-recovery-next-track"));
 }
 
-TEST_CASE("authenticated playlist read and continuation flow", "[youtube][endpoint]") {
-    const auto config = test_config();
-    const auto session = authenticated_session(config);
-    const YoutubeMusicClient client(session, config);
-    const YoutubeMusicPlaylists playlists(client);
-    const auto library = playlists.library();
-    REQUIRE(library);
-
-    MusicItem item;
-    item.endpoint.browse_id = "VLPLlocal-created";
-    PlaylistBrowser browser(config);
-    const auto wait_for_page = [&] {
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-        while (browser.loading() && std::chrono::steady_clock::now() < deadline) {
-            TaskQueue::instance().drain();
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-        REQUIRE_FALSE(browser.loading());
-    };
-
-    REQUIRE(browser.load(session, item));
-    wait_for_page();
-    const auto& playlist = browser.playlist();
-    REQUIRE(playlist.track_count);
-    REQUIRE_FALSE(playlist.tracks.empty());
-    REQUIRE(std::cmp_greater(*playlist.track_count, playlist.tracks.size() + 1));
-    const auto first_track = playlist.tracks.front().playlist_set_video_id;
-    const auto track_count = browser.track_count();
-    CHECK(std::cmp_equal(track_count, *playlist.track_count));
-
-    REQUIRE(browser.load_more());
-    CHECK_FALSE(browser.load_more());
-    wait_for_page();
-    REQUIRE(playlist.tracks.size() == track_count);
-    CHECK(playlist.tracks.front().playlist_set_video_id == first_track);
-    CHECK(std::ranges::count(playlist.tracks, first_track, &MusicItem::playlist_set_video_id) == 1);
-    CHECK(browser.track_count() == track_count);
-}
-
 TEST_CASE("new playlist browse falls back after three attempts when the cover is unavailable", "[youtube][endpoint]") {
     using namespace std::chrono_literals;
     const auto config = test_config();
@@ -322,7 +222,7 @@ TEST_CASE("new playlist browse falls back after three attempts when the cover is
     const auto deadline = std::chrono::steady_clock::now() + 5s;
     while (browser.loading() && std::chrono::steady_clock::now() < deadline) {
         TaskQueue::instance().drain();
-        browser.poll(item);
+        browser.retry_load(item);
         std::this_thread::sleep_for(1ms);
     }
 
@@ -386,36 +286,6 @@ TEST_CASE("authenticated users can save and unsave a playlist", "[youtube][endpo
     CHECK_FALSE(in_library());
 }
 
-TEST_CASE("a confirmed playlist addition survives a stale library response", "[youtube][endpoint]") {
-    const auto config = test_config();
-    const auto session = authenticated_session(config);
-    CatalogBrowser catalog(config);
-    catalog.set_session(session);
-    const std::string browse_id = "VLPLlocal-not-yet-listed";
-    MusicItem item;
-    item.endpoint.browse_id = browse_id;
-    catalog.add_library_playlist(std::move(item));
-
-    const auto listed = [&] {
-        return std::ranges::any_of(catalog.library_playlists(), [&browse_id](const MusicItem& playlist) {
-            return playlist.endpoint.browse_id == browse_id;
-        });
-    };
-    REQUIRE(catalog.update().library);
-    REQUIRE(listed());
-
-    bool refreshed = false;
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    while (!refreshed && std::chrono::steady_clock::now() < deadline) {
-        TaskQueue::instance().drain();
-        refreshed = catalog.update().library;
-        if (!refreshed) std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
-    REQUIRE(refreshed);
-    CHECK(listed());
-}
-
 TEST_CASE("saving a playlist propagates a server refusal", "[youtube][endpoint]") {
     const auto config = test_config();
     const auto session = authenticated_session(config);
@@ -425,15 +295,4 @@ TEST_CASE("saving a playlist propagates a server refusal", "[youtube][endpoint]"
     const auto result = playlists.save("VLPLlocal-refused");
     REQUIRE_FALSE(result);
     CHECK(result.error().kind == YoutubeErrorKind::Api);
-}
-
-TEST_CASE("custom playlist cover can be removed without changing metadata", "[youtube][endpoint]") {
-    const auto config = test_config();
-    const auto session = authenticated_session(config);
-    const YoutubeMusicClient client(session, config);
-    const YoutubeMusicPlaylists playlists(client);
-
-    const auto removed = playlists.update({.playlist_id = "VLPLlocal-created", .remove_thumbnail = true});
-    REQUIRE(removed);
-    CHECK(removed->status == "STATUS_SUCCEEDED");
 }

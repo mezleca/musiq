@@ -35,8 +35,10 @@ public:
     void invalidate();
     bool append_added_track(MusicItem track);
     void remove_track(std::string_view set_video_id);
+    void set_track_pending(std::string_view set_video_id, bool pending);
     void update_cover(const std::vector<MusicThumbnail>& thumbnails);
-    PlaylistChange poll();
+    void on_change(std::function<void(PlaylistPage&, PlaylistChange)> notify);
+    void retry_load();
     void update_playback();
     bool editable() const;
     const std::string& browse_id() const;
@@ -51,6 +53,7 @@ protected:
     void draw_children() override;
 
 private:
+    void refresh_from_browser(PlaylistChange change);
     void refresh();
     void refresh_recommendations();
     void refresh_track_count();

@@ -1,16 +1,13 @@
 #include "track-list.hpp"
 #include "button.hpp"
-#include "catalog-card.hpp"
+#include "media-card.hpp"
 #include "spinner.hpp"
-#include "text.hpp"
 #include "../media-link-handler.hpp"
 #include "../../youtube/schema/common.hpp"
 
 #include <arbor/input/router.hpp>
 #include <arbor/surface.hpp>
 #include <arbor/widgets/image.hpp>
-
-#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -94,19 +91,12 @@ MediaCardWidget& TrackList::add_track(
         card.add<trackLikeButton>(card, m_links, item);
     }
 
-    if (!loading && !item.duration.empty()) {
-        auto& duration = card.add<MusiqText>(item.duration, ui::FontWeight::Regular);
-        duration.set_size({ui::fit(), ui::fit()});
-        duration.set_alignment({1.0f, 0.5f});
-        duration.style().padding_right(8.0f);
-        if (has_like_button) {
-            duration.style().padding_left(10.0f);
-        }
-    }
+    if (!loading) card.add_duration(item.duration, has_like_button);
 
     if (m_pending_lookup && !loading) {
-        ItemActionFeedback::set_pending(card, m_pending_lookup(item.endpoint.video_id, item.playlist_set_video_id));
+        ItemActionFeedback::set_pending(card, m_pending_lookup(item.playlist_set_video_id));
     }
+
     m_rows.emplace(key, TrackRow{item.endpoint.video_id, item.playlist_set_video_id, &card, m_update, loading});
     return card;
 }
@@ -121,10 +111,15 @@ MediaCardWidget* TrackList::find_track(std::uint64_t key, bool loading) {
     }
 
     row->second.last_update = m_update;
-    if (m_pending_lookup && !loading) {
-        ItemActionFeedback::set_pending(*row->second.card, m_pending_lookup(row->second.video_id, row->second.occurrence_id));
-    }
     return row->second.card;
+}
+
+void TrackList::set_track_pending(std::string_view occurrence_id, bool pending) {
+    for (auto& [key, row] : m_rows) {
+        if (row.occurrence_id == occurrence_id) {
+            ItemActionFeedback::set_pending(*row.card, pending);
+        }
+    }
 }
 
 void TrackList::set_pending_lookup(PendingLookup lookup) {
@@ -137,7 +132,7 @@ void TrackList::on_update(float) {
     const auto& router = surface().input_router();
     const auto* focus = router.focused_node();
 
-    // draw-time row requests lag updates, and active input may still reference offscreen rows
+    // retain active offscreen rows while draw-time requests catch up
     for (auto row = m_rows.begin(); row != m_rows.end();) {
         if (m_update - row->second.last_update > 2 && !row->second.card->contains(router.captured_node()) &&
             !row->second.card->contains(focus) && !row->second.card->subtree_input_state().active) {

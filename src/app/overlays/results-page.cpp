@@ -1,5 +1,5 @@
 #include "results-page.hpp"
-#include "../widgets/catalog-card.hpp"
+#include "../widgets/media-card.hpp"
 #include "../widgets/media-cover.hpp"
 #include "../widgets/text.hpp"
 #include "../widgets/track-list.hpp"
@@ -74,7 +74,7 @@ void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const c
         scroll().seek_to({0.0f, 0.0f}, ScrollBehavior::Instant);
     }
 
-    // pagination appends to the same page, so resume at the first unrendered shelf
+    // resume at the first unrendered shelf after pagination
     if (rows.page) {
         const auto end = rows.only_shelf ? *rows.only_shelf + 1 : rows.page->shelves.size();
         for (; rows.next_shelf < end; ++rows.next_shelf) {
