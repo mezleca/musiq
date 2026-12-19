@@ -14,20 +14,12 @@
 using namespace ui;
 using namespace utils::media;
 
-class playlistDestinationLabel final : public TextWidget {
-public:
-    using TextWidget::TextWidget;
-
-private:
-    void apply_theme_defaults(const Theme&) override {}
-};
-
 class PlaylistDestinationWidget final : public Widget {
 public:
     PlaylistDestinationWidget(std::string title, TextureHandle check, std::shared_ptr<ItemActionState> status)
         : Widget({}, StackDirection::Horizontal, "PlaylistDestination", InputMode::None), m_status(std::move(status)) {
         set_size({grow(), grow()});
-        m_label = &add<playlistDestinationLabel>(std::move(title));
+        m_label = &add<TextWidget>(std::move(title));
         m_label->set_size({grow(), grow()});
         m_label->set_alignment(Anchor::CenterLeft);
         m_label->set_overflow(TextOverflow::Ellipsis);
@@ -38,7 +30,8 @@ public:
 
 private:
     void on_update(float) override {
-        const auto& menu = static_cast<const ContextMenuWidget&>(*parent()->parent());
+        const auto& row = static_cast<const Widget&>(*parent());
+        const auto& menu = static_cast<const ContextMenuWidget&>(*row.parent());
         if (!menu.is_open()) {
             if (*m_status == ItemActionState::Succeeded) *m_status = ItemActionState::Idle;
             if (m_displayed != ItemActionState::Idle) {
@@ -50,6 +43,8 @@ private:
             }
             return;
         }
+
+        m_label->style().color(row.computed_style().color().value);
 
         if (m_displayed == *m_status) return;
         m_displayed = *m_status;
