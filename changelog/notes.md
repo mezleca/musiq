@@ -1,6 +1,12 @@
 # v0.13.0
-- **Search:** added search filters
-- **Overlay:** fixed home and search overlay flicking on load
+- **Search:** 
+    - added search filters
+    - added cover gradient
+- **Profile:** 
+    - use correct avatar for users and artists
+    - show channel tabs for sections without a browse link
+- **Overlay:** fixed home and search overlay flicks on load
+- **Home:** added cover gradient
 
 # v0.12.0
 - **Playlist:** 
