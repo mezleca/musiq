@@ -88,7 +88,7 @@ void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const c
         if (!placeholder) {
             auto& tracks = container.add<TrackList>(m_actions.links, "loading");
             tracks.set_size({grow(), fit()});
-            tracks.set_spacing(2.0f);
+            tracks.set_spacing(options.spacing.value_or(2.0f));
             tracks.set_items(12, [&tracks, this](std::size_t index) -> Node& {
                 if (auto* card = tracks.find_track(index, true)) {
                     return *card;

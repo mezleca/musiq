@@ -25,11 +25,13 @@ static constexpr std::array<SearchFilterOption, 7> SearchFilters = {{
     {MusicSearchFilter::Profiles, "Profiles"},
 }};
 
-static constexpr ResultSectionOptions SearchSections{.tracks = CatalogShelfLayout::List, .channel_cards = true};
-
-static bool is_track_filter(MusicSearchFilter filter) {
-    return filter == MusicSearchFilter::Songs || filter == MusicSearchFilter::Videos;
-}
+static constexpr float SearchResultSpacing = 8.0f;
+static constexpr ResultSectionOptions SearchSections{
+    .tracks = CatalogShelfLayout::List,
+    .channel_cards = true,
+    .section_bottom_padding = 0.0f,
+    .spacing = SearchResultSpacing,
+};
 
 class searchFilterButton final : public MusiqButtonWidget {
 public:
@@ -116,7 +118,7 @@ SearchPage::SearchPage(std::string query, ThumbnailCache& thumbnails, CatalogAct
     for (const auto& option : SearchFilters) {
         auto& panel = m_results.container->add<Container>("filter-" + std::string(option.title), StackDirection::Vertical);
         panel.set_size({grow(), fit()});
-        panel.set_spacing(is_track_filter(option.filter) ? 2.0f : 24.0f);
+        panel.set_spacing(SearchResultSpacing);
         panel.set_visible(m_panels.empty());
         m_panels.push_back({.container = &panel});
     }
@@ -191,9 +193,6 @@ void SearchPage::show_results(CatalogBrowser& browser) {
 
     const MusicSearchRequest request{.query = m_query, .filter = SearchFilters[m_selected_filter].filter};
     auto sections = SearchSections;
-    if (is_track_filter(request.filter)) {
-        sections.section_bottom_padding = 0.0f;
-    }
-
+    sections.force_rows = request.filter == MusicSearchFilter::All;
     show(m_panels[m_selected_filter], browser.search_state(request), QUERY_MSG, sections);
 }

@@ -1,4 +1,5 @@
 #include "result-sections.hpp"
+#include "../media-link-handler.hpp"
 #include "../widgets/catalog-card.hpp"
 #include "../widgets/channel-card.hpp"
 #include "../widgets/text.hpp"
@@ -18,7 +19,7 @@ static constexpr auto CatalogTrackSubtitle = SubtitleFlags::Type | SubtitleFlags
 enum class CatalogCardLayout {
     Track,
     Channel,
-    Tile,
+    Catalog,
 };
 
 static void bind_track(MediaCardWidget& card, const MusicItem& item, const CatalogActions& actions) {
@@ -35,23 +36,34 @@ add_track(Container& parent, const MusicItem& item, ThumbnailCache& thumbnails, 
     return card;
 }
 
+static void add_catalog_row(Container& parent, const MusicItem& item, ThumbnailCache& thumbnails, const CatalogActions& actions) {
+    if (!actions.links.supports(item.endpoint)) {
+        add_track(parent, item, thumbnails, actions);
+        return;
+    }
+
+    auto& card = parent.add<MediaCardWidget>(item, thumbnails, actions.links, false, 0, CatalogTrackSubtitle);
+    card.on_click([&item, &actions] { actions.links.open(item); });
+    attach_context_menu(card, [&item, &actions](ImVec2 position) { return actions.menu.open_media_menu(item, {}, position); });
+}
+
 static bool is_loose_result(const MusicShelf& shelf) {
     return !shelf.carousel && shelf.title.empty() && shelf.items.size() == 1 && !shelf.continuation;
 }
 
-static bool uses_tile(const MusicItem& item, ResultSectionOptions options) {
-    return is_playlist_destination(item.endpoint) || (options.channel_cards && is_channel(item.endpoint));
+static bool uses_catalog_card(const MusicItem& item, ResultSectionOptions options) {
+    return is_playlist_destination(item.endpoint) || (!options.force_rows && options.channel_cards && is_channel(item.endpoint));
 }
 
 class CatalogTracksWidget final : public TrackList {
 public:
     CatalogTracksWidget(
         std::shared_ptr<const MusicPage> page, std::size_t shelf, std::size_t first, std::size_t count,
-        ThumbnailCache& thumbnails, const CatalogActions& actions
+        ThumbnailCache& thumbnails, const CatalogActions& actions, float spacing
     )
         : TrackList(actions.links) {
         set_size({grow(), fit()});
-        set_spacing(2.0f);
+        set_spacing(spacing);
 
         set_items(count, [this, page, shelf, first, &thumbnails, &actions](std::size_t index) -> Node& {
             if (auto* existing = find_track(index)) {
@@ -70,11 +82,11 @@ class CatalogTilesWidget final : public Container {
 public:
     CatalogTilesWidget(
         std::shared_ptr<const MusicPage> page, std::size_t shelf, std::size_t first, std::size_t count,
-        ThumbnailCache& thumbnails, const CatalogActions& actions
+        ThumbnailCache& thumbnails, const CatalogActions& actions, std::optional<float> spacing
     )
         : Container("tiles", StackDirection::Horizontal), m_page(std::move(page)), m_thumbnails(thumbnails), m_actions(actions) {
         set_size({grow(), fit()});
-        set_spacing(24.0f);
+        set_spacing(spacing.value_or(24.0f));
         set_wrap(StackWrap::Wrap);
 
         for (std::size_t index = first; index < first + count; ++index) {
@@ -84,7 +96,7 @@ public:
 
     void append(const MusicItem& item) {
         if (is_channel(item.endpoint)) {
-            add<ChannelCardWidget>(item, m_thumbnails, m_actions.links, true);
+            add<ChannelCard>(item, m_thumbnails, m_actions.links);
             return;
         }
 
@@ -97,13 +109,13 @@ private:
     const CatalogActions& m_actions;
 };
 
-static Container& add_section(Container& rows, const MusicShelf& shelf, float bottom_padding) {
+static Container& add_section(Container& rows, const MusicShelf& shelf, ResultSectionOptions options) {
     auto& section = rows.add<Container>("", StackDirection::Vertical);
     section.set_size({grow(), fit()});
-    section.set_spacing(10.0f);
+    section.set_spacing(options.spacing.value_or(10.0f));
 
     if (!shelf.title.empty()) {
-        section.style().padding_bottom(bottom_padding);
+        section.style().padding_bottom(options.section_bottom_padding);
         section.add<MusiqText>(shelf.title, FontWeight::Bold, 22.0f);
     }
 
@@ -141,34 +153,42 @@ void append_result_section(
     // place lone untitled results directly in the parent
     if (is_loose_result(shelf)) {
         const auto& item = shelf.items.front();
-        if (uses_tile(item, options)) {
+        if (uses_catalog_card(item, options)) {
+            if (options.force_rows) {
+                add_catalog_row(container, item, thumbnails, actions);
+                return;
+            }
+
             const auto* previous = shelf_index == 0 ? nullptr : &page->shelves[shelf_index - 1];
             // reuse the preceding tile row across pagination
-            if (previous && is_loose_result(*previous) && uses_tile(previous->items.front(), options)) {
+            if (previous && is_loose_result(*previous) && uses_catalog_card(previous->items.front(), options)) {
                 static_cast<CatalogTilesWidget&>(*container.children().back()).append(item);
                 return;
             }
 
-            container.add<CatalogTilesWidget>(page, shelf_index, 0, 1, thumbnails, actions);
+            container.add<CatalogTilesWidget>(page, shelf_index, 0, 1, thumbnails, actions, options.spacing);
         } else if (is_channel(item.endpoint)) {
-            container.add<ChannelCardWidget>(item, thumbnails, actions.links);
+            container.add<RowChannelCard>(item, thumbnails, actions.links);
         } else {
             add_track(container, item, thumbnails, actions);
         }
         return;
     }
 
-    auto& section = add_section(container, shelf, options.section_bottom_padding);
+    auto& section = add_section(container, shelf, options);
 
-    // list pages display carousels as tiles regardless of the item types
-    if (shelf.carousel && options.tracks == CatalogShelfLayout::List) {
-        section.add<CatalogTilesWidget>(page, shelf_index, 0, shelf.items.size(), thumbnails, actions);
+    // keep carousels as tiles unless the page requires rows
+    if (shelf.carousel && options.tracks == CatalogShelfLayout::List && !options.force_rows) {
+        section.add<CatalogTilesWidget>(page, shelf_index, 0, shelf.items.size(), thumbnails, actions, options.spacing);
         return;
     }
 
     const auto card_layout = [&shelf, options](const MusicItem& item) {
-        if (uses_tile(item, options) || (shelf.carousel && item.endpoint.video_id.empty())) {
-            return CatalogCardLayout::Tile;
+        if (uses_catalog_card(item, options)) {
+            return CatalogCardLayout::Catalog;
+        }
+        if (shelf.carousel && item.endpoint.video_id.empty() && (!options.force_rows || !is_channel(item.endpoint))) {
+            return CatalogCardLayout::Catalog;
         }
         return is_channel(item.endpoint) ? CatalogCardLayout::Channel : CatalogCardLayout::Track;
     };
@@ -181,19 +201,27 @@ void append_result_section(
             ++end;
         }
 
-        if (layout == CatalogCardLayout::Tile) {
+        if (layout == CatalogCardLayout::Catalog) {
             section.style().padding_bottom(options.section_bottom_padding);
-            section.add<CatalogTilesWidget>(page, shelf_index, first, end - first, thumbnails, actions);
+            if (options.force_rows) {
+                for (auto index = first; index < end; ++index) {
+                    add_catalog_row(section, shelf.items[index], thumbnails, actions);
+                }
+            } else {
+                section.add<CatalogTilesWidget>(page, shelf_index, first, end - first, thumbnails, actions, options.spacing);
+            }
         } else if (layout == CatalogCardLayout::Channel) {
             for (auto index = first; index < end; ++index) {
-                section.add<ChannelCardWidget>(shelf.items[index], thumbnails, actions.links);
+                section.add<RowChannelCard>(shelf.items[index], thumbnails, actions.links);
             }
         } else if (end - first == 1) {
             add_track(section, shelf.items[first], thumbnails, actions);
         } else if (options.tracks == CatalogShelfLayout::Grid) {
             grid_tracks(section, page, shelf_index, first, end, thumbnails, actions);
         } else {
-            section.add<CatalogTracksWidget>(page, shelf_index, first, end - first, thumbnails, actions);
+            section.add<CatalogTracksWidget>(
+                page, shelf_index, first, end - first, thumbnails, actions, options.spacing.value_or(2.0f)
+            );
         }
         first = end;
     }

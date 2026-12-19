@@ -24,6 +24,8 @@ struct ResultSectionOptions {
     CatalogShelfLayout tracks = CatalogShelfLayout::Grid;
     bool channel_cards = false;
     float section_bottom_padding = 8.0f;
+    std::optional<float> spacing{};
+    bool force_rows = false;
 };
 
 struct CatalogActions {

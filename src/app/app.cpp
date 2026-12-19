@@ -140,6 +140,7 @@ void MusiqApp::build_navigation(Container& content) {
 void MusiqApp::build_pages(Container& content) {
     m_pages = &content.add<Container>("pages", StackDirection::Vertical);
     m_pages->set_size({grow(), grow()});
+    m_pages->style().padding_bottom(8.0f);
 
     m_home = &m_pages->add<HomePage>("home", m_thumbnails, catalog_actions());
     m_current_page = m_home;
