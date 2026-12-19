@@ -39,6 +39,7 @@ struct CatalogRows {
     std::shared_ptr<const MusicPage> page{};
     std::size_t next_shelf = 0;
     std::optional<ui::Color> cover_accent{};
+    std::optional<std::size_t> only_shelf{};
 };
 
 void append_result_section(

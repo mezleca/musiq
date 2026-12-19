@@ -69,14 +69,15 @@ void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const c
     if (rows.page != state.page) {
         container.clear();
         rows.page = state.page;
-        rows.next_shelf = 0;
+        rows.next_shelf = rows.only_shelf.value_or(0);
         rows.cover_accent.reset();
         scroll().seek_to({0.0f, 0.0f}, ScrollBehavior::Instant);
     }
 
     // pagination appends to the same page, so resume at the first unrendered shelf
     if (rows.page) {
-        for (; rows.next_shelf < rows.page->shelves.size(); ++rows.next_shelf) {
+        const auto end = rows.only_shelf ? *rows.only_shelf + 1 : rows.page->shelves.size();
+        for (; rows.next_shelf < end; ++rows.next_shelf) {
             append_result_section(rows, rows.next_shelf, m_thumbnails, m_actions, options);
         }
     }

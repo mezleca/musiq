@@ -159,7 +159,7 @@ void append_result_section(
                 return;
             }
 
-            const auto* previous = shelf_index == 0 ? nullptr : &page->shelves[shelf_index - 1];
+            const auto* previous = shelf_index == rows.only_shelf.value_or(0) ? nullptr : &page->shelves[shelf_index - 1];
             // reuse the preceding tile row across pagination
             if (previous && is_loose_result(*previous) && uses_catalog_card(previous->items.front(), options)) {
                 static_cast<CatalogTilesWidget&>(*container.children().back()).append(item);

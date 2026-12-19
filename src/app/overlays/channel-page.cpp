@@ -191,7 +191,8 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
         m_section_request.reset();
 
         if (overview) {
-            const auto add_tab = [&](std::string title, std::optional<MusicBrowseRequest> request) {
+            const auto add_tab = [&](std::string title, std::optional<MusicBrowseRequest> request,
+                                     std::optional<std::size_t> only_shelf) {
                 const auto index = m_sections.size();
 
                 auto& panel = m_results.container->add<Container>("section-" + std::to_string(index), StackDirection::Vertical);
@@ -200,7 +201,7 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
 
                 const bool selected = index == 0;
                 panel.set_visible(selected);
-                m_sections.push_back({.container = &panel});
+                m_sections.push_back({.container = &panel, .only_shelf = only_shelf});
 
                 auto& tab = m_channel_tabs->add<channelTabButton>(std::move(title));
                 tab.update_selection(selected);
@@ -216,11 +217,12 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
                 });
             };
 
-            add_tab("Overview", std::nullopt);
+            add_tab("Overview", std::nullopt, std::nullopt);
 
-            for (const auto& shelf : overview->shelves) {
-                if (shelf.browse && !shelf.title.empty()) {
-                    add_tab(shelf.title, shelf.browse);
+            for (std::size_t index = 0; index < overview->shelves.size(); ++index) {
+                const auto& shelf = overview->shelves[index];
+                if (!shelf.title.empty() && (shelf.browse || !shelf.items.empty())) {
+                    add_tab(shelf.title, shelf.browse, shelf.browse ? std::nullopt : std::optional{index});
                 }
             }
         }
