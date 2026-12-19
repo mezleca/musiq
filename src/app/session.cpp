@@ -1,10 +1,8 @@
 #include "app.hpp"
-#include "../database/cache.hpp"
 #include "../utils/log.hpp"
-#include "../utils/media.hpp"
 #include "login.hpp"
+#include "overlays/channel-page.hpp"
 
-#include <arbor/resources/texture-registry.hpp>
 #include <exception>
 #include <utility>
 
@@ -55,34 +53,6 @@ void MusiqApp::choose_channel() {
     m_session.load_channels([this](SessionAction action, YoutubeResult<void> result) {
         session_changed(action, std::move(result));
     });
-}
-
-void MusiqApp::load_avatar() {
-    const auto& user = m_session.youtube().user();
-    if (!user || user->avatar_url.empty() || !MusiqCache::instance().get("auth.avatar:" + user->avatar_url).empty()) return;
-    m_tasks.enqueue(
-        [url = user->avatar_url] { return std::pair{url, utils::media::fetch_thumbnail(url)}; },
-        [this](TaskOutcome<std::pair<std::string, std::string>> outcome) {
-            if (!outcome) {
-                try {
-                    std::rethrow_exception(outcome.error());
-                } catch (const std::exception& error) {
-                    LOG_WARN("[login] avatar failed: {}", error.what());
-                } catch (...) {
-                    LOG_WARN("[login] avatar failed with an unknown exception");
-                }
-                return;
-            }
-
-            auto [url, bytes] = std::move(*outcome);
-            const auto& user = m_session.youtube().user();
-            if (user && user->avatar_url == url && !bytes.empty()) {
-                MusiqCache::instance().set("auth.avatar:" + url, bytes);
-                refresh_profile();
-            }
-        },
-        TaskPriority::Background
-    );
 }
 
 void MusiqApp::clear_session() {
@@ -151,11 +121,10 @@ void MusiqApp::session_changed(SessionAction action, YoutubeResult<void> session
         // metadata refresh must not invalidate the home request already using the restored credentials
         m_playback.set_session(m_session.youtube());
         refresh_profile();
+        if (auto* channel = dynamic_cast<ChannelPage*>(m_current_page)) channel->load(m_catalog, false);
     } else {
         update_profile();
     }
-
-    load_avatar();
 
     LOG_INFO("[login] session ready");
 
@@ -200,12 +169,5 @@ void MusiqApp::update_profile() {
 void MusiqApp::refresh_profile() {
     const auto& user = m_session.youtube().user();
     m_settings_page->set_authenticated(user.has_value());
-    if (!user) {
-        m_profile->clear_user();
-        return;
-    }
-
-    const auto bytes = MusiqCache::instance().get("auth.avatar:" + user->avatar_url);
-    auto* avatar = bytes.empty() ? nullptr : m_runtime.textures().add("profile:" + user->avatar_url, std::string_view(bytes));
-    m_profile->set_user(avatar);
+    m_profile->set_user(user);
 }

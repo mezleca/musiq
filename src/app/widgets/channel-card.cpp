@@ -7,21 +7,6 @@
 
 using namespace ui;
 
-class ChannelAvatarWidget final : public MediaCoverWidget {
-public:
-    ChannelAvatarWidget(ThumbnailCache& thumbnails, float size, std::span<const MusicThumbnail> sources)
-        : MediaCoverWidget(thumbnails, size, sources), m_radius(size / 2.0f) {}
-
-protected:
-    void apply_theme_defaults(const Theme& theme) override {
-        MediaCoverWidget::apply_theme_defaults(theme);
-        style().border_radius(m_radius);
-    }
-
-private:
-    float m_radius;
-};
-
 ChannelCardWidget::ChannelCardWidget(const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, bool tile)
     : Container("channel", tile ? StackDirection::Vertical : StackDirection::Horizontal), m_item(item), m_links(links) {
     const bool profile = item.endpoint.page_type == "MUSIC_PAGE_TYPE_USER_CHANNEL";
@@ -35,7 +20,7 @@ ChannelCardWidget::ChannelCardWidget(const MusicItem& item, ThumbnailCache& thum
 
     const bool can_open = m_links.supports(item.endpoint);
     style().padding({8.0f}).cursor(can_open ? ImGuiMouseCursor_Hand : ImGuiMouseCursor_NotAllowed);
-    add<ChannelAvatarWidget>(thumbnails, avatar_size, item.thumbnails);
+    add<avatarWidget>(thumbnails, avatar_size, item.thumbnails);
 
     auto& details = add<Container>("details", StackDirection::Vertical);
     details.set_size({grow(), fit()});

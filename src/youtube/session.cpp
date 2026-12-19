@@ -69,7 +69,13 @@ bool YoutubeMusicSession::restore(const json& data) {
         session.m_identity = data.at("identity").get<std::string>();
         session.m_data_sync_token = data.at("data_sync_token").get<std::string>();
         const auto& user = data.at("user");
-        session.m_user = MusicUser{user.at("name").get<std::string>(), user.at("avatar_url").get<std::string>()};
+        auto avatars = user.value("avatars", std::vector<MusicThumbnail>{});
+        if (avatars.empty()) {
+            auto url = user.value("avatar_url", std::string{});
+            if (!url.empty()) avatars.push_back({.url = std::move(url)});
+        }
+        session.m_user =
+            MusicUser{user.at("name").get<std::string>(), std::move(avatars), user.value("channel_browse_id", std::string{})};
         for (const auto& item : data.at("identities")) {
             session.m_identities.push_back(
                 {item.at("name").get<std::string>(), item.at("handle").get<std::string>(),
@@ -92,7 +98,15 @@ json YoutubeMusicSession::snapshot() const {
     for (const auto& item : m_identities) {
         data["identities"].push_back({{"name", item.name}, {"handle", item.handle}, {"data_sync_id", item.data_sync_id}});
     }
-    if (m_user) data["user"] = {{"name", m_user->name}, {"avatar_url", m_user->avatar_url}};
+    if (m_user) {
+        auto avatars = json::array();
+        for (const auto& avatar : m_user->avatars) {
+            avatars.push_back({{"url", avatar.url}, {"width", avatar.width}, {"height", avatar.height}});
+        }
+        data["user"] = {
+            {"name", m_user->name}, {"avatars", std::move(avatars)}, {"channel_browse_id", m_user->channel_browse_id}
+        };
+    }
     return data;
 }
 
@@ -141,7 +155,7 @@ YoutubeResult<void> YoutubeMusicSession::select_identity(std::string_view identi
         return youtube_error(YoutubeErrorKind::Authentication, "selected channel was not confirmed");
     }
 
-    m_user = MusicUser{std::move(response->name), std::move(response->avatar_url)};
+    m_user = MusicUser{std::move(response->name), std::move(response->avatars), std::move(response->channel_browse_id)};
     m_identity = identity;
     m_data_sync_token = std::move(response->data_sync_token);
     return {};

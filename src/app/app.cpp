@@ -105,24 +105,25 @@ void MusiqApp::apply_fonts() {
 void MusiqApp::build_navigation(Container& content) {
     auto& gradient = content.add<NavigationGradient>();
     m_navigation = &content.add<NavigationBar>(
-        gradient, NavigationBarActions{
-                      .back =
-                          [this] {
-                              if (m_history.back()) {
-                                  show_page();
-                              }
-                          },
-                      .forward =
-                          [this] {
-                              if (m_history.forward()) {
-                                  show_page();
-                              }
-                          },
-                      .submit_search = [this](std::string query) { open_search(std::move(query)); },
-                      .suggest = [this](std::string query) { m_catalog.suggest(std::move(query)); },
-                      .sign_in = [this] { sign_in(); },
-                      .choose_channel = [this] { choose_channel(); },
-                  }
+        gradient, m_thumbnails,
+        NavigationBarActions{
+            .back =
+                [this] {
+                    if (m_history.back()) {
+                        show_page();
+                    }
+                },
+            .forward =
+                [this] {
+                    if (m_history.forward()) {
+                        show_page();
+                    }
+                },
+            .submit_search = [this](std::string query) { open_search(std::move(query)); },
+            .suggest = [this](std::string query) { m_catalog.suggest(std::move(query)); },
+            .sign_in = [this] { sign_in(); },
+            .choose_channel = [this] { choose_channel(); },
+        }
     );
 
     m_profile = &m_navigation->profile();
@@ -268,16 +269,20 @@ void MusiqApp::open_search(std::string query) {
     open_page(m_pages->add<SearchPage>(std::move(query), m_thumbnails, catalog_actions(), m_search_filter));
 }
 
-void MusiqApp::open_channel(MusicBrowseRequest request) {
+void MusiqApp::open_channel(const MusicItem& item) {
+    MusicBrowseRequest request{item.endpoint.browse_id, item.endpoint.params};
     for (auto* page : m_page_order) {
         auto* view = dynamic_cast<ChannelPage*>(page);
         if (view && view->request() == request) {
+            view->set_avatars(item.thumbnails);
             open_page(*view);
             return;
         }
     }
 
-    open_page(m_pages->add<ChannelPage>(std::move(request), m_thumbnails, catalog_actions()));
+    auto& view = m_pages->add<ChannelPage>(std::move(request), m_thumbnails, catalog_actions(), m_session.youtube());
+    view.set_avatars(item.thumbnails);
+    open_page(view);
 }
 
 void MusiqApp::update_catalog() {
@@ -386,7 +391,6 @@ void MusiqApp::initialize() {
             m_session.refresh([this](SessionAction action, YoutubeResult<void> result) {
                 session_changed(action, std::move(result));
             });
-            load_avatar();
             LOG_INFO("[login] restored cached session");
         } else {
             cache.erase_prefix("auth.");

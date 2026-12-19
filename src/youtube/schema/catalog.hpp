@@ -24,7 +24,7 @@ struct MusicChannelHeader {
     std::string title;
     std::string subscribers;
     std::string monthly_listeners;
-    std::vector<MusicThumbnail> thumbnails;
+    std::vector<MusicThumbnail> avatar_thumbnails;
 };
 
 struct MusicPage {

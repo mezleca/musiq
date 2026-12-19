@@ -89,14 +89,31 @@ static std::optional<MusicBrowseRequest> shelf_browse(const json& renderer) {
     return std::nullopt;
 }
 
+static std::vector<MusicThumbnail> artist_avatar(const std::vector<MusicThumbnail>& thumbnails) {
+    for (const auto& image : thumbnails) {
+        const auto& url = image.url;
+        if (!url.starts_with("https://yt3.googleusercontent.com/") && !url.starts_with("https://lh3.googleusercontent.com/")) {
+            continue;
+        }
+        const auto suffix = "=w" + std::to_string(image.width) + "-h" + std::to_string(image.height) + "-p-l90-rj";
+        // request the same square crop as artist cards from the shared image source
+        if (image.width > image.height && image.height > 0 && url.ends_with(suffix)) {
+            return {{url.substr(0, url.size() - suffix.size()) + "=w512-h512-p-l90-rj", 512, 512}};
+        }
+    }
+    return {};
+}
+
 static std::optional<MusicChannelHeader> channel_header(const json& data) {
+    static const json::json_pointer immersive("/header/musicImmersiveHeaderRenderer");
     static const auto paths = {
-        json::json_pointer("/header/musicImmersiveHeaderRenderer"),
+        immersive,
         json::json_pointer("/header/musicVisualHeaderRenderer"),
     };
     static const json::json_pointer subscribers("/subscriptionButton/subscribeButtonRenderer/subscriberCountText");
     static const json::json_pointer long_subscribers("/subscriptionButton/subscribeButtonRenderer/longSubscriberCountText");
     static const json::json_pointer thumbnails("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails");
+    static const json::json_pointer foreground("/foregroundThumbnail/musicThumbnailRenderer/thumbnail/thumbnails");
     for (const auto& path : paths) {
         if (!data.contains(path)) continue;
         const auto& renderer = data.at(path);
@@ -110,7 +127,14 @@ static std::optional<MusicChannelHeader> channel_header(const json& data) {
         if (renderer.contains("monthlyListenerCount")) {
             header.monthly_listeners = music_text(renderer.at("monthlyListenerCount"));
         }
-        if (renderer.contains(thumbnails)) renderer.at(thumbnails).get_to(header.thumbnails);
+        if (renderer.contains(foreground)) renderer.at(foreground).get_to(header.avatar_thumbnails);
+        if (header.avatar_thumbnails.empty() && renderer.contains(thumbnails)) {
+            auto artwork = renderer.at(thumbnails).get<std::vector<MusicThumbnail>>();
+            if (path == immersive) header.avatar_thumbnails = artist_avatar(artwork);
+            // exclude banners from the header's shared thumbnail field
+            std::erase_if(artwork, [](const auto& image) { return image.width <= 0 || image.width != image.height; });
+            if (!artwork.empty()) header.avatar_thumbnails = std::move(artwork);
+        }
         return header;
     }
     return std::nullopt;

@@ -37,3 +37,13 @@ private:
     bool m_loaded = false;
     bool m_has_texture = false;
 };
+
+class avatarWidget final : public MediaCoverWidget {
+public:
+    avatarWidget(ThumbnailCache& thumbnails, float size, std::span<const MusicThumbnail> sources = {});
+
+private:
+    void apply_theme_defaults(const ui::Theme& theme) override;
+
+    float m_radius;
+};

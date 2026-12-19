@@ -24,7 +24,7 @@ MediaCoverWidget::MediaCoverWidget(
 }
 
 void MediaCoverWidget::set_thumbnails(std::span<const MusicThumbnail> thumbnails) {
-    const auto* source = select_thumbnail(thumbnails, m_size);
+    const auto* source = select_thumbnail(thumbnails, m_size * dpi_scale());
     const std::string_view url = source ? std::string_view(source->url) : std::string_view{};
     if (url == m_url) return;
 
@@ -38,6 +38,14 @@ void MediaCoverWidget::set_thumbnails(std::span<const MusicThumbnail> thumbnails
         if (m_preserve_aspect) set_size({px(m_size), px(m_size)});
         m_accent.reset();
     }
+}
+
+avatarWidget::avatarWidget(ThumbnailCache& thumbnails, float size, std::span<const MusicThumbnail> sources)
+    : MediaCoverWidget(thumbnails, size, sources), m_radius(size / 2.0f) {}
+
+void avatarWidget::apply_theme_defaults(const Theme& theme) {
+    MediaCoverWidget::apply_theme_defaults(theme);
+    style().border_radius(m_radius);
 }
 
 std::optional<Color> MediaCoverWidget::accent() const {

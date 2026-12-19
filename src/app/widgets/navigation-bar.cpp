@@ -67,7 +67,7 @@ void NavigationGradient::on_update(float) {
     style().background_color(background);
 }
 
-NavigationBar::NavigationBar(NavigationGradient& gradient, NavigationBarActions actions)
+NavigationBar::NavigationBar(NavigationGradient& gradient, ThumbnailCache& thumbnails, NavigationBarActions actions)
     : Widget("navigation", StackDirection::Horizontal), m_gradient(gradient) {
     set_size({grow(), px(NavigationHeight)});
     set_content_alignment(Anchor::CenterLeft);
@@ -104,7 +104,7 @@ NavigationBar::NavigationBar(NavigationGradient& gradient, NavigationBarActions 
     m_title->set_visible(false);
 
     add<Container>("profile-spacer").set_size({grow(), px(1)});
-    m_profile = &add<UserProfileWidget>(std::move(actions.sign_in), std::move(actions.choose_channel));
+    m_profile = &add<UserProfileWidget>(thumbnails, std::move(actions.sign_in), std::move(actions.choose_channel));
 }
 
 void NavigationBar::set_history_enabled(bool back, bool forward) {

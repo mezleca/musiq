@@ -13,7 +13,8 @@
 
 struct MusicUser {
     std::string name;
-    std::string avatar_url;
+    std::vector<MusicThumbnail> avatars;
+    std::string channel_browse_id;
 };
 
 class YoutubeMusicSession {

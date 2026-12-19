@@ -11,6 +11,8 @@
 
 using namespace ui;
 
+static constexpr float ChannelAvatarSize = 208.0f;
+
 class channelTabButton final : public MusiqButtonWidget {
 public:
     explicit channelTabButton(std::string title) : MusiqButtonWidget(std::move(title)) {}
@@ -84,8 +86,10 @@ private:
     bool m_selected = false;
 };
 
-ChannelPage::ChannelPage(MusicBrowseRequest request, ThumbnailCache& thumbnails, CatalogActions actions)
-    : ResultsPage("channel-" + request.browse_id, thumbnails, actions, 32.0f), m_request(std::move(request)) {
+ChannelPage::ChannelPage(
+    MusicBrowseRequest request, ThumbnailCache& thumbnails, CatalogActions actions, const YoutubeMusicSession& session
+)
+    : ResultsPage("channel-" + request.browse_id, thumbnails, actions, 32.0f), m_request(std::move(request)), m_session(session) {
     set_spacing(12.0f);
     m_header->set_spacing(8.0f);
     m_header_content->set_spacing(8.0f);
@@ -94,7 +98,7 @@ ChannelPage::ChannelPage(MusicBrowseRequest request, ThumbnailCache& thumbnails,
     m_channel_header->set_size({grow(), fit()});
     m_channel_header->set_spacing(20.0f);
     m_channel_header->style().padding_top(20.0f);
-    m_channel_cover = &m_channel_header->add<MediaCoverWidget>(m_thumbnails, 208.0f);
+    m_channel_cover = &m_channel_header->add<MediaCoverWidget>(m_thumbnails, ChannelAvatarSize);
     set_cover_gradient(
         [this] { return m_channel_cover->accent(); }, {.background_distance = NavigationGradientHeight, .cover_mix = 1.0f}
     );
@@ -115,6 +119,10 @@ ChannelPage::ChannelPage(MusicBrowseRequest request, ThumbnailCache& thumbnails,
     m_channel_tabs->set_size({grow(), fit()});
     m_channel_tabs->set_spacing(4.0f);
     m_channel_tabs->set_wrap(StackWrap::Wrap);
+}
+
+void ChannelPage::set_avatars(const std::vector<MusicThumbnail>& avatars) {
+    if (!avatars.empty()) m_avatars = avatars;
 }
 
 void ChannelPage::load(CatalogBrowser& browser, bool reload) {
@@ -147,22 +155,32 @@ void ChannelPage::select_panel(std::size_t index) {
 
 void ChannelPage::show_channel(CatalogBrowser& browser) {
     const auto& overview = browser.channel_state().page;
+    const auto* channel = overview && overview->channel_header ? &*overview->channel_header : nullptr;
+    const auto& account = m_session.user();
+    const auto* owner = account && account->channel_browse_id == m_request.browse_id ? &*account : nullptr;
+    std::vector<MusicThumbnail> avatars;
+    if (channel) avatars = channel->avatar_thumbnails;
+    if (owner) avatars.insert(avatars.end(), owner->avatars.begin(), owner->avatars.end());
+    avatars.insert(avatars.end(), m_avatars.begin(), m_avatars.end());
+    m_channel_cover->set_thumbnails(avatars);
+    m_channel_header->set_visible(channel || owner || !avatars.empty());
+    m_header_content->set_visible(overview || m_channel_header->visible());
 
-    // rebuild the header and tabs only when the overview changes because sections can omit both
+    if (channel) {
+        m_channel_title->set_text(channel->title);
+        m_channel_audience->set_text(channel->subscribers.empty() ? channel->monthly_listeners : channel->subscribers);
+    } else if (owner) {
+        m_channel_title->set_text(owner->name);
+        m_channel_audience->set_text("");
+    } else {
+        m_channel_title->set_text("");
+        m_channel_audience->set_text("");
+    }
+    m_channel_audience->set_visible(!m_channel_audience->empty());
+
+    // rebuild the tabs only when the overview changes because sections can omit them
     if (m_channel_overview != overview) {
         m_channel_overview = overview;
-        m_header_content->set_visible(overview != nullptr);
-        const auto* channel = overview && overview->channel_header ? &*overview->channel_header : nullptr;
-        m_channel_header->set_visible(channel != nullptr);
-
-        if (channel) {
-            m_channel_cover->set_thumbnails(channel->thumbnails);
-            m_channel_title->set_text(channel->title);
-            m_channel_audience->set_text(channel->subscribers.empty() ? channel->monthly_listeners : channel->subscribers);
-            m_channel_audience->set_visible(!m_channel_audience->empty());
-        } else {
-            m_channel_cover->set_thumbnails({});
-        }
 
         m_channel_tabs->clear();
 

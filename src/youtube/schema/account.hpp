@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../utils/json.hpp"
+#include "common.hpp"
 
 #include <string>
 #include <vector>
@@ -16,7 +16,8 @@ struct MusicIdentity {
 struct MusicAccountMenu {
     std::string name;
     std::string handle;
-    std::string avatar_url;
+    std::vector<MusicThumbnail> avatars;
+    std::string channel_browse_id;
     std::string data_sync_id;
     std::string data_sync_token;
 };

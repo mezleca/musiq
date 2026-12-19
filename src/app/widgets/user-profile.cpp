@@ -1,8 +1,8 @@
 #include "user-profile.hpp"
 #include "button.hpp"
+#include "media-cover.hpp"
 #include "../theme.hpp"
 
-#include <arbor/widgets/image.hpp>
 #include <utility>
 
 using namespace ui;
@@ -25,33 +25,27 @@ protected:
 
 class AccountWidget final : public Widget {
 public:
-    AccountWidget() : Widget("account", StackDirection::Horizontal, "AccountWidget", InputMode::Target) {
+    explicit AccountWidget(ThumbnailCache& thumbnails)
+        : Widget("account", StackDirection::Horizontal, "AccountWidget", InputMode::Target) {
         set_size({fit(), fit()});
         set_content_alignment(Anchor::Center);
         set_visible(false);
         style().cursor(ImGuiMouseCursor_Hand);
 
-        m_avatar = &add<ImageWidget>();
-        m_avatar->set_size({px(40), px(40)});
-        m_avatar->set_fit(ImageFit::Cover);
+        m_avatar = &add<avatarWidget>(thumbnails, 40.0f);
     }
 
-    void set_avatar(Texture* texture) {
-        m_avatar->set_texture(texture);
-    }
-
-protected:
-    void apply_theme_defaults(const Theme& theme) override {
-        Widget::apply_theme_defaults(theme);
-        const auto background = MusiqTheme::cover_placeholder_gradient(theme);
-        m_avatar->style().background_color(background).border_radius(20.0f);
+    void set_avatars(std::span<const MusicThumbnail> avatars) {
+        m_avatar->set_thumbnails(avatars);
     }
 
 private:
-    ImageWidget* m_avatar;
+    avatarWidget* m_avatar;
 };
 
-UserProfileWidget::UserProfileWidget(std::function<void()> sign_in, std::function<void()> choose_account)
+UserProfileWidget::UserProfileWidget(
+    ThumbnailCache& thumbnails, std::function<void()> sign_in, std::function<void()> choose_account
+)
     : Widget("user-profile", "UserProfileWidget", InputMode::None) {
     set_size({fit(), fit()});
 
@@ -61,7 +55,7 @@ UserProfileWidget::UserProfileWidget(std::function<void()> sign_in, std::functio
         sign_in();
     });
 
-    m_account = &add<AccountWidget>();
+    m_account = &add<AccountWidget>(thumbnails);
     m_account->on_event(EventType::Click, [choose_account = std::move(choose_account)](UiEvent&) { choose_account(); });
 }
 
@@ -71,15 +65,9 @@ void UserProfileWidget::set_busy(bool busy) {
     m_sign_in->set_text(busy ? "Signing in..." : "Sign in");
 }
 
-void UserProfileWidget::set_user(Texture* avatar) {
-    m_account->set_avatar(avatar);
-    m_sign_in->set_visible(false);
-    m_account->set_visible(true);
-}
-
-void UserProfileWidget::clear_user() {
-    m_account->set_avatar(nullptr);
-    m_account->set_visible(false);
-    m_sign_in->set_visible(true);
-    set_busy(false);
+void UserProfileWidget::set_user(const std::optional<MusicUser>& user) {
+    m_account->set_avatars(user ? std::span<const MusicThumbnail>(user->avatars) : std::span<const MusicThumbnail>{});
+    m_account->set_visible(user.has_value());
+    m_sign_in->set_visible(!user);
+    if (!user) set_busy(false);
 }

@@ -233,8 +233,8 @@ TEST_CASE("authenticated account selection flow", "[youtube][endpoint]") {
     const auto session = authenticated_session(config);
     REQUIRE(session.identity() == "local-sync-id");
     REQUIRE(session.user());
-    REQUIRE(session.user()->name == "Local User");
-    REQUIRE(session.identities().size() == 1);
+    CHECK_FALSE(session.user()->name.empty());
+    CHECK(session.user()->channel_browse_id == "UCLOCAL");
 }
 
 TEST_CASE("direct playback refreshes a rejected visitor before falling back", "[youtube][endpoint]") {

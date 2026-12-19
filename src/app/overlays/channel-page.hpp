@@ -4,10 +4,14 @@
 #include <vector>
 
 class MediaCoverWidget;
+class YoutubeMusicSession;
 
 class ChannelPage final : public ResultsPage {
 public:
-    ChannelPage(MusicBrowseRequest request, ThumbnailCache& thumbnails, CatalogActions actions);
+    ChannelPage(
+        MusicBrowseRequest request, ThumbnailCache& thumbnails, CatalogActions actions, const YoutubeMusicSession& session
+    );
+    void set_avatars(const std::vector<MusicThumbnail>& avatars);
 
     void load(CatalogBrowser& browser, bool reload) override;
     bool update_results(CatalogBrowser& browser, const CatalogChanges& changes) override;
@@ -22,6 +26,8 @@ private:
     void select_panel(std::size_t index);
 
     MusicBrowseRequest m_request;
+    const YoutubeMusicSession& m_session;
+    std::vector<MusicThumbnail> m_avatars;
     ui::Container* m_channel_header;
     MediaCoverWidget* m_channel_cover;
     MusiqText* m_channel_title;

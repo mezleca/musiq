@@ -39,6 +39,23 @@ static const json& menu_renderer(const json& data) {
     throw std::invalid_argument("missing account menu");
 }
 
+static std::string account_channel_browse_id(const json& menu) {
+    static const json::json_pointer items("/multiPageMenuSectionRenderer/items");
+    static const json::json_pointer endpoint("/compactLinkRenderer/navigationEndpoint");
+    static const json::json_pointer browse_id("/browseEndpoint/browseId");
+    if (!menu.contains("sections")) return {};
+
+    for (const auto& section : menu.at("sections")) {
+        if (!section.contains(items)) continue;
+        for (const auto& item : section.at(items)) {
+            if (!item.contains(endpoint) || !item.at(endpoint).contains(browse_id)) continue;
+            const auto link = item.at(endpoint).get<MusicEndpoint>();
+            if (link.page_type == "MUSIC_PAGE_TYPE_USER_CHANNEL") return link.browse_id;
+        }
+    }
+    return {};
+}
+
 void from_json(const json& data, MusicIdentity& value) {
     MusicIdentity identity;
     identity.name = music_text(data.at("accountName"));
@@ -64,21 +81,20 @@ void from_json(const json& data, MusicIdentity& value) {
 }
 
 void from_json(const json& data, MusicAccountMenu& value) {
-    const auto& header = menu_renderer(data).at("header").at("activeAccountHeaderRenderer");
+    const auto& menu = menu_renderer(data);
+    const auto& header = menu.at("header").at("activeAccountHeaderRenderer");
     MusicAccountMenu account;
     account.name = music_text(header.at("accountName"));
     account.handle = optional_text(header, "channelHandle");
+    account.channel_browse_id = account_channel_browse_id(menu);
 
     // the raw datasync id keeps the channel suffix, data_sync_id is the account part
     account.data_sync_token =
         data.value(json::json_pointer("/responseContext/mainAppWebResponseContext/datasyncId"), std::string{});
     account.data_sync_id = sync_id(account.data_sync_token);
 
-    const auto photo = header.find("accountPhoto");
-    if (photo != header.end()) {
-        const auto& thumbnails = photo->at("thumbnails");
-        if (!thumbnails.empty()) account.avatar_url = thumbnails.back().at("url").get<std::string>();
-    }
+    static const json::json_pointer avatar_path("/accountPhoto/thumbnails");
+    if (header.contains(avatar_path)) header.at(avatar_path).get_to(account.avatars);
 
     if (account.name.empty()) throw std::invalid_argument("empty account name");
 

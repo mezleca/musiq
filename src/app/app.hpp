@@ -60,7 +60,6 @@ private:
     void clear_session();
     void authenticate(std::string token, std::string identity = {});
     void choose_channel();
-    void load_avatar();
     void cancel_channel_selection();
     void update_session();
     void session_changed(SessionAction action, YoutubeResult<void> result);
@@ -73,7 +72,7 @@ private:
     void remove_page(OverlayBase& page);
     void prune_pages();
     void open_search(std::string query);
-    void open_channel(MusicBrowseRequest request);
+    void open_channel(const MusicItem& item);
 
     void update_catalog();
     CatalogActions catalog_actions();
