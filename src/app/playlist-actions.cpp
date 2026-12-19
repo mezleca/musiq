@@ -312,7 +312,7 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
         MusicItem album;
         album.title = release->text;
         album.endpoint = release->endpoint;
-        add_menu_action(items, "Open album", [this, album = std::move(album)] { m_media_actions.open(album); });
+        add_menu_action(items, "Go to album", [this, album = std::move(album)] { m_media_actions.open(album); });
     }
 
     if (context.active_track) {
@@ -356,7 +356,7 @@ ContextMenuItems MusiqApp::media_menu(const MusicItem& item, MediaMenuContext co
         destinations.push_back(std::move(destination));
     }
     if (!destinations.empty()) {
-        items.push_back(ContextMenuItem::submenu("Add to playlist", std::move(destinations)));
+        items.push_back(ContextMenuItem::submenu("Save to playlist", std::move(destinations)));
     }
 
     if (!context.playlist_id.empty() && !item.playlist_set_video_id.empty()) {
