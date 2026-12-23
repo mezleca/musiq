@@ -1,3 +1,8 @@
+# v0.12.2
+- **ContextMenu:**
+	- fixed context menu closing too early
+	- fixed some context menu items not updating on hover
+
 # v0.12.1
 - **Search:** 
     - added search filters
