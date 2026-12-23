@@ -11,6 +11,7 @@ public:
     explicit MusiqButtonWidget(std::string text, ui::LayoutSize size = {ui::fit(), ui::fit()});
 
 protected:
+    static ui::ButtonStyle button_style(const ui::Theme& theme, std::optional<ui::Color> highlight);
     void apply_theme_defaults(const ui::Theme& theme) override;
 };
 

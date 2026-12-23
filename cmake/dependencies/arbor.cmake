@@ -15,7 +15,7 @@ set(ARBOR_BUILD_TESTS OFF)
 FetchContent_Declare(
     arbor
     GIT_REPOSITORY https://github.com/mezleca/arbor.git
-    GIT_TAG 0a523ea795495858abd88ec9fb29e79c73ebf078
+    GIT_TAG 8c703fb2b9a0c56654fe511a4490a8d3ae6961a5
     GIT_PROGRESS TRUE
 )
 FetchContent_MakeAvailable(arbor)

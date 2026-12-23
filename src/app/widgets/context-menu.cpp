@@ -85,7 +85,7 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
         style().background_color(theme.transparent);
-        set_highlight_color(std::nullopt);
+        set_widget_style(button_style(theme, std::nullopt));
     }
 
     void click_event(UiEvent& event) override {

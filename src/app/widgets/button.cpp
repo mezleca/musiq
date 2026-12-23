@@ -18,10 +18,18 @@ void MusiqButtonWidget::apply_theme_defaults(const Theme& theme) {
     style().font_size(15.0f);
 }
 
+ButtonStyle MusiqButtonWidget::button_style(const Theme& theme, std::optional<Color> highlight) {
+    auto appearance = ButtonStyle::from_theme(theme);
+    appearance.hover_background = highlight;
+    appearance.pressed_background = highlight;
+    appearance.flash = highlight;
+    return appearance;
+}
+
 void MusiqDangerButtonWidget::apply_theme_defaults(const Theme& theme) {
     MusiqButtonWidget::apply_theme_defaults(theme);
     style().background_color(theme.accent_color).color(rgb(255, 255, 255));
-    set_highlight_color(theme.accent_hover_color);
+    set_widget_style(button_style(theme, theme.accent_hover_color));
 }
 
 MusiqIconButtonWidget::MusiqIconButtonWidget(std::string icon_path, float size, float icon_size)
@@ -40,7 +48,7 @@ void MusiqIconButtonWidget::apply_theme_defaults(const Theme& theme) {
     style().padding({}).background_color(background).color(theme.text_color).border_thickness(0.0f).border_radius(8.0f);
 
     const auto hover = m_selected ? theme.transparent : theme.controls.hover_color;
-    set_highlight_color(hover);
+    set_widget_style(button_style(theme, hover));
 
     load_icon();
 }
@@ -48,7 +56,7 @@ void MusiqIconButtonWidget::apply_theme_defaults(const Theme& theme) {
 void MusiqIconButtonWidget::set_selected(bool value) {
     if (m_selected == value) return;
     m_selected = value;
-    apply_theme_defaults(surface().theme());
+    if (const auto* current_theme = theme()) apply_theme_defaults(*current_theme);
 }
 
 void MusiqIconButtonWidget::set_icon(std::string path) {
@@ -79,7 +87,7 @@ void MusiqIconButtonWidget::load_icon() {
 void MusiqAccentIconButtonWidget::apply_theme_defaults(const Theme& theme) {
     MusiqIconButtonWidget::apply_theme_defaults(theme);
     style().background_color(theme.transparent);
-    set_highlight_color(std::nullopt);
+    set_widget_style(button_style(theme, std::nullopt));
 
     update_icon_color(theme);
 }

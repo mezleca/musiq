@@ -49,25 +49,24 @@ public:
     }
 
 protected:
-    buttonBackground background_colors(const ComputedStyle& current_style) const override {
+    ButtonAppearance resolve_appearance(const ComputedStyle& current_style) const override {
+        auto appearance = MusiqButtonWidget::resolve_appearance(current_style);
         const auto* current_theme = theme();
-        if (!enabled() || current_theme == nullptr) {
-            return {current_style.background_color().value, std::nullopt};
-        }
+        if (!enabled() || current_theme == nullptr) return appearance;
 
         const auto input = subtree_input_state();
+        const bool highlighted = input.hovered || input.active;
         if (m_selected) {
-            return {selected_background(*current_theme, input.hovered || input.active), std::nullopt};
+            appearance.background = selected_background(*current_theme, highlighted);
+        } else {
+            appearance.background = highlighted ? current_theme->controls.hover_color : current_theme->controls.background_color;
         }
-        if (input.hovered || input.active) {
-            return {current_theme->controls.hover_color, std::nullopt};
-        }
-        return {current_theme->controls.background_color, std::nullopt};
+        return appearance;
     }
 
     void apply_theme_defaults(const Theme& theme) override {
         MusiqButtonWidget::apply_theme_defaults(theme);
-        set_highlight_color(std::nullopt);
+        set_widget_style(button_style(theme, std::nullopt));
         style()
             .font_size(16.0f)
             .padding({14.0f, 6.0f})

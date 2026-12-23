@@ -19,7 +19,7 @@ protected:
 
         style().background_color(MusiqTheme::navigation_control_background(theme.background_secondary_color));
         style().border_color(theme.border_color);
-        set_highlight_color(MusiqTheme::navigation_control_background(theme.accent_color));
+        set_widget_style(button_style(theme, MusiqTheme::navigation_control_background(theme.accent_color)));
     }
 };
 

@@ -19,7 +19,7 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
         style().padding({}).background_color(theme.transparent);
-        set_highlight_color(std::nullopt);
+        set_widget_style(button_style(theme, std::nullopt));
     }
 };
 
@@ -122,7 +122,7 @@ CatalogTileWidget::CatalogTileWidget(
 
 void CatalogTileWidget::apply_theme_defaults(const Theme& theme) {
     MusiqButtonWidget::apply_theme_defaults(theme);
-    set_highlight_color(std::nullopt);
+    set_widget_style(button_style(theme, std::nullopt));
 
     style().padding({}).background_color(theme.transparent).border_thickness(0.0f);
 }

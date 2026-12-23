@@ -29,7 +29,7 @@ public:
 private:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqButtonWidget::apply_theme_defaults(theme);
-        set_highlight_color(std::nullopt);
+        set_widget_style(button_style(theme, std::nullopt));
         style()
             .background_color(theme.transparent)
             .border_thickness(0.0f)

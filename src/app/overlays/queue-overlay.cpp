@@ -21,7 +21,7 @@ protected:
     void apply_theme_defaults(const Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
         style().background_color(theme.accent_color).color(rgb(255, 255, 255)).border_radius(20.0f);
-        set_highlight_color(theme.accent_hover_color);
+        set_widget_style(button_style(theme, theme.accent_hover_color));
     }
 };
 

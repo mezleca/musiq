@@ -37,18 +37,21 @@ protected:
         style().border_radius(theme.controls.rounding);
     }
 
-    buttonBackground background_colors(const ComputedStyle&) const override {
+    ButtonAppearance resolve_appearance(const ComputedStyle& base) const override {
+        auto appearance = MusiqIconButtonWidget::resolve_appearance(base);
         const auto& controls = surface().theme().controls;
         const Color normal = m_background.value_or(controls.background_color);
+        appearance.background = normal;
         if (!enabled()) {
-            return {normal, std::nullopt};
+            return appearance;
         }
 
         const Color hover = m_background ? interpolate_color(normal, controls.hover_color, 0.35f) : controls.hover_color;
         const Color pressed = m_background ? hover : controls.active_color;
         const auto input = subtree_input_state();
-        const Color& background = input.active ? pressed : input.hovered ? hover : normal;
-        return {background, pressed};
+        appearance.background = input.active ? pressed : input.hovered ? hover : normal;
+        appearance.flash = pressed;
+        return appearance;
     }
 
 private:

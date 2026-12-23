@@ -57,7 +57,6 @@ void MediaCardWidget::apply_theme_defaults(const Theme& theme) {
         .background_color(theme.transparent)
         .border_radius(theme.controls.rounding)
         .border_thickness(0.0f);
-    set_highlight_color(theme.controls.hover_color);
 }
 
 void MediaCardWidget::set_selected(bool selected) {
