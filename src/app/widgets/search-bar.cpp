@@ -28,12 +28,14 @@ public:
 protected:
     void apply_theme_defaults(const Theme& theme) override {
         TextInputWidget::apply_theme_defaults(theme);
-        set_widget_style(TextInputStyle{
-            .focus_border = theme.accent_color,
-            .icon = theme.text_secondary_color,
-            .highlighted_icon = theme.text_color,
-            .transition = {},
-        });
+        set_widget_style(
+            TextInputStyle{
+                .focus_border = theme.accent_color,
+                .icon = theme.text_secondary_color,
+                .highlighted_icon = theme.text_color,
+                .transition = {},
+            }
+        );
         style().font_size(17.0f);
 
         frame().set_size({grow(), grow()});
