@@ -1,3 +1,6 @@
+# v0.12.3
+- **Build:** use latest container for arch-linux
+
 # v0.12.2
 - **ContextMenu:**
 	- fixed context menu closing too early

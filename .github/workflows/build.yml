@@ -72,14 +72,16 @@ jobs:
 
     build-arch:
         runs-on: ubuntu-latest
-        container: archlinux:base-devel
+        container: archlinux/archlinux:base-devel
 
         steps:
             - name: install system dependencies
               run: |
-                  pacman -Syu --noconfirm --needed \
-                      git python cmake ninja clang lld pkgconf boost nlohmann-json miniz \
-                      mpv webkit2gtk-4.1 sqlite openssl curl mesa sdl3 freetype2 fontconfig libdecor
+                  pacman -Syyu --noconfirm --needed \
+                      git python cmake ninja clang lld pkgconf \
+                      boost boost-libs nlohmann-json miniz \
+                      mpv webkit2gtk-4.1 sqlite openssl curl \
+                      mesa sdl3 freetype2 fontconfig libdecor
 
             - name: install nfpm
               run: |
