@@ -21,6 +21,11 @@ public:
         set_opacity(0.0f, {});
     }
 
+    void set_item(const MusicItem& item) {
+        m_video_id = item.endpoint.video_id;
+        m_liked = item.liked;
+    }
+
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override {
         MusiqIconButtonWidget::apply_theme_defaults(theme);
@@ -74,44 +79,74 @@ private:
     ui::ColorValue m_tint;
 };
 
-TrackList::TrackList(MediaLinkHandler& links, std::string id) : VirtualLayout(std::move(id), 64.0f), m_links(links) {
+TrackList::TrackList(MediaLinkHandler& links, ThumbnailCache& thumbnails, std::string id)
+    : VirtualLayout(std::move(id), 64.0f), m_links(links), m_thumbnails(thumbnails) {
     set_type_name("TrackList");
 }
 
-MediaCardWidget& TrackList::add_track(
-    std::uint64_t key, const MusicItem& item, ThumbnailCache& thumbnails, bool loading, std::size_t number,
-    SubtitleFlags subtitle_flags
-) {
-    auto& card = add<MediaCardWidget>(item, thumbnails, m_links, loading, number, subtitle_flags);
-    card.set_id(std::to_string(key));
-    card.set_selected(!m_current.empty() && m_current == item.endpoint.video_id);
+trackRowView TrackList::track_row(std::uint64_t key, const MusicItem* item, std::size_t number, SubtitleFlags subtitle_flags) {
+    if (auto found = m_rows.find(key); found != m_rows.end()) {
+        auto& row = found->second;
+        row.last_update = m_update;
 
-    const bool has_like_button = !loading && is_playable(item);
-    if (has_like_button) {
+        // keep the cached card unless its first item has arrived
+        if (!item || !row.loading) return {*row.card, false};
+
+        row.card->set_item(*item, m_thumbnails, m_links, subtitle_flags);
+        row.subtitles = subtitle_flags;
+        update_track(row, *item);
+        return {*row.card, true};
+    }
+
+    auto& card = item ? add<MediaCardWidget>(*item, m_thumbnails, m_links, number, subtitle_flags) : add<MediaCardWidget>(number);
+    card.set_id(std::to_string(key));
+
+    auto& row = m_rows.emplace(key, TrackRow{"", "", &card, m_update, !item, subtitle_flags}).first->second;
+    if (item) update_track(row, *item);
+    return {card, item != nullptr};
+}
+
+void TrackList::update_track(TrackRow& row, const MusicItem& item) {
+    auto& card = *row.card;
+    row.video_id = item.endpoint.video_id;
+    row.occurrence_id = item.playlist_set_video_id;
+    row.loading = false;
+    card.set_selected(!m_current.empty() && m_current == row.video_id);
+    const bool playable = is_playable(item);
+    if (auto* like = static_cast<trackLikeButton*>(card.find("track-like"))) {
+        like->set_item(item);
+        like->set_visible(playable);
+    } else if (playable) {
         card.add<trackLikeButton>(card, m_links, item);
     }
 
-    if (!loading) card.add_duration(item.duration, has_like_button);
+    card.set_duration(item.duration, playable);
 
-    if (m_pending_lookup && !loading) {
-        ItemActionFeedback::set_pending(card, m_pending_lookup(item.playlist_set_video_id));
+    if (m_pending_lookup) {
+        ItemActionFeedback::set_pending(card, m_pending_lookup(row.occurrence_id));
     }
-
-    m_rows.emplace(key, TrackRow{item.endpoint.video_id, item.playlist_set_video_id, &card, m_update, loading});
-    return card;
 }
 
-MediaCardWidget* TrackList::find_track(std::uint64_t key, bool loading) {
-    const auto row = m_rows.find(key);
-    if (row == m_rows.end()) return nullptr;
-    if (row->second.loading != loading) {
-        remove(*row->second.card);
-        m_rows.erase(row);
-        return nullptr;
-    }
+void TrackList::refresh_indexed_tracks(std::span<const MusicItem> tracks) {
+    for (auto it = m_rows.begin(); it != m_rows.end();) {
+        auto& [index, row] = *it;
 
-    row->second.last_update = m_update;
-    return row->second.card;
+        // let the row provider populate placeholders and bind their handlers
+        if (row.loading) {
+            ++it;
+            continue;
+        }
+        if (index >= tracks.size()) {
+            remove(*row.card);
+            it = m_rows.erase(it);
+            continue;
+        }
+
+        const auto& item = tracks[index];
+        row.card->set_item(item, m_thumbnails, m_links, row.subtitles);
+        update_track(row, item);
+        ++it;
+    }
 }
 
 void TrackList::set_track_pending(std::string_view occurrence_id, bool pending) {

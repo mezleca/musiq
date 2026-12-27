@@ -14,6 +14,26 @@
 using namespace ui;
 using namespace utils::media;
 
+catalogResultsPanel::catalogResultsPanel(std::string id) : skeletonNode(std::move(id), StackDirection::Vertical) {
+    set_size({grow(), fit()});
+    m_content = &add<Container>("content", StackDirection::Vertical);
+    m_content->set_size({grow(), fit()});
+}
+
+void catalogResultsPanel::set_loading(bool loading) {
+    show_skeleton(*m_content, loading);
+}
+
+Node& catalogResultsPanel::build_skeleton() {
+    auto& skeleton = add<Container>("skeleton", StackDirection::Vertical);
+    skeleton.set_size({grow(), fit()});
+    skeleton.set_spacing(2.0f);
+    for (std::size_t index = 0; index < 12; ++index) {
+        skeleton.add<MediaCardWidget>();
+    }
+    return skeleton;
+}
+
 static constexpr float HomeTrackWidth = 260.0f;
 static constexpr auto CatalogTrackSubtitle = SubtitleFlags::Type | SubtitleFlags::Artist | SubtitleFlags::Views;
 
@@ -31,7 +51,7 @@ static void bind_track(MediaCardWidget& card, const MusicItem& item, const Catal
 
 static MediaCardWidget&
 add_track(Container& parent, const MusicItem& item, ThumbnailCache& thumbnails, const CatalogActions& actions) {
-    auto& card = parent.add<MediaCardWidget>(item, thumbnails, actions.links, false, 0, CatalogTrackSubtitle);
+    auto& card = parent.add<MediaCardWidget>(item, thumbnails, actions.links, 0, CatalogTrackSubtitle);
     card.set_id(item.endpoint.video_id);
     bind_track(card, item, actions);
     return card;
@@ -43,7 +63,7 @@ static void add_catalog_row(Container& parent, const MusicItem& item, ThumbnailC
         return;
     }
 
-    auto& card = parent.add<MediaCardWidget>(item, thumbnails, actions.links, false, 0, CatalogTrackSubtitle);
+    auto& card = parent.add<MediaCardWidget>(item, thumbnails, actions.links, 0, CatalogTrackSubtitle);
     card.on_click([&item, &actions] { actions.links.open(item); });
     attach_context_menu(card, [&item, &actions](ImVec2 position) { return actions.menu.open_media_menu(item, {}, position); });
 }
@@ -62,18 +82,14 @@ public:
         std::shared_ptr<const MusicPage> page, std::size_t shelf, std::size_t first, std::size_t count,
         ThumbnailCache& thumbnails, const CatalogActions& actions, float spacing
     )
-        : TrackList(actions.links) {
+        : TrackList(actions.links, thumbnails) {
         set_size({grow(), fit()});
         set_spacing(spacing);
 
-        set_items(count, [this, page, shelf, first, &thumbnails, &actions](std::size_t index) -> Node& {
-            if (auto* existing = find_track(index)) {
-                return *existing;
-            }
-
+        set_items(count, [this, page, shelf, first, &actions](std::size_t index) -> Node& {
             const auto& item = page->shelves[shelf].items[first + index];
-            auto& card = add_track(index, item, thumbnails, false, 0, CatalogTrackSubtitle);
-            bind_track(card, item, actions);
+            auto [card, needs_binding] = track_row(index, &item, 0, CatalogTrackSubtitle);
+            if (needs_binding) bind_track(card, item, actions);
             return card;
         });
     }
@@ -89,6 +105,7 @@ public:
         set_size({grow(), fit()});
         set_spacing(spacing.value_or(24.0f));
         set_wrap(StackWrap::Wrap);
+        style().overflow(Overflow::Hidden);
 
         for (std::size_t index = first; index < first + count; ++index) {
             append(m_page->shelves[shelf].items[index]);
@@ -114,6 +131,7 @@ static Container& add_section(Container& rows, const MusicShelf& shelf, ResultSe
     auto& section = rows.add<Container>("", StackDirection::Vertical);
     section.set_size({grow(), fit()});
     section.set_spacing(options.spacing.value_or(10.0f));
+    section.style().overflow(Overflow::Hidden);
 
     if (!shelf.title.empty()) {
         section.style().padding_bottom(options.section_bottom_padding);
@@ -146,7 +164,7 @@ void append_result_section(
     const CatalogRows& rows, std::size_t shelf_index, ThumbnailCache& thumbnails, const CatalogActions& actions,
     ResultSectionOptions options
 ) {
-    auto& container = *rows.container;
+    auto& container = rows.container->content();
     const auto& page = rows.page;
     const auto& shelf = page->shelves[shelf_index];
     if (shelf.items.empty()) {

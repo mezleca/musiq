@@ -1,19 +1,33 @@
 #pragma once
 
 #include "../../youtube/schema/catalog.hpp"
+#include "../widgets/skeleton-node.hpp"
 
+#include <arbor/layout/container.hpp>
 #include <arbor/style/color.hpp>
 #include <memory>
 #include <optional>
-
-namespace ui {
-    class Container;
-}
+#include <string>
 
 class ThumbnailCache;
 class MediaLinkHandler;
 class MediaMenuHandler;
 class PlaybackController;
+
+class catalogResultsPanel final : public skeletonNode<ui::Container> {
+public:
+    explicit catalogResultsPanel(std::string id);
+    ui::Container& content() {
+        return *m_content;
+    }
+    void set_loading(bool loading);
+
+protected:
+    ui::Node& build_skeleton() override;
+
+private:
+    ui::Container* m_content;
+};
 
 enum class CatalogShelfLayout {
     Grid,
@@ -36,7 +50,7 @@ struct CatalogActions {
 };
 
 struct CatalogRows {
-    ui::Container* container = nullptr;
+    catalogResultsPanel* container = nullptr;
     std::shared_ptr<const MusicPage> page{};
     std::size_t next_shelf = 0;
     std::optional<ui::Color> cover_accent{};

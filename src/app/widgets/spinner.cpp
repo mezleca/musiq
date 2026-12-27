@@ -9,7 +9,7 @@ using namespace ui;
 
 constexpr float pi = std::numbers::pi_v<float>;
 
-void paint_spinner(const Painter& painter, Rect rect, const Color& source) {
+static void paint_spinner(const Painter& painter, Rect rect, const Color& source) {
     const float angle = static_cast<float>(std::fmod(ImGui::GetTime(), 0.75) / 0.75) * 2.0f * pi;
     const ImVec2 center = painter.to_screen({(rect.min.x + rect.max.x) * 0.5f, (rect.min.y + rect.max.y) * 0.5f});
     const float scale = dpi_scale();

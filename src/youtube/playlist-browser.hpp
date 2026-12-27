@@ -1,15 +1,16 @@
 #pragma once
 
-#include "session.hpp"
-#include "schema/playlist.hpp"
 #include "error.hpp"
+#include "schema/playlist.hpp"
+#include "session.hpp"
 #include "../utils/debounce.hpp"
 #include "../utils/task-queue.hpp"
 
-#include <cstdint>
+#include <cstddef>
 #include <functional>
-#include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 
 class YoutubeMusicClient;
 
@@ -80,6 +81,10 @@ public:
         return m_state == PlaylistState::Loading || newly_created() || appending();
     }
 
+    bool has_page() const {
+        return m_has_page;
+    }
+
     bool newly_created() const {
         return m_state == PlaylistState::NewlyCreated;
     }
@@ -89,7 +94,7 @@ public:
     }
 
 private:
-    void queue_load(const MusicItem& item);
+    void queue_load(const MusicItem& item, std::size_t previous_track_count = 0);
     void accept(YoutubeResult<MusicPlaylist> result);
     void load_recommendations();
     void publish_change(PlaylistChange change);
@@ -109,4 +114,5 @@ private:
     unsigned m_attempts_left = 0;
     bool m_wait_for_cover = false;
     bool m_recommendations_loading = false;
+    bool m_has_page = false;
 };

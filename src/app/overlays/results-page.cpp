@@ -1,8 +1,6 @@
 #include "results-page.hpp"
-#include "../widgets/media-card.hpp"
 #include "../widgets/media-cover.hpp"
 #include "../widgets/text.hpp"
-#include "../widgets/track-list.hpp"
 #include "../../youtube/catalog-browser.hpp"
 
 #include <algorithm>
@@ -38,9 +36,8 @@ ResultsPage::ResultsPage(std::string id, ThumbnailCache& thumbnails, CatalogActi
     m_header_content->set_visible(false);
     m_status = &m_header->add<MusiqText>("");
 
-    m_results.container = &add<Container>("results", StackDirection::Vertical);
-    m_results.container->set_size({grow(), fit()});
-    m_results.container->set_spacing(24.0f);
+    m_results.container = &add<catalogResultsPanel>("results");
+    m_results.container->content().set_spacing(24.0f);
 }
 
 bool ResultsPage::near_bottom() const {
@@ -63,7 +60,7 @@ void ResultsPage::on_update(float) {
 }
 
 void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const char* idle_message, ResultSectionOptions options) {
-    auto& container = *rows.container;
+    auto& container = rows.container->content();
 
     // clear rows before releasing the page their cards reference
     if (rows.page != state.page) {
@@ -82,24 +79,8 @@ void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const c
         }
     }
 
-    auto* placeholder = container.find("loading");
-
     // show skeletons before the first page and keep existing rows visible during pagination
-    if (state.loading && !rows.page) {
-        if (!placeholder) {
-            auto& tracks = container.add<TrackList>(m_actions.links, "loading");
-            tracks.set_size({grow(), fit()});
-            tracks.set_spacing(options.spacing.value_or(2.0f));
-            tracks.set_items(12, [&tracks, this](std::size_t index) -> Node& {
-                if (auto* card = tracks.find_track(index, true)) {
-                    return *card;
-                }
-                return tracks.add_track(index, MusicItem{}, m_thumbnails, true);
-            });
-        }
-    } else if (placeholder) {
-        container.remove(*placeholder);
-    }
+    rows.container->set_loading(state.loading && !rows.page);
 
     auto status = state.error;
     if (status.empty() && !state.loading) {

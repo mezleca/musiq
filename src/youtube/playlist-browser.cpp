@@ -1,10 +1,11 @@
 #include "playlist-browser.hpp"
 #include "client.hpp"
 #include "playlists.hpp"
-#include "../utils/media.hpp"
 #include "../utils/log.hpp"
+#include "../utils/media.hpp"
 
 #include <algorithm>
+#include <unordered_set>
 #include <utility>
 
 using namespace utils::media;
@@ -28,6 +29,31 @@ YoutubeResult<MusicPlaylist> read_playlist(const YoutubeMusicClient& client, con
     }
 
     return album;
+}
+
+static YoutubeResult<MusicPlaylist>
+read_playlist_range(const YoutubeMusicClient& client, const MusicItem& item, std::size_t previous_track_count) {
+    auto page = read_playlist(client, item);
+    if (!page || previous_track_count == 0) return page;
+
+    const YoutubeMusicPlaylists playlists(client);
+    std::erase_if(page->tracks, [](const MusicItem& track) { return !is_playable(track); });
+    std::unordered_set<std::string> visited;
+    while (page->tracks.size() < previous_track_count && page->continuation) {
+        // stop if the server repeats a continuation already fetched during this reload
+        if (!visited.insert(page->continuation->token).second) {
+            page->continuation.reset();
+            break;
+        }
+
+        auto next = playlists.more(*page->continuation);
+        if (!next) return std::unexpected(std::move(next.error()));
+        for (auto& track : next->tracks) {
+            if (is_playable(track)) page->tracks.push_back(std::move(track));
+        }
+        page->continuation = std::move(next->continuation);
+    }
+    return page;
 }
 
 PlaylistBrowser::PlaylistBrowser(YoutubeMusicConfig config) : m_config(std::move(config)) {}
@@ -58,14 +84,17 @@ bool PlaylistBrowser::load(const YoutubeMusicSession& session, const MusicItem& 
         m_state = PlaylistState::Loading;
     }
 
-    queue_load(item);
+    queue_load(item, m_playlist.tracks.size());
     return true;
 }
 
-void PlaylistBrowser::queue_load(const MusicItem& item) {
+void PlaylistBrowser::queue_load(const MusicItem& item, std::size_t previous_track_count) {
     m_tasks.enqueue(
         m_scope,
-        [session = m_session, config = m_config, item] { return read_playlist(YoutubeMusicClient(session, config), item); },
+        [session = m_session, config = m_config, item, previous_track_count] {
+            // refresh the loaded range before replacing the page
+            return read_playlist_range(YoutubeMusicClient(session, config), item, previous_track_count);
+        },
         [this](auto result) { accept(youtube_result(std::move(result))); }
     );
 }
@@ -78,6 +107,7 @@ void PlaylistBrowser::invalidate(bool keep_page) {
     if (!keep_page) {
         m_playlist = {};
         m_recommendations.clear();
+        m_has_page = false;
     }
 
     m_recommendations_error.clear();
@@ -185,6 +215,7 @@ void PlaylistBrowser::accept(YoutubeResult<MusicPlaylist> result) {
     const bool appending = m_state == PlaylistState::Appending;
     if (!appending) {
         m_playlist = std::move(page);
+        m_has_page = true;
         load_recommendations();
     } else {
         for (auto& track : page.tracks) {

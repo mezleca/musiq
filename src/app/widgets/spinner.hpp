@@ -34,8 +34,6 @@ private:
     std::weak_ptr<Listener> m_listener;
 };
 
-void paint_spinner(const ui::Painter& painter, ui::Rect rect, const ui::Color& color);
-
 class SpinnerWidget final : public ui::Widget {
 public:
     SpinnerWidget();

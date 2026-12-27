@@ -2,20 +2,21 @@
 
 #include "overlay-base.hpp"
 #include "../../youtube/playlist-browser.hpp"
-#include "../widgets/context-menu.hpp"
 #include "../widgets/track-list.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
-class ThumbnailCache;
-class PlaybackController;
 class MediaCoverWidget;
+class MediaMenuHandler;
 class MusiqText;
+class PlaybackController;
 class mediaBylineWidget;
-class MusiqIconButtonWidget;
 class playlistControlWidget;
-class SpinnerWidget;
 class playlistDescriptionWidget;
 
 struct PlaylistTrackReveal {
@@ -60,7 +61,6 @@ private:
     void play(std::size_t start);
 
     MusicItem m_item;
-    ThumbnailCache& m_thumbnails;
     PlaybackController& m_playback;
     PlaylistBrowser m_browser;
     std::optional<PlaylistTrackReveal> m_track_reveal;
@@ -71,9 +71,8 @@ private:
     MusiqText* m_details;
     playlistDescriptionWidget* m_description;
     MusiqText* m_status;
-    SpinnerWidget* m_loading;
     playlistControlWidget* m_play;
-    MusiqIconButtonWidget* m_edit;
+    playlistControlWidget* m_edit;
     TrackList* m_tracks;
     ui::Container* m_recommended_section;
     MusiqText* m_recommended_status;

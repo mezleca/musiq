@@ -1,15 +1,16 @@
 #include "queue-overlay.hpp"
-#include "../widgets/spinner.hpp"
 #include "../widgets/button.hpp"
+#include "../widgets/context-menu.hpp"
 #include "../widgets/media-card.hpp"
 #include "../widgets/text.hpp"
 #include "../../playback/controller.hpp"
 
-#include <arbor/surface.hpp>
 #include <algorithm>
+#include <arbor/style/theme.hpp>
+#include <cstdint>
 #include <format>
-#include <utility>
 #include <unordered_set>
+#include <utility>
 
 using namespace ui;
 
@@ -28,7 +29,7 @@ protected:
 QueueOverlay::QueueOverlay(
     PlaybackController& playback, ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu
 )
-    : ModalOverlay("queue"), m_playback(playback), m_thumbnails(thumbnails), m_menu(menu) {
+    : ModalOverlay("queue"), m_playback(playback), m_menu(menu) {
     set_type_name("QueueOverlay");
     auto& panel = content();
     panel.set_size({{px(0), px(680)}, percent(75)});
@@ -43,18 +44,18 @@ QueueOverlay::QueueOverlay(
     close.on_click([this] { set_visible(false); });
 
     m_status = &panel.add<MusiqText>("");
-    m_loading = &panel.add<SpinnerWidget>();
 
-    m_loading->set_size({grow(), px(24)});
-    m_loading->set_visible(false);
-
-    m_tracks = &panel.add<TrackList>(links);
+    m_tracks = &panel.add<TrackList>(links, thumbnails);
     m_tracks->set_size({grow(), grow()});
     m_tracks->set_spacing(6.0f);
     m_tracks->set_overscan(2);
     m_tracks->set_items(1, [this](std::size_t index) -> Node& {
         const auto& entries = m_playback.queue().entries();
-        if (index == entries.size()) {
+        if (entries.empty() && m_playback.loading() && m_playback.error().empty()) {
+            return m_tracks->track_row(index).card;
+        }
+
+        if (index >= entries.size()) {
             if (!m_more_row) {
                 m_more_row = &m_tracks->add<Container>("load-more", StackDirection::Horizontal);
                 m_more_row->set_size({grow(), px(64)});
@@ -69,11 +70,9 @@ QueueOverlay::QueueOverlay(
         }
 
         const auto& entry = entries[index];
-        if (auto* card = m_tracks->find_track(entry.id)) {
-            return *card;
-        }
+        auto [card, needs_binding] = m_tracks->track_row(entry.id, &entry.media);
+        if (!needs_binding) return card;
 
-        auto& card = m_tracks->add_track(entry.id, entry.media, m_thumbnails);
         card.on_click([this, id = entry.id] { m_playback.queue().select(id); });
 
         attach_context_menu(card, [this, id = entry.id](ImVec2 position) {
@@ -98,7 +97,9 @@ void QueueOverlay::show() {
 }
 
 void QueueOverlay::refresh(bool entries_changed) {
-    if (!visible()) return;
+    if (!visible()) {
+        return;
+    }
 
     auto& queue = m_playback.queue();
     const auto& entries = queue.entries();
@@ -110,12 +111,12 @@ void QueueOverlay::refresh(bool entries_changed) {
     if (entries_changed) {
         std::unordered_set<std::uint64_t> ids;
         ids.reserve(entries.size());
+
         for (const auto& entry : entries) {
             ids.insert(entry.id);
         }
-        m_tracks->retain([&ids](std::uint64_t id) { return ids.contains(id); });
 
-        m_tracks->set_items(entries.size() + 1);
+        m_tracks->retain([&ids](std::uint64_t id) { return ids.contains(id); });
     }
 
     auto status = m_playback.error();
@@ -124,7 +125,7 @@ void QueueOverlay::refresh(bool entries_changed) {
         status = entries.empty() ? "The queue is empty." : std::format("{} tracks", entries.size());
     }
 
-    m_loading->set_visible(loading);
+    m_tracks->set_items(loading && entries.empty() ? 5 : entries.size() + 1);
     m_status->set_text(std::move(status));
     m_status->set_visible(!loading);
 

@@ -1,16 +1,17 @@
 #include "playlist-page.hpp"
-#include "../widgets/media-link.hpp"
-#include "../../utils/media.hpp"
+#include "../widgets/button.hpp"
+#include "../widgets/context-menu.hpp"
 #include "../widgets/media-card.hpp"
-#include "../widgets/text.hpp"
 #include "../widgets/media-cover.hpp"
-#include "../widgets/spinner.hpp"
+#include "../widgets/media-link.hpp"
+#include "../widgets/text.hpp"
 #include "../../playback/controller.hpp"
+#include "../../utils/media.hpp"
 
 #include <algorithm>
+#include <arbor/surface.hpp>
 #include <limits>
 #include <utility>
-#include <arbor/surface.hpp>
 
 using namespace ui;
 using namespace utils::media;
@@ -131,8 +132,7 @@ PlaylistPage::PlaylistPage(
     MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
     std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu, TrackList::PendingLookup pending_track
 )
-    : OverlayBase("playlist", StackDirection::Vertical), m_item(std::move(item)), m_thumbnails(thumbnails), m_playback(playback),
-      m_menu(menu) {
+    : OverlayBase("playlist", StackDirection::Vertical), m_item(std::move(item)), m_playback(playback), m_menu(menu) {
     set_type_name("PlaylistPage");
     set_size({grow(), grow()});
     set_spacing(PlaylistSpacing);
@@ -144,7 +144,7 @@ PlaylistPage::PlaylistPage(
     header.set_spacing(20.0f);
     header.set_content_alignment(Anchor::TopLeft);
     header.style().padding({20.0f, 8.0f, 20.0f, 0.0f});
-    m_cover = &header.add<MediaCoverWidget>(m_thumbnails, 208.0f, m_item.thumbnails, true);
+    m_cover = &header.add<MediaCoverWidget>(thumbnails, 208.0f, m_item.thumbnails, true);
     set_cover_gradient([this] { return m_cover->accent(); }, {.use_theme_fallback = true});
 
     auto& details = header.add<Container>("info", StackDirection::Vertical);
@@ -192,12 +192,8 @@ PlaylistPage::PlaylistPage(
     });
 
     m_status = &add<MusiqText>("");
-    m_loading = &add<SpinnerWidget>();
 
-    m_loading->set_size({grow(), px(24)});
-    m_loading->set_visible(false);
-
-    m_tracks = &add<TrackList>(links);
+    m_tracks = &add<TrackList>(links, thumbnails);
     m_tracks->set_size({grow(), fit()});
     m_tracks->set_scrollable(false);
     m_tracks->set_item_height(TrackHeight);
@@ -205,22 +201,13 @@ PlaylistPage::PlaylistPage(
     m_tracks->set_overscan(2);
     m_tracks->set_pending_lookup(std::move(pending_track));
     m_tracks->set_items(0, [this](std::size_t index) -> Node& {
-        const auto& playlist = m_browser.playlist();
-        const bool loading = index >= playlist.tracks.size();
-        if (loading) {
-            m_browser.load_more();
-        }
+        const auto& tracks = m_browser.playlist().tracks;
+        const auto* item = index < tracks.size() ? &tracks[index] : nullptr;
+        if (!item) m_browser.load_more();
 
-        if (auto* card = m_tracks->find_track(index, loading)) {
-            return *card;
-        }
+        auto [card, needs_binding] = m_tracks->track_row(index, item, index + 1);
+        if (!needs_binding) return card;
 
-        if (loading) {
-            return m_tracks->add_track(index, MusicItem{}, m_thumbnails, true, index + 1);
-        }
-
-        const auto& item = playlist.tracks[index];
-        auto& card = m_tracks->add_track(index, item, m_thumbnails, false, index + 1);
         card.on_click([this, index] { play(index); });
         attach_context_menu(card, [this, index](ImVec2 position) {
             const auto& current = m_browser.playlist();
@@ -242,18 +229,17 @@ PlaylistPage::PlaylistPage(
     recommended_title.style().padding({8.0f, 0.0f});
 
     m_recommended_status = &m_recommended_section->add<MusiqText>("");
-    m_recommended_tracks = &m_recommended_section->add<TrackList>(links);
+    m_recommended_tracks = &m_recommended_section->add<TrackList>(links, thumbnails);
     m_recommended_tracks->set_size({grow(), fit()});
     m_recommended_tracks->set_scrollable(false);
     m_recommended_tracks->set_item_height(TrackHeight);
     m_recommended_tracks->set_spacing(TrackSpacing);
     m_recommended_tracks->set_items(0, [this](std::size_t index) -> Node& {
-        if (auto* card = m_recommended_tracks->find_track(index)) {
-            return *card;
-        }
+        const auto& recommendations = m_browser.recommendations();
+        const auto* item = index < recommendations.size() ? &recommendations[index] : nullptr;
+        auto [card, needs_binding] = m_recommended_tracks->track_row(index, item);
+        if (!needs_binding) return card;
 
-        const auto& item = m_browser.recommendations()[index];
-        auto& card = m_recommended_tracks->add_track(index, item, m_thumbnails);
         card.on_click([this, index] { m_playback.play(m_browser.recommendations()[index]); });
 
         attach_context_menu(card, [this, index](ImVec2 position) {
@@ -271,6 +257,11 @@ void PlaylistPage::invalidate() {
     m_browser.invalidate();
     m_controls->set_enabled(false);
     m_controls->set_opacity(0.0f, {0.0f});
+
+    m_tracks->clear_tracks();
+    m_recommended_tracks->clear_tracks();
+    refresh_track_count();
+    refresh_recommendations();
 }
 
 bool PlaylistPage::append_added_track(MusicItem track) {
@@ -311,16 +302,15 @@ void PlaylistPage::load(const YoutubeMusicSession& session, PlaylistLoad mode) {
         return;
     }
 
-    m_controls->set_enabled(false);
-    m_controls->set_opacity(0.0f, {0.0f});
+    if (!m_browser.has_page()) {
+        m_controls->set_enabled(false);
+        m_controls->set_opacity(0.0f, {0.0f});
+    }
 
     if (mode != PlaylistLoad::Reload) {
         scroll().seek_to({}, ScrollBehavior::Instant);
-        refresh();
-    } else {
-        m_status->set_visible(false);
-        m_loading->set_visible(true);
     }
+    refresh();
 }
 
 void PlaylistPage::on_change(std::function<void(PlaylistPage&, PlaylistChange)> notify) {
@@ -338,16 +328,20 @@ void PlaylistPage::retry_load() {
 
 void PlaylistPage::refresh_from_browser(PlaylistChange change) {
     if (change == PlaylistChange::Recommendations) {
-        m_recommended_tracks->clear_tracks();
+        m_recommended_tracks->refresh_indexed_tracks(m_browser.recommendations());
         refresh_recommendations();
         return;
     }
 
     if (change == PlaylistChange::Loaded) {
-        m_tracks->clear_tracks();
-        m_recommended_tracks->clear_tracks();
-        m_controls->set_enabled(true);
-        m_controls->fade_in({0.22f});
+        m_tracks->refresh_indexed_tracks(m_browser.playlist().tracks);
+        if (m_browser.recommendations().empty()) {
+            m_recommended_tracks->refresh_indexed_tracks({});
+        }
+        if (!m_controls->enabled()) {
+            m_controls->set_enabled(true);
+            m_controls->fade_in({0.22f});
+        }
     }
     refresh();
 }
@@ -439,7 +433,6 @@ void PlaylistPage::refresh() {
 
     refresh_track_count();
 
-    m_loading->set_visible(loading);
     m_status->set_text(m_browser.error());
     m_status->set_visible(!loading && !m_status->empty());
 
@@ -447,19 +440,19 @@ void PlaylistPage::refresh() {
 }
 
 void PlaylistPage::refresh_recommendations() {
+    const auto& recommendations = m_browser.recommendations();
     const auto& recommendations_error = m_browser.recommendations_error();
-    m_recommended_section->set_visible(
-        (!m_browser.loading() || m_browser.appending()) && !m_browser.playlist().continuation &&
-        (!m_browser.recommendations().empty() || !recommendations_error.empty())
-    );
+    const bool loading = m_browser.recommendations_loading();
+    m_recommended_section->set_visible(loading || !recommendations.empty() || !recommendations_error.empty());
     m_recommended_status->set_text(recommendations_error);
     m_recommended_status->set_visible(!m_recommended_status->empty());
-    m_recommended_tracks->set_items(m_browser.recommendations().size());
+    m_recommended_tracks->set_items(loading && recommendations.empty() ? 4 : recommendations.size());
 }
 
 void PlaylistPage::refresh_track_count() {
     const auto max_count = static_cast<std::size_t>(std::numeric_limits<int>::max() - 1);
-    m_tracks->set_items(std::min(m_browser.track_count(), max_count));
+    const bool initial_load = m_browser.loading() && !m_browser.has_page();
+    m_tracks->set_items(initial_load ? 12 : std::min(m_browser.track_count(), max_count));
 }
 
 void PlaylistPage::apply_theme_defaults(const Theme& theme) {

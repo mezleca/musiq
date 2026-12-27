@@ -1,10 +1,12 @@
 #pragma once
 
-#include <arbor/layout/virtual-layout.hpp>
 #include "media-link.hpp"
+
+#include <arbor/layout/virtual-layout.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -20,19 +22,26 @@ struct TrackRow {
     MediaCardWidget* card;
     std::uint64_t last_update;
     bool loading;
+    SubtitleFlags subtitles;
+};
+
+struct trackRowView {
+    MediaCardWidget& card;
+    // bind handlers when the card first receives data
+    bool needs_binding;
 };
 
 class TrackList : public ui::VirtualLayout {
 public:
     using PendingLookup = std::function<bool(const std::string& occurrence_id)>;
 
-    explicit TrackList(MediaLinkHandler& links, std::string id = "tracks");
+    TrackList(MediaLinkHandler& links, ThumbnailCache& thumbnails, std::string id = "tracks");
 
-    MediaCardWidget& add_track(
-        std::uint64_t key, const MusicItem& item, ThumbnailCache& thumbnails, bool loading = false, std::size_t number = 0,
+    trackRowView track_row(
+        std::uint64_t key, const MusicItem* item = nullptr, std::size_t number = 0,
         SubtitleFlags subtitle_flags = SubtitleFlags::Artist
     );
-    MediaCardWidget* find_track(std::uint64_t key, bool loading = false);
+    void refresh_indexed_tracks(std::span<const MusicItem> tracks);
 
     void retain(const std::function<bool(std::uint64_t)>& keep);
     void clear_tracks();
@@ -42,8 +51,10 @@ public:
 
 private:
     void on_update(float dt) override;
+    void update_track(TrackRow& row, const MusicItem& item);
 
     MediaLinkHandler& m_links;
+    ThumbnailCache& m_thumbnails;
     std::unordered_map<std::uint64_t, TrackRow> m_rows;
     PendingLookup m_pending_lookup;
     std::string m_current;

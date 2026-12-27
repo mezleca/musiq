@@ -22,6 +22,7 @@ public:
 
 protected:
     void apply_theme_defaults(const ui::Theme& theme) override;
+    void on_update(float dt) override;
     void draw_before() override;
     void paint_content(const ui::PaintContext& context) override;
     void set_texture(ui::TextureHandle texture);
@@ -36,6 +37,7 @@ private:
     const bool m_preserve_aspect;
     bool m_loaded = false;
     bool m_has_texture = false;
+    bool m_seen_in_draw = false;
 };
 
 class avatarWidget final : public MediaCoverWidget {

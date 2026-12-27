@@ -1,5 +1,4 @@
 #include "media-cover.hpp"
-#include "spinner.hpp"
 #include "../theme.hpp"
 #include "../resources/thumbnails.hpp"
 #include "../../utils/media.hpp"
@@ -64,20 +63,22 @@ void MediaCoverWidget::set_texture(TextureHandle texture) {
     ImageWidget::set_texture(std::move(texture));
 }
 
+void MediaCoverWidget::on_update(float) {
+    const bool was_visible = std::exchange(m_seen_in_draw, false);
+
+    // let the cache evict artwork even when a clipped ancestor skips this cover's draw
+    if (!was_visible && m_loaded && m_has_texture && !m_url.empty()) {
+        set_texture(nullptr);
+        m_loaded = false;
+    }
+}
+
 void MediaCoverWidget::draw_before() {
     const auto rect = layout().visual_rect();
-    if (!ImGui::IsRectVisible(rect.min, rect.max)) {
-        // let the texture cache evict covers that have scrolled out of view
-        if (m_loaded && m_has_texture && !m_url.empty()) {
-            set_texture(nullptr);
-            m_loaded = false;
-        }
-        return;
-    }
+    if (!ImGui::IsRectVisible(rect.min, rect.max)) return;
 
-    if (m_loaded) {
-        return;
-    }
+    m_seen_in_draw = true;
+    if (m_loaded) return;
 
     auto image = m_thumbnails.resolve(surface().runtime().textures(), m_url, m_download);
     if (m_download) {
@@ -105,15 +106,4 @@ void MediaCoverWidget::paint_content(const PaintContext& context) {
     } else {
         context.painter.rect_filled(context.content_rect, m_placeholder, context.style.border_radius());
     }
-
-    if (m_loaded || m_has_texture || m_url.empty()) {
-        return;
-    }
-
-    const auto rect = context.painter.to_screen(context.content_rect);
-    if (!ImGui::IsRectVisible(rect.min, rect.max)) {
-        return;
-    }
-
-    paint_spinner(context.painter, context.content_rect, surface().theme().text_color);
 }

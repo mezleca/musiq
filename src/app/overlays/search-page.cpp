@@ -115,9 +115,8 @@ SearchPage::SearchPage(std::string query, ThumbnailCache& thumbnails, CatalogAct
     m_filter_bar->set_size({grow(), fit()});
 
     for (const auto& option : SearchFilters) {
-        auto& panel = m_results.container->add<Container>("filter-" + std::string(option.title), StackDirection::Vertical);
-        panel.set_size({grow(), fit()});
-        panel.set_spacing(SearchResultSpacing);
+        auto& panel = m_results.container->content().add<catalogResultsPanel>("filter-" + std::string(option.title));
+        panel.content().set_spacing(SearchResultSpacing);
         panel.set_visible(m_panels.empty());
         m_panels.push_back({.container = &panel});
     }

@@ -184,7 +184,7 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
 
         m_channel_tabs->clear();
 
-        m_results.container->clear();
+        m_results.container->content().clear();
         m_sections.clear();
         m_selected_section = 0;
         m_section_request.reset();
@@ -194,9 +194,8 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
                                      std::optional<std::size_t> only_shelf) {
                 const auto index = m_sections.size();
 
-                auto& panel = m_results.container->add<Container>("section-" + std::to_string(index), StackDirection::Vertical);
-                panel.set_size({grow(), fit()});
-                panel.set_spacing(24.0f);
+                auto& panel = m_results.container->content().add<catalogResultsPanel>("section-" + std::to_string(index));
+                panel.content().set_spacing(24.0f);
 
                 const bool selected = index == 0;
                 panel.set_visible(selected);
@@ -226,6 +225,9 @@ void ChannelPage::show_channel(CatalogBrowser& browser) {
             }
         }
     }
+
+    // reveal the tab panels once each panel can show its own loading state
+    if (!m_sections.empty()) m_results.container->set_loading(false);
 
     auto& rows = m_sections.empty() ? m_results : m_sections[m_selected_section];
     show(
