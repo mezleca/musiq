@@ -96,15 +96,23 @@ YoutubeMusicPlaylists::recommendations(std::string_view playlist_id, const Music
     if (playlist_id.empty() || continuation.route != MusicRoute::Playlist) {
         return youtube_error(YoutubeErrorKind::Api, "playlist recommendations require a playlist continuation");
     }
+
     if (!continuation.owned_by(m_client.identity())) {
         return youtube_error(YoutubeErrorKind::Authentication, "continuation belongs to another channel");
     }
 
-    // playlist suggestions follow the section-list token with the original browse body
-    return youtube_parse<MusicPlaylistRecommendations>(m_client.post(
-        "browse", MusicPlaylistRequest{std::string(playlist_id)}, continuation.request_options(), {},
+    // send both initial and reload tokens with the original playlist browse body
+    const auto options = continuation.request_options();
+    auto result = youtube_parse<MusicPlaylistRecommendations>(m_client.post(
+        "browse", MusicPlaylistRequest{std::string(playlist_id)}, options, {},
         {{"ctoken", continuation.token}, {"continuation", continuation.token}, {"type", "next"}}
     ));
+
+    if (result && result->reload) {
+        result->reload->set_scope(MusicRoute::Playlist, options, m_client.identity());
+    }
+
+    return result;
 }
 
 YoutubeResult<MusicPlaylistPage> YoutubeMusicPlaylists::more(const MusicContinuation& continuation) const {
@@ -159,6 +167,7 @@ YoutubeResult<void> YoutubeMusicPlaylists::erase(std::string_view playlist_id, c
     if (!data.is_object()) {
         return youtube_error(YoutubeErrorKind::Parse, "invalid playlist deletion response", result->status);
     }
+
     if (const auto status = data.find("status"); status != data.end() && *status != "STATUS_SUCCEEDED") {
         return youtube_error(YoutubeErrorKind::Api, "playlist deletion failed", result->status);
     }
@@ -227,8 +236,13 @@ YoutubeMusicPlaylists::add(const MusicPlaylistAddRequest& request, const MusicRe
 
 YoutubeResult<MusicPlaylistEditResult>
 YoutubeMusicPlaylists::remove(const MusicPlaylistRemoveRequest& request, const MusicRequestOptions& options) const {
-    if (request.playlist_id.empty()) return youtube_error(YoutubeErrorKind::Api, "playlist id required");
-    if (request.entries.empty()) return youtube_error(YoutubeErrorKind::Api, "no playlist entries to remove");
+    if (request.playlist_id.empty()) {
+        return youtube_error(YoutubeErrorKind::Api, "playlist id required");
+    }
+
+    if (request.entries.empty()) {
+        return youtube_error(YoutubeErrorKind::Api, "no playlist entries to remove");
+    }
 
     for (const auto& entry : request.entries) {
         if (entry.video_id.empty() || entry.set_video_id.empty()) {
@@ -246,14 +260,19 @@ YoutubeMusicPlaylists::remove(const MusicPlaylistRemoveRequest& request, const M
 YoutubeResult<MusicPlaylistEditResult>
 YoutubeMusicPlaylists::update(const MusicPlaylistUpdateRequest& request, const MusicRequestOptions& options) const {
     if (request.playlist_id.empty()) return youtube_error(YoutubeErrorKind::Api, "playlist id required");
+
     const bool sets_thumbnail = request.thumbnail_path || request.thumbnail_blob_id;
     if (request.remove_thumbnail && sets_thumbnail) {
         return youtube_error(YoutubeErrorKind::Api, "cannot set and remove the playlist cover together");
     }
+
     if (!request.title && !request.description && !request.privacy && !sets_thumbnail && !request.remove_thumbnail) {
         return youtube_error(YoutubeErrorKind::Api, "no playlist changes");
     }
-    if (request.title && request.title->empty()) return youtube_error(YoutubeErrorKind::Api, "playlist title required");
+
+    if (request.title && request.title->empty()) {
+        return youtube_error(YoutubeErrorKind::Api, "playlist title required");
+    }
 
     auto update = request;
     if (update.thumbnail_path) {
@@ -262,6 +281,7 @@ YoutubeMusicPlaylists::update(const MusicPlaylistUpdateRequest& request, const M
         update.thumbnail_blob_id = std::move(*uploaded);
         update.thumbnail_path.reset();
     }
+
     auto result = edit_playlist(m_client, update, options, "playlist update failed");
     if (!result) return result;
 

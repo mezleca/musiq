@@ -110,6 +110,7 @@ void PlaylistBrowser::invalidate(bool keep_page) {
         m_has_page = false;
     }
 
+    m_recommendations_reload.reset();
     m_recommendations_error.clear();
     m_recommendations_loading = false;
     m_state = PlaylistState::Idle;
@@ -118,11 +119,19 @@ void PlaylistBrowser::invalidate(bool keep_page) {
 bool PlaylistBrowser::append_added_track(MusicItem track) {
     if (m_state != PlaylistState::Ready || m_playlist.continuation) return false;
 
+    std::erase_if(m_recommendations, [&track](const MusicItem& item) {
+        return item.endpoint.video_id == track.endpoint.video_id;
+    });
+
     if (std::ranges::find(m_playlist.tracks, track.playlist_set_video_id, &MusicItem::playlist_set_video_id) ==
         m_playlist.tracks.end()) {
         m_playlist.tracks.push_back(std::move(track));
-        if (m_playlist.track_count) ++*m_playlist.track_count;
+
+        if (m_playlist.track_count) {
+            ++*m_playlist.track_count;
+        }
     }
+
     return true;
 }
 
@@ -235,22 +244,37 @@ void PlaylistBrowser::load_recommendations() {
         return;
     }
 
+    queue_recommendations(*m_playlist.recommendations_continuation);
+}
+
+bool PlaylistBrowser::refresh_recommendations() {
+    if (!can_refresh_recommendations() || m_recommendations_loading) return false;
+
+    queue_recommendations(*m_recommendations_reload);
+    return true;
+}
+
+void PlaylistBrowser::queue_recommendations(const MusicContinuation& continuation) {
+    m_recommendations_error.clear();
     m_recommendations_loading = true;
     m_tasks.enqueue(
         m_recommendations_scope,
-        [session = m_session, config = m_config, id = m_playlist.id, continuation = *m_playlist.recommendations_continuation] {
+        [session = m_session, config = m_config, id = m_playlist.id, continuation] {
             const YoutubeMusicClient client(session, config);
             return YoutubeMusicPlaylists(client).recommendations(id, continuation);
         },
         [this](auto outcome) {
             auto result = youtube_result(std::move(outcome));
             m_recommendations_loading = false;
+
             if (result) {
                 std::erase_if(result->tracks, [](const MusicItem& track) { return !is_playable(track); });
                 m_recommendations = std::move(result->tracks);
+                m_recommendations_reload = std::move(result->reload);
             } else {
                 m_recommendations_error = result.error().message;
             }
+
             publish_change(PlaylistChange::Recommendations);
         }
     );

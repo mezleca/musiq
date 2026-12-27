@@ -103,6 +103,7 @@ struct MusicPlaylistPage {
 
 struct MusicPlaylistRecommendations {
     std::vector<MusicItem> tracks;
+    std::optional<MusicContinuation> reload;
 };
 
 // ref: https://ytmusicapi.readthedocs.io/en/stable/reference/playlists.html#ytmusicapi.YTMusic.get_playlist

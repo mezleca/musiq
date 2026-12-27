@@ -259,6 +259,17 @@ void PlaylistActions::append_playlist_actions(ContextMenuItems& items, const Mus
     }
 }
 
+static std::shared_ptr<itemActionStatus> track_addition_status(PlaylistItem& entry, const std::string& video_id) {
+    std::erase_if(entry.track_additions, [](const auto& action) { return action.second.expired(); });
+    auto& state = entry.track_additions[video_id];
+    auto status = state.lock();
+    if (!status) {
+        status = std::make_shared<itemActionStatus>();
+        state = status;
+    }
+    return status;
+}
+
 void PlaylistActions::append_track_actions(
     ContextMenuItems& items, const MusicItem& item, MediaMenuContext context, TextureHandle check
 ) {
@@ -275,13 +286,7 @@ void PlaylistActions::append_track_actions(
         if (entry.deletion == ItemActionState::Pending) continue;
 
         if (!track) track = std::make_shared<MusicItem>(item);
-        std::erase_if(entry.track_additions, [](const auto& action) { return action.second.expired(); });
-        auto& state = entry.track_additions[video_id];
-        auto status = state.lock();
-        if (!status) {
-            status = std::make_shared<itemActionStatus>();
-            state = status;
-        }
+        const auto status = track_addition_status(entry, video_id);
 
         destinations.push_back(
             menuFeedbackAction(playlist.title, check, status, [this, id = playlist.endpoint.browse_id, track, status] {
@@ -304,9 +309,22 @@ void PlaylistActions::append_track_actions(
     }
 }
 
+void PlaylistActions::add_recommended_track(const std::string& playlist_id, const MusicItem& track) {
+    const auto entry = m_playlists.find(playlist_id);
+    if (entry == m_playlists.end() || !entry->second.view || !entry->second.view->editable() || !m_app.youtube_session().user() ||
+        !is_playable(track)) {
+        return;
+    }
+
+    add_track(playlist_id, track, track_addition_status(entry->second, track.endpoint.video_id));
+}
+
 void PlaylistActions::add_track(std::string playlist_id, MusicItem track, std::shared_ptr<itemActionStatus> status) {
     const auto entry = m_playlists.find(playlist_id);
-    if (entry == m_playlists.end() || entry->second.deletion == ItemActionState::Pending) return;
+    if (entry == m_playlists.end() || entry->second.deletion == ItemActionState::Pending ||
+        status->state() == ItemActionState::Pending) {
+        return;
+    }
 
     MusicPlaylistAddRequest request{.playlist_id = playlist_id, .video_ids = {track.endpoint.video_id}};
     status->set_state(ItemActionState::Pending);

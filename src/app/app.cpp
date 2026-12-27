@@ -335,6 +335,9 @@ PlaylistPage& MusiqApp::playlist_view(const std::string& id) {
         entry.view->on_change([this](PlaylistPage& page, PlaylistChange change) {
             m_playlist_actions.page_changed(page, change);
         });
+        entry.view->set_recommendation_add_action([this, id](const MusicItem& track) {
+            m_playlist_actions.add_recommended_track(id, track);
+        });
     }
     return *entry.view;
 }

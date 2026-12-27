@@ -36,6 +36,7 @@ public:
     void update();
     bool track_pending(const std::string& playlist_id, const std::string& occurrence_id) const;
     void refresh(const std::string& playlist_id);
+    void add_recommended_track(const std::string& playlist_id, const MusicItem& track);
 
     bool open_section_menu(ImVec2 position, const std::function<void()>& create_playlist);
     void append_playlist_actions(ui::ContextMenuItems& items, const MusicItem& item, MediaMenuContext context);

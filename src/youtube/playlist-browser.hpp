@@ -48,6 +48,7 @@ public:
     bool load(const YoutubeMusicSession& session, const MusicItem& item, PlaylistLoad mode = PlaylistLoad::Normal);
     void invalidate(bool keep_page = false);
     bool load_more();
+    bool refresh_recommendations();
     bool append_added_track(MusicItem track);
     std::optional<std::size_t> remove_track(std::string_view set_video_id);
     void set_thumbnails(const std::vector<MusicThumbnail>& thumbnails);
@@ -63,6 +64,10 @@ public:
 
     const std::vector<MusicItem>& recommendations() const {
         return m_recommendations;
+    }
+
+    bool can_refresh_recommendations() const {
+        return m_recommendations_reload.has_value();
     }
 
     bool recommendations_loading() const {
@@ -97,6 +102,7 @@ private:
     void queue_load(const MusicItem& item, std::size_t previous_track_count = 0);
     void accept(YoutubeResult<MusicPlaylist> result);
     void load_recommendations();
+    void queue_recommendations(const MusicContinuation& continuation);
     void publish_change(PlaylistChange change);
 
     TaskQueue& m_tasks = TaskQueue::instance();
@@ -104,6 +110,7 @@ private:
     YoutubeMusicSession m_session;
     MusicPlaylist m_playlist;
     std::vector<MusicItem> m_recommendations;
+    std::optional<MusicContinuation> m_recommendations_reload;
     std::string m_recommendations_error;
     std::string m_error;
     TaskScope m_scope;

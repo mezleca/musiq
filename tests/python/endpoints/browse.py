@@ -7,6 +7,8 @@ from .common import Endpoint, authenticated
 
 RECOMMENDATION_PLAYLISTS = {"VLPLrecommendations", "VLPLrecommendations-failure"}
 RECOMMENDATIONS_TOKEN = "recommendations-token"
+RECOMMENDATIONS_RELOAD_TOKEN = "recommendations-reload-token"
+RECOMMENDATIONS_FAILED_RELOAD_TOKEN = "recommendations-failed-reload-token"
 
 # https://github.com/sigma67/ytmusicapi/blob/488dbf31d8f9173331c80375fdc2fb6de6d45f6d/ytmusicapi/mixins/browsing.py#L115
 # https://github.com/sigma67/ytmusicapi/blob/488dbf31d8f9173331c80375fdc2fb6de6d45f6d/ytmusicapi/mixins/library.py#L21
@@ -85,8 +87,12 @@ class BrowseEndpoint(Endpoint):
                 return False
             if "continuation" not in query:
                 return True
-            token = [RECOMMENDATIONS_TOKEN]
-            return query["continuation"] == token and query.get("ctoken") == token and query.get("type") == ["next"]
+            token = query["continuation"]
+            return (
+                token in ([RECOMMENDATIONS_TOKEN], [RECOMMENDATIONS_RELOAD_TOKEN], [RECOMMENDATIONS_FAILED_RELOAD_TOKEN])
+                and query.get("ctoken") == token
+                and query.get("type") == ["next"]
+            )
         if browse_id == "FEmusic_liked_playlists" and not authenticated(handler):
             return False
         if browse_id is not None:
@@ -107,7 +113,7 @@ class BrowseEndpoint(Endpoint):
         if (
             request.get("browseId") == "VLPLrecommendations-failure"
             and query.get("continuation") == [RECOMMENDATIONS_TOKEN]
-        ):
+        ) or query.get("continuation") == [RECOMMENDATIONS_FAILED_RELOAD_TOKEN]:
             return 503
         return 200
 
@@ -132,8 +138,16 @@ class BrowseEndpoint(Endpoint):
             ]}}]}
         elif query.get("continuation") == [RECOMMENDATIONS_TOKEN]:
             response = {"continuationContents": {"sectionListContinuation": {"contents": [
-                {"musicShelfRenderer": {"contents": [track("Suggested track", "suggested", "to_be_updated_by_client")]}}
+                {"musicShelfRenderer": {
+                    "contents": [track("Suggested track", "suggested", "to_be_updated_by_client")],
+                    "continuations": [{"reloadContinuationData": {"continuation": RECOMMENDATIONS_RELOAD_TOKEN}}],
+                }}
             ]}}}
+        elif query.get("continuation") == [RECOMMENDATIONS_RELOAD_TOKEN]:
+            response = {"continuationContents": {"musicShelfContinuation": {
+                "items": [track("Refreshed suggestion", "refreshed", "to_be_updated_by_client")],
+                "continuations": [{"reloadContinuationData": {"continuation": RECOMMENDATIONS_FAILED_RELOAD_TOKEN}}],
+            }}}
         elif browse_id is None and query.get("continuation") not in (None, ["browse-token"]):
             return fixture_path("artist-albums-next").read_bytes()
         elif browse_id == "VLPLlocal-recommendations" or browse_id in RECOMMENDATION_PLAYLISTS:

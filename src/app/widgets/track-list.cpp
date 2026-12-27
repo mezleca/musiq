@@ -94,24 +94,31 @@ trackRowView TrackList::track_row(std::uint64_t key, const MusicItem* item, std:
 
         row.card->set_item(*item, m_thumbnails, m_links, subtitle_flags);
         row.subtitles = subtitle_flags;
-        update_track(row, *item);
+        update_track(key, row, *item);
         return {*row.card, true};
     }
 
     auto& card = item ? add<MediaCardWidget>(*item, m_thumbnails, m_links, number, subtitle_flags) : add<MediaCardWidget>(number);
     card.set_id(std::to_string(key));
 
-    auto& row = m_rows.emplace(key, TrackRow{"", "", &card, m_update, !item, subtitle_flags}).first->second;
-    if (item) update_track(row, *item);
+    auto& row = m_rows.emplace(key, TrackRow{"", "", &card, m_update, true, subtitle_flags}).first->second;
+    if (item) update_track(key, row, *item);
     return {card, item != nullptr};
 }
 
-void TrackList::update_track(TrackRow& row, const MusicItem& item) {
+void TrackList::add_track_control(MediaCardWidget&, std::uint64_t) {}
+
+void TrackList::update_track(std::uint64_t key, TrackRow& row, const MusicItem& item) {
     auto& card = *row.card;
     row.video_id = item.endpoint.video_id;
     row.occurrence_id = item.playlist_set_video_id;
-    row.loading = false;
     card.set_selected(!m_current.empty() && m_current == row.video_id);
+
+    if (row.loading) {
+        add_track_control(card, key);
+        row.loading = false;
+    }
+
     const bool playable = is_playable(item);
     if (auto* like = static_cast<trackLikeButton*>(card.find("track-like"))) {
         like->set_item(item);
@@ -144,7 +151,7 @@ void TrackList::refresh_indexed_tracks(std::span<const MusicItem> tracks) {
 
         const auto& item = tracks[index];
         row.card->set_item(item, m_thumbnails, m_links, row.subtitles);
-        update_track(row, item);
+        update_track(index, row, item);
         ++it;
     }
 }

@@ -195,20 +195,51 @@ void from_json(const json& data, MusicPlaylistPage& value) {
     value = playlist_tracks(playlist_shelf(data));
 }
 
-void from_json(const json& data, MusicPlaylistRecommendations& value) {
-    const auto& sections = data.at("continuationContents").at("sectionListContinuation").at("contents");
-    MusicPlaylistRecommendations recommendations;
-    for (const auto& section : sections) {
-        const auto shelf = section.find("musicShelfRenderer");
-        if (shelf == section.end()) continue;
-
-        recommendations.tracks = playlist_tracks(*shelf).tracks;
-        // suggestion rows can carry placeholder occurrence ids, but are not playlist entries
-        for (auto& track : recommendations.tracks)
-            track.playlist_set_video_id.clear();
-        break;
+static const json* recommendations_shelf(const json& data) {
+    const auto& continuation = data.at("continuationContents");
+    if (const auto reloaded = continuation.find("musicShelfContinuation"); reloaded != continuation.end()) {
+        return &*reloaded;
     }
-    value = std::move(recommendations);
+
+    for (const auto& section : continuation.at("sectionListContinuation").at("contents")) {
+        const auto shelf = section.find("musicShelfRenderer");
+        if (shelf != section.end()) return &*shelf;
+    }
+    return nullptr;
+}
+
+static std::optional<MusicContinuation> recommendations_reload(const json& shelf) {
+    const auto tokens = shelf.find("continuations");
+    if (tokens == shelf.end()) return std::nullopt;
+
+    const json::json_pointer reload_path("/reloadContinuationData/continuation");
+    for (const auto& token : *tokens) {
+        if (!token.contains(reload_path)) continue;
+
+        auto reload = token.at(reload_path).get<std::string>();
+        if (!reload.empty()) {
+            MusicContinuation continuation;
+            continuation.token = std::move(reload);
+            return continuation;
+        }
+    }
+    return std::nullopt;
+}
+
+void from_json(const json& data, MusicPlaylistRecommendations& value) {
+    value = {};
+    const auto* shelf = recommendations_shelf(data);
+    if (!shelf) return;
+
+    auto rows = shelf->find("contents");
+    if (rows == shelf->end()) rows = shelf->find("items");
+    if (rows != shelf->end()) value.tracks = playlist_rows(*rows).tracks;
+
+    // discard placeholder occurrence IDs because suggestions are not playlist entries
+    for (auto& track : value.tracks) {
+        track.playlist_set_video_id.clear();
+    }
+    value.reload = recommendations_reload(*shelf);
 }
 
 static const json* playlist_header(const json& data, MusicPlaylist& playlist) {

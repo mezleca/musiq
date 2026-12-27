@@ -59,6 +59,47 @@ private:
     std::optional<Color> m_background;
 };
 
+class recommendationsRefreshButton final : public MusiqButtonWidget {
+public:
+    recommendationsRefreshButton() : MusiqButtonWidget("Refresh", {fit(), fit()}) {}
+
+protected:
+    void apply_theme_defaults(const Theme& theme) override {
+        MusiqButtonWidget::apply_theme_defaults(theme);
+        style()
+            .font_size(19.0f)
+            .font_weight(FontWeight::Bold)
+            .padding({})
+            .background_color(theme.transparent)
+            .border_thickness(0.0f);
+        set_widget_style(button_style(theme, std::nullopt));
+    }
+};
+
+class recommendedTrackList final : public TrackList {
+public:
+    recommendedTrackList(
+        MediaLinkHandler& links, ThumbnailCache& thumbnails, const PlaylistPage& page, std::function<void(std::size_t)> add
+    )
+        : TrackList(links, thumbnails), m_page(page), m_add(std::move(add)) {}
+
+protected:
+    void add_track_control(MediaCardWidget& card, std::uint64_t key) override {
+        if (!m_page.editable()) return;
+
+        auto& button = card.add<MusiqAccentIconButtonWidget>("icons/plus.svg", 30.0f, 18.0f);
+        button.set_tooltip("Add to this playlist");
+        button.on_event(EventType::Click, [this, key](UiEvent& event) {
+            event.stop_propagation();
+            m_add(key);
+        });
+    }
+
+private:
+    const PlaylistPage& m_page;
+    std::function<void(std::size_t)> m_add;
+};
+
 class playlistDescriptionToggle final : public musiqLinkText {
 public:
     using musiqLinkText::musiqLinkText;
@@ -225,11 +266,27 @@ PlaylistPage::PlaylistPage(
     m_recommended_section->set_size({grow(), fit()});
     m_recommended_section->set_spacing(12.0f);
 
-    auto& recommended_title = m_recommended_section->add<MusiqText>("Recommended", FontWeight::Semibold);
-    recommended_title.style().padding({8.0f, 0.0f});
+    auto& recommended_heading = m_recommended_section->add<Container>("heading", StackDirection::Horizontal);
+    recommended_heading.set_size({grow(), fit()});
+    recommended_heading.set_content_alignment(Anchor::CenterLeft);
+    recommended_heading.style().padding_right(8.0f).margin_bottom(2.0f);
+
+    auto& recommended_title = recommended_heading.add<MusiqText>("Recommended", FontWeight::Semibold, 21.0f);
+    recommended_title.set_size({grow(), fit()});
+
+    m_recommended_refresh = &recommended_heading.add<recommendationsRefreshButton>();
+    m_recommended_refresh->set_visible(false);
+    m_recommended_refresh->on_click([this] {
+        if (m_browser.refresh_recommendations()) refresh_recommendations();
+    });
 
     m_recommended_status = &m_recommended_section->add<MusiqText>("");
-    m_recommended_tracks = &m_recommended_section->add<TrackList>(links, thumbnails);
+    m_recommended_tracks = &m_recommended_section->add<recommendedTrackList>(links, thumbnails, *this, [this](std::size_t index) {
+        const auto& recommendations = m_browser.recommendations();
+        if (m_add_recommendation && editable() && index < recommendations.size()) {
+            m_add_recommendation(recommendations[index]);
+        }
+    });
     m_recommended_tracks->set_size({grow(), fit()});
     m_recommended_tracks->set_scrollable(false);
     m_recommended_tracks->set_item_height(TrackHeight);
@@ -265,9 +322,18 @@ void PlaylistPage::invalidate() {
 }
 
 bool PlaylistPage::append_added_track(MusicItem track) {
+    const auto previous_recommendation_count = m_browser.recommendations().size();
     if (!m_browser.append_added_track(std::move(track))) return false;
+
+    if (m_browser.recommendations().size() != previous_recommendation_count) {
+        m_recommended_tracks->refresh_indexed_tracks(m_browser.recommendations());
+    }
     refresh();
     return true;
+}
+
+void PlaylistPage::set_recommendation_add_action(std::function<void(const MusicItem&)> add) {
+    m_add_recommendation = std::move(add);
 }
 
 void PlaylistPage::set_track_pending(std::string_view set_video_id, bool pending) {
@@ -328,7 +394,9 @@ void PlaylistPage::retry_load() {
 
 void PlaylistPage::refresh_from_browser(PlaylistChange change) {
     if (change == PlaylistChange::Recommendations) {
-        m_recommended_tracks->refresh_indexed_tracks(m_browser.recommendations());
+        if (m_browser.recommendations_error().empty()) {
+            m_recommended_tracks->refresh_indexed_tracks(m_browser.recommendations());
+        }
         refresh_recommendations();
         return;
     }
@@ -443,7 +511,10 @@ void PlaylistPage::refresh_recommendations() {
     const auto& recommendations = m_browser.recommendations();
     const auto& recommendations_error = m_browser.recommendations_error();
     const bool loading = m_browser.recommendations_loading();
-    m_recommended_section->set_visible(loading || !recommendations.empty() || !recommendations_error.empty());
+    const bool can_refresh = m_browser.can_refresh_recommendations();
+    m_recommended_section->set_visible(can_refresh || loading || !recommendations.empty() || !recommendations_error.empty());
+    m_recommended_refresh->set_visible(can_refresh);
+    m_recommended_refresh->set_enabled(!loading);
     m_recommended_status->set_text(recommendations_error);
     m_recommended_status->set_visible(!m_recommended_status->empty());
     m_recommended_tracks->set_items(loading && recommendations.empty() ? 4 : recommendations.size());

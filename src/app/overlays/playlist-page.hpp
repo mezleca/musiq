@@ -18,6 +18,7 @@ class PlaybackController;
 class mediaBylineWidget;
 class playlistControlWidget;
 class playlistDescriptionWidget;
+class recommendationsRefreshButton;
 
 struct PlaylistTrackReveal {
     std::string video_id;
@@ -35,6 +36,7 @@ public:
     void load(const YoutubeMusicSession& session, PlaylistLoad mode = PlaylistLoad::Normal);
     void invalidate();
     bool append_added_track(MusicItem track);
+    void set_recommendation_add_action(std::function<void(const MusicItem&)> add);
     void remove_track(std::string_view set_video_id);
     void set_track_pending(std::string_view set_video_id, bool pending);
     void update_cover(const std::vector<MusicThumbnail>& thumbnails);
@@ -75,7 +77,9 @@ private:
     playlistControlWidget* m_edit;
     TrackList* m_tracks;
     ui::Container* m_recommended_section;
+    recommendationsRefreshButton* m_recommended_refresh;
     MusiqText* m_recommended_status;
     TrackList* m_recommended_tracks;
     MediaMenuHandler& m_menu;
+    std::function<void(const MusicItem&)> m_add_recommendation;
 };

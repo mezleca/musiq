@@ -49,9 +49,12 @@ public:
     void set_pending_lookup(PendingLookup lookup);
     void set_track_pending(std::string_view occurrence_id, bool pending);
 
+protected:
+    virtual void add_track_control(MediaCardWidget& card, std::uint64_t key);
+
 private:
     void on_update(float dt) override;
-    void update_track(TrackRow& row, const MusicItem& item);
+    void update_track(std::uint64_t key, TrackRow& row, const MusicItem& item);
 
     MediaLinkHandler& m_links;
     ThumbnailCache& m_thumbnails;
