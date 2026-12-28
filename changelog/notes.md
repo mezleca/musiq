@@ -1,3 +1,16 @@
+# 0.13.0
+- **Playlist**: 
+    - rework skeleton system (no unecessary re-builds, looks better)
+    - added "Refresh" button to recommended tracks section
+- **Track:** 
+    - added "Add to playlist" action on recommended track
+    - added "Download track" action
+- **PlayerBar:** 
+    - shrink it
+    - removed floating queue button and placed it next to volume
+- **Window:** set min size to 640x480
+- **UI:** updated arbor to fix unecessary re-drawns on offscreen nodes and file dialog stuff
+
 # v0.12.3
 - **Build:** use latest container for arch-linux
 
