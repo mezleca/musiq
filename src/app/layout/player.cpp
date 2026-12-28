@@ -1,5 +1,6 @@
 #include "player.hpp"
 #include "app/actions/media.hpp"
+#include "app/widgets/button.hpp"
 #include "app/widgets/text.hpp"
 #include "app/widgets/media/cover.hpp"
 #include "app/widgets/media/link.hpp"
@@ -10,7 +11,6 @@
 #include "playback/controller.hpp"
 #include "database/settings.hpp"
 #include "youtube/schema/common.hpp"
-#include <arbor/surface.hpp>
 
 #include <utility>
 #include <algorithm>
@@ -24,35 +24,12 @@ static std::string playback_time(double seconds) {
     return std::format("{}:{:02}", total / 60, total % 60);
 }
 
-QueueButtonWidget::QueueButtonWidget() : MusiqAccentIconButtonWidget("icons/queue.svg", 44.0f) {
-    set_layout(
-        {.size = {px(44), px(44)},
-         .placement = {.anchor = Anchor::TopRight, .origin = Anchor::BottomRight, .offset = {-16.0f, -12.0f}},
-         .in_flow = false}
-    );
-    set_tooltip("Open queue");
-}
-
-void QueueButtonWidget::apply_theme_defaults(const Theme& theme) {
-    MusiqAccentIconButtonWidget::apply_theme_defaults(theme);
-    style()
-        .background_color(theme.background_secondary_color)
-        .border_radius(22.0f)
-        .border_thickness(1.0f)
-        .border_color(theme.border_color);
-}
-
-void QueueButtonWidget::draw_after() {
-    MusiqAccentIconButtonWidget::draw_after();
-
-    // block pointer input beneath the floating button without restricting keyboard focus
-    surface().input_router().register_blocker(*this, layout().visual_rect());
-}
-
-PlayerBar::PlayerBar(PlaybackController& playback, MediaActions& media, std::function<void(int)> volume_changed)
+PlayerBar::PlayerBar(
+    PlaybackController& playback, MediaActions& media, std::function<void()> open_queue, std::function<void(int)> volume_changed
+)
     : Container("player-bar", StackDirection::Horizontal), m_playback(playback) {
     set_type_name("PlayerBar");
-    set_size({grow(), px(104)});
+    set_size({grow(), fit()});
     set_content_alignment(Anchor::CenterLeft);
 
     auto& left = add<Container>("left", StackDirection::Horizontal);
@@ -137,16 +114,25 @@ PlayerBar::PlayerBar(PlaybackController& playback, MediaActions& media, std::fun
     m_seek = &seek;
     m_duration = &progress.add<MusiqText>("0:00");
 
-    auto& right = add<Container>("volume", StackDirection::Horizontal);
-    right.set_size({grow(), grow()});
-    right.set_content_alignment(Anchor::CenterRight);
-    right.add<MusiqIconButtonWidget>("icons/volume.svg").set_input_enabled(false);
+    auto& actions = add<Container>("actions", StackDirection::Horizontal);
+    actions.set_size({grow(), grow()});
+    actions.set_content_alignment(Anchor::CenterRight);
+    actions.set_spacing(8.0f);
+
+    auto& queue = actions.add<MusiqAccentIconButtonWidget>("icons/queue.svg", 30.0f, 22.0f);
+    queue.set_tooltip("Open queue");
+    queue.on_click(std::move(open_queue));
+
+    auto& volume = actions.add<Container>("volume", StackDirection::Horizontal);
+    volume.set_size({fit(), fit()});
+    volume.set_content_alignment(Anchor::Center);
+    volume.add<MusiqAccentIconButtonWidget>("icons/volume.svg").set_input_enabled(false);
 
     m_volume = MusiqSettings::instance().volume();
     m_playback.set_volume(static_cast<int>(m_volume));
-    auto& volume = right.add<MusiqSliderWidget>(m_volume);
-    volume.set_size({px(100), px(20)});
-    volume.on_change([this, volume_changed = std::move(volume_changed)] {
+    auto& slider = volume.add<MusiqSliderWidget>(m_volume);
+    slider.set_size({px(100), px(20)});
+    slider.on_change([this, volume_changed = std::move(volume_changed)] {
         volume_changed(static_cast<int>(std::lround(m_volume)));
     });
 }

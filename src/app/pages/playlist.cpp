@@ -119,7 +119,7 @@ public:
         set_spacing(4.0f);
         set_visible(false);
 
-        m_text = &add<MusiqText>("", FontWeight::Regular, FontSize);
+        m_text = &add<MusiqText>("", FontWeight::Regular, 16);
         m_text->set_wrap_available();
         m_text->style().overflow(Overflow::Clip);
 
@@ -153,15 +153,13 @@ private:
     void expand(bool expanded) {
         m_expanded = expanded;
         auto height = fit();
-        if (!expanded) height.maximum = px(PreviewHeight);
+        if (!expanded) height.maximum = px(16 + 1); // font size + 1
 
         m_text->set_size({grow(), height});
         m_text->set_overflow(expanded ? TextOverflow::Clip : TextOverflow::Ellipsis);
         m_more->set_text(expanded ? "Less" : "More");
     }
 
-    static constexpr float FontSize = 16.0f;
-    static constexpr float PreviewHeight = FontSize + 1.0f;
     MusiqText* m_text;
     MusiqText* m_more;
     bool m_expanded = false;

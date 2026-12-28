@@ -1,33 +1,29 @@
 #pragma once
 
 #include <arbor/layout/container.hpp>
-#include <functional>
 #include <cstdint>
-#include "app/widgets/button.hpp"
+#include <functional>
+
+namespace ui {
+    class Widget;
+}
 
 class MusiqText;
+class MusiqButtonWidget;
+class MusiqIconButtonWidget;
 class MediaCoverWidget;
 class PlaybackController;
 class MediaActions;
 class SpinnerWidget;
 class MusiqSliderWidget;
 class mediaBylineWidget;
-struct MusicItem;
-
-class QueueButtonWidget final : public MusiqAccentIconButtonWidget {
-public:
-    QueueButtonWidget();
-
-protected:
-    void apply_theme_defaults(const ui::Theme& theme) override;
-
-private:
-    void draw_after() override;
-};
 
 class PlayerBar final : public ui::Container {
 public:
-    PlayerBar(PlaybackController& playback, MediaActions& media, std::function<void(int)> volume_changed);
+    PlayerBar(
+        PlaybackController& playback, MediaActions& media, std::function<void()> open_queue,
+        std::function<void(int)> volume_changed
+    );
     void refresh();
 
     void set_volume(int volume) {

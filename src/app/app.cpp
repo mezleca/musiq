@@ -174,18 +174,12 @@ void MusiqApp::build_pages(Container& content) {
 void MusiqApp::build_player() {
     m_playback.on_volume([this](int volume) { m_settings_page->set_volume(volume); });
 
-    auto& player = m_surface.root().add<Container>("player", StackDirection::Vertical);
-    player.set_size({grow(), fit()});
-    m_player_bar =
-        &player.add<PlayerBar>(m_playback, m_media_actions, [this](int volume) { m_settings_page->set_volume(volume); });
-
-    // keep the floating control outside the player bar's border clip
-    player.add<QueueButtonWidget>().on_event(EventType::Click, [this](UiEvent& event) {
-        m_queue_overlay->show();
-        event.stop_propagation();
-    });
-
-    m_queue_overlay = &m_surface.root().add<QueueOverlay>(m_playback, m_media_actions);
+    auto& root = m_surface.root();
+    m_player_bar = &root.add<PlayerBar>(
+        m_playback, m_media_actions, [this] { m_queue_overlay->show(); },
+        [this](int volume) { m_settings_page->set_volume(volume); }
+    );
+    m_queue_overlay = &root.add<QueueOverlay>(m_playback, m_media_actions);
 }
 
 void MusiqApp::navigate(std::string_view page) {
@@ -437,11 +431,14 @@ void MusiqApp::initialize() {
             m_playlist_actions.update();
             update_playback();
 
+            // update cover gradient based on scroll
             m_navigation->update_scroll(m_current_page->scroll(), m_current_page->navigation_scroll_style());
 
+            // draw ui
             m_surface.update(ImGui::GetIO().DeltaTime);
             m_surface.draw();
 
+            // cleanup unused thumbnails
             thumbnails.collect();
         }
         m_surface.end_frame();
