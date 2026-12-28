@@ -2,6 +2,7 @@
 #include "../utils/log.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <stdexcept>
 
@@ -34,15 +35,22 @@ MpvPlayer::MpvPlayer(bool silent) : m_handle(mpv_create()) {
         check_mpv(mpv_set_option_string(m_handle.get(), "ao", "null"));
     }
 
+    // disable embbeded scripts
+    for (const auto* option : {"load-scripts", "load-stats-overlay", "load-console",
+                           "load-commands", "load-auto-profiles", "load-select"}) {
+        // some options do not exist in older mpv versions
+        if (mpv_set_option_string(m_handle.get(), option, "no") < 0) {
+            LOG_INFO("[player] optional mpv option not supported");
+        }
+    }
+
     check_mpv(mpv_initialize(m_handle.get()));
     m_stream.attach(m_handle.get());
 
-    for (const auto* name : {"time-pos", "duration"}) {
-        check_mpv(mpv_observe_property(m_handle.get(), 0, name, MPV_FORMAT_DOUBLE));
-    }
-
-    for (const auto* name : {"pause", "paused-for-cache"}) {
-        check_mpv(mpv_observe_property(m_handle.get(), 0, name, MPV_FORMAT_FLAG));
+    const std::array<std::string, 4> names = {"time-pos", "duration", "pause", "paused-for-cache"};
+    for (size_t i = 0; i < names.size(); i++) {
+        const auto name = names.at(i);
+        check_mpv(mpv_observe_property(m_handle.get(), 0, name.c_str(), i <= 1 ? MPV_FORMAT_DOUBLE : MPV_FORMAT_FLAG));
     }
 
     LOG_INFO("[player] libmpv initialized");
