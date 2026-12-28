@@ -1,12 +1,12 @@
-#include "../src/youtube/catalog.hpp"
-#include "../src/youtube/catalog-browser.hpp"
-#include "../src/youtube/client.hpp"
-#include "../src/youtube/playlist-browser.hpp"
-#include "../src/youtube/playlists.hpp"
-#include "../src/youtube/queue.hpp"
-#include "../src/youtube/schema/player.hpp"
-#include "../src/youtube/session.hpp"
-#include "../src/youtube/stream.hpp"
+#include "youtube/catalog/api.hpp"
+#include "youtube/catalog/browser.hpp"
+#include "youtube/client.hpp"
+#include "youtube/playlist/browser.hpp"
+#include "youtube/playlist/api.hpp"
+#include "youtube/queue.hpp"
+#include "youtube/schema/player.hpp"
+#include "youtube/session.hpp"
+#include "youtube/stream.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>

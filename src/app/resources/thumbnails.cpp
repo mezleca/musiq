@@ -1,6 +1,6 @@
 #include "thumbnails.hpp"
-#include "../../utils/media.hpp"
-#include "../../utils/log.hpp"
+#include "utils/media.hpp"
+#include "utils/log.hpp"
 
 #include <arbor/backends/opengl/texture-loader.hpp>
 #include <arbor/resources/texture-registry.hpp>

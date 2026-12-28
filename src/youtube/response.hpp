@@ -1,7 +1,7 @@
 #pragma once
 
 #include "error.hpp"
-#include "../utils/json.hpp"
+#include "utils/json.hpp"
 
 #include <stdexcept>
 #include <utility>

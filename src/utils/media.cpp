@@ -1,6 +1,6 @@
 #include "media.hpp"
-#include "../youtube/schema/common.hpp"
-#include "../http/http-client.hpp"
+#include "youtube/schema/common.hpp"
+#include "http/client.hpp"
 #include "log.hpp"
 
 #include <cpr/session.h>

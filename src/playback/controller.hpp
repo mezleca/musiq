@@ -1,12 +1,12 @@
 #pragma once
 
 #include "queue.hpp"
-#include "../youtube/session.hpp"
-#include "../youtube/schema/continuation.hpp"
-#include "../youtube/error.hpp"
-#include "audio-source.hpp"
-#include "../media/session.hpp"
-#include "../utils/task-queue.hpp"
+#include "youtube/session.hpp"
+#include "youtube/schema/continuation.hpp"
+#include "youtube/error.hpp"
+#include "source.hpp"
+#include "media/session.hpp"
+#include "utils/tasks/queue.hpp"
 
 #include <cstdint>
 #include <memory>

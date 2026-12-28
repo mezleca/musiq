@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../youtube/schema/common.hpp"
+#include "youtube/schema/common.hpp"
 #include <functional>
 #include <string_view>
 

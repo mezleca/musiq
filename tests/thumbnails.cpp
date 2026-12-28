@@ -1,6 +1,6 @@
-#include "../src/app/resources/thumbnails.hpp"
-#include "../src/utils/media.hpp"
-#include "../src/youtube/schema/common.hpp"
+#include "app/resources/thumbnails.hpp"
+#include "utils/media.hpp"
+#include "youtube/schema/common.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <vector>

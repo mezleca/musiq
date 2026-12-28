@@ -2,7 +2,7 @@
 
 #include "config.hpp"
 #include "error.hpp"
-#include "../playback/audio-source.hpp"
+#include "playback/source.hpp"
 
 #include <chrono>
 #include <mutex>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../utils/log.hpp"
+#include "utils/log.hpp"
 
 #include <sqlite_orm/sqlite_orm.h>
 #include <filesystem>

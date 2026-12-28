@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include "../playback/queue.hpp"
+#include "playback/queue.hpp"
 
 class MusiqSettings {
 public:

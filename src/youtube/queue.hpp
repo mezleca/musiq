@@ -1,7 +1,7 @@
 #pragma once
 
 #include "error.hpp"
-#include "schema/queue.hpp"
+#include "youtube/schema/queue.hpp"
 
 class YoutubeMusicClient;
 

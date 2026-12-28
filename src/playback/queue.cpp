@@ -1,5 +1,5 @@
 #include "queue.hpp"
-#include "../utils/random.hpp"
+#include "utils/random.hpp"
 
 #include <algorithm>
 #include <utility>

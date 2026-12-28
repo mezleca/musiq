@@ -3,6 +3,7 @@ list(APPEND TEST_SOURCES ${SOURCES})
 list(REMOVE_ITEM TEST_SOURCES "${PROJECT_SOURCE_DIR}/src/main.cpp")
 
 add_executable(tests ${TEST_SOURCES})
+target_include_directories(tests PRIVATE "${PROJECT_SOURCE_DIR}/src")
 
 target_link_libraries(tests PRIVATE
     nlohmann_json

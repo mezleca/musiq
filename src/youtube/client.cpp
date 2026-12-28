@@ -1,7 +1,7 @@
 #include "client.hpp"
 #include "session.hpp"
-#include "../constants.hpp"
-#include "../http/http-client.hpp"
+#include "constants.hpp"
+#include "http/client.hpp"
 
 #include <format>
 #include <fstream>

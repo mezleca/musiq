@@ -1,6 +1,6 @@
 #pragma once
 
-#include "schema/account.hpp"
+#include "youtube/schema/account.hpp"
 #include "config.hpp"
 #include "error.hpp"
 

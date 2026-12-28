@@ -1,6 +1,6 @@
 #include "session.hpp"
 #include "client.hpp"
-#include "../utils/text.hpp"
+#include "utils/text.hpp"
 
 #include <boost/hash2/sha1.hpp>
 #include <chrono>

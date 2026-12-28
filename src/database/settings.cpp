@@ -1,6 +1,6 @@
 #include "settings.hpp"
-#include "../utils/system.hpp"
-#include "../utils/log.hpp"
+#include "utils/system.hpp"
+#include "utils/log.hpp"
 
 #include <sqlite_orm/sqlite_orm.h>
 #include <algorithm>

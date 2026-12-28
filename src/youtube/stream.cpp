@@ -1,9 +1,9 @@
 #include "stream.hpp"
 #include "client.hpp"
-#include "schema/player.hpp"
+#include "youtube/schema/player.hpp"
 #include "session.hpp"
-#include "yt-dlp.hpp"
-#include "../utils/log.hpp"
+#include "youtube/dlp/runner.hpp"
+#include "utils/log.hpp"
 
 #include <utility>
 

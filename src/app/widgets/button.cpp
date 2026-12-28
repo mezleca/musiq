@@ -1,5 +1,5 @@
 #include "button.hpp"
-#include "../../utils/path.hpp"
+#include "utils/path.hpp"
 
 #include <arbor/surface.hpp>
 #include <arbor/widgets/image.hpp>

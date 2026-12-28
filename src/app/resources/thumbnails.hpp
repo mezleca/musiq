@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../utils/task-queue.hpp"
+#include "utils/tasks/queue.hpp"
 
 #include <arbor/resources/texture.hpp>
 #include <arbor/style/color.hpp>

@@ -1,11 +1,11 @@
 #pragma once
 
-#include "../utils/json.hpp"
+#include "utils/json.hpp"
 #include "config.hpp"
 #include "error.hpp"
-#include "schema/account.hpp"
-#include "schema/player.hpp"
-#include "schema/request.hpp"
+#include "youtube/schema/account.hpp"
+#include "youtube/schema/player.hpp"
+#include "youtube/schema/request.hpp"
 #include "response.hpp"
 
 #include <cpr/parameters.h>

@@ -1,6 +1,6 @@
-#include "../src/utils/navigation-history.hpp"
-#include "../src/utils/task-queue.hpp"
-#include "../src/utils/thread-pool.hpp"
+#include "utils/navigation-history.hpp"
+#include "utils/tasks/queue.hpp"
+#include "utils/tasks/thread-pool.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <atomic>

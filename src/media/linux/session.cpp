@@ -1,5 +1,5 @@
-#include "../session.hpp"
-#include "../../utils/log.hpp"
+#include "media/session.hpp"
+#include "utils/log.hpp"
 
 #include <utility>
 #include <vector>

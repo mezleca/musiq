@@ -1,13 +1,13 @@
 #include "app.hpp"
-#include "overlays/channel-page.hpp"
-#include "overlays/search-page.hpp"
+#include "app/pages/catalog/channel.hpp"
+#include "app/pages/catalog/search.hpp"
 #include "theme.hpp"
-#include "../utils/media.hpp"
-#include "../database/cache.hpp"
-#include "../database/settings.hpp"
-#include "../utils/json.hpp"
-#include "../utils/log.hpp"
-#include "login.hpp"
+#include "utils/media.hpp"
+#include "database/cache.hpp"
+#include "database/settings.hpp"
+#include "utils/json.hpp"
+#include "utils/log.hpp"
+#include "app/account/login.hpp"
 
 #include <SDL3/SDL_timer.h>
 #include <arbor/backends/opengl/texture-loader.hpp>

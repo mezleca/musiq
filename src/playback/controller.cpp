@@ -1,13 +1,13 @@
 #include "controller.hpp"
-#include "mpv-player.hpp"
-#include "../youtube/stream.hpp"
-#include "../youtube/client.hpp"
-#include "../youtube/queue.hpp"
-#include "../youtube/playlists.hpp"
-#include "../youtube/playlist-browser.hpp"
-#include "../youtube/catalog.hpp"
-#include "../utils/log.hpp"
-#include "../utils/media.hpp"
+#include "playback/mpv/player.hpp"
+#include "youtube/stream.hpp"
+#include "youtube/client.hpp"
+#include "youtube/queue.hpp"
+#include "youtube/playlist/api.hpp"
+#include "youtube/playlist/browser.hpp"
+#include "youtube/catalog/api.hpp"
+#include "utils/log.hpp"
+#include "utils/media.hpp"
 
 #include <utility>
 #include <memory>
