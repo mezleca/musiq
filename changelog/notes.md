@@ -3,7 +3,7 @@
     - rework skeleton system (no unecessary re-builds, looks better)
     - added "Refresh" button to recommended tracks section
 - **Track:** 
-    - added "Add to playlist" action on recommended track
+    - added "Add to playlist" action to recommended track card
     - added "Download track" action
 - **PlayerBar:** 
     - shrink it

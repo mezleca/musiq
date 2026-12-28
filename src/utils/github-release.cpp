@@ -62,8 +62,7 @@ static void throw_if_stopped(std::stop_token stop) {
     if (stop.stop_requested()) throw std::runtime_error("tool installation cancelled");
 }
 
-static std::filesystem::path
-cached_binary(const std::filesystem::path& cache, const std::filesystem::path& filename) {
+static std::filesystem::path cached_binary(const std::filesystem::path& cache, const std::filesystem::path& filename) {
     std::error_code error;
 
     const auto root = cache / filename.stem();
@@ -95,9 +94,8 @@ cached_binary(const std::filesystem::path& cache, const std::filesystem::path& f
     return newest_path;
 }
 
-static std::filesystem::path install_binary(
-    const BinaryItem& item, const std::filesystem::path& cache, std::string_view release_url, std::stop_token stop
-) {
+static std::filesystem::path
+install_binary(const BinaryItem& item, const std::filesystem::path& cache, std::string_view release_url, std::stop_token stop) {
     if (item.checksum.size() != 64 || item.checksum.find_first_not_of("0123456789abcdef") != std::string::npos) {
         throw std::invalid_argument(std::format("invalid SHA-256 checksum for {}", item.name));
     }
