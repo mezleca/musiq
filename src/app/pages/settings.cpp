@@ -5,13 +5,17 @@
 #include "app/widgets/slider.hpp"
 #include "database/settings.hpp"
 #include "utils/log.hpp"
+#include "utils/path.hpp"
 
 #include <arbor/surface.hpp>
 #include <arbor/widgets/color-picker.hpp>
 #include <arbor/widgets/dropdown.hpp>
+#include <arbor/widgets/file-dialog.hpp>
 
 #include <algorithm>
 #include <exception>
+#include <filesystem>
+#include <system_error>
 #include <utility>
 #include <cmath>
 #include <format>
@@ -228,6 +232,52 @@ SettingsPage::SettingsPage(
         }
     );
 
+    auto& downloads = add<SettingsSectionWidget>("downloads");
+    downloads.add<MusiqText>("Downloads", FontWeight::Bold, 22.0f);
+
+    auto& folder = downloads.add<FileDialogWidget>("Folder", LabelPlacement::Above, "downloads-path");
+    folder.set_value(utils::path::to_utf8(settings.downloads_path()));
+
+    folder.button().on_click([this, &folder] {
+        FileDialogResult result;
+        try {
+            FileDialogOptions options;
+            options.title = "Choose downloads folder";
+            options.default_path = MusiqSettings::instance().downloads_path();
+
+            std::error_code error;
+            if (!std::filesystem::is_directory(options.default_path, error)) {
+                options.default_path.clear();
+            }
+
+            result = surface().file_dialog().show(FileDialogOperation::SelectFolder, options);
+        } catch (const std::exception& error) {
+            LOG_ERROR("[settings] could not open downloads folder picker: {}", error.what());
+            m_status->set_text("Could not select a downloads folder.");
+            return;
+        }
+
+        if (result.status == FileDialogStatus::Cancelled) {
+            return;
+        }
+
+        if (!result.accepted() || result.paths.empty()) {
+            LOG_WARN("[settings] could not select downloads folder: {}", result.error);
+            m_status->set_text("Could not select a downloads folder.");
+            return;
+        }
+
+        try {
+            const auto& selected = result.paths.front();
+            MusiqSettings::instance().set_downloads_path(selected);
+            folder.set_value(utils::path::to_utf8(selected));
+            m_status->set_text("Changes are saved automatically.");
+        } catch (const std::exception& error) {
+            LOG_ERROR("[settings] could not save downloads path: {}", error.what());
+            m_status->set_text("Could not save changes. Try again.");
+        }
+    });
+
     m_account = &add<SettingsSectionWidget>("account");
     m_account->add<MusiqText>("Account", FontWeight::Bold, 22.0f);
 
@@ -241,6 +291,7 @@ SettingsPage::SettingsPage(
             m_status->set_text("Could not log out. Try again.");
         }
     });
+
     set_authenticated(false);
 
     auto& browser = add<SettingsSectionWidget>("browser");

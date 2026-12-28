@@ -1,9 +1,11 @@
 #pragma once
 
+#include "app/downloads/manager.hpp"
 #include "app/widgets/menu/context.hpp"
 #include "utils/tasks/queue.hpp"
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -19,7 +21,7 @@ struct TrackLike {
 
 class MediaActions {
 public:
-    explicit MediaActions(MusiqApp& app) : m_app(app) {}
+    MediaActions(MusiqApp& app, const std::shared_ptr<YtDlp>& dlp) : m_app(app), m_downloads(dlp) {}
 
     bool supports(const MusicEndpoint& endpoint) const;
     void open(const MusicItem& item);
@@ -34,6 +36,7 @@ private:
 
     MusiqApp& m_app;
 
+    downloadManager m_downloads;
     std::map<std::string, TrackLike, std::less<>> m_track_likes;
     TaskScope m_track_like_tasks;
 };

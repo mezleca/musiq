@@ -6,7 +6,7 @@
 
 TEST_CASE("playing the current video leaves playback and its queue untouched", "[playback][controller]") {
     MpvPlayer player(true);
-    PlaybackController playback(player);
+    PlaybackController playback(player, {});
     MusicItem first;
     first.endpoint.video_id = "first";
     MusicItem current;

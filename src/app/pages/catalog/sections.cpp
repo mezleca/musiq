@@ -156,25 +156,28 @@ void append_result_section(
     // place lone untitled results directly in the parent
     if (is_loose_result(shelf)) {
         const auto& item = items.front();
-        if (uses_catalog_card(item, options)) {
-            if (options.force_rows) {
-                add_catalog_row(container, item, actions);
-                return;
+        if (!uses_catalog_card(item, options)) {
+            if (is_channel(item.endpoint)) {
+                container.add<RowChannelCard>(item, actions.media);
+            } else {
+                add_track(container, item, actions);
             }
-
-            const auto* previous = shelf_index == rows.only_shelf.value_or(0) ? nullptr : &shelves[shelf_index - 1];
-            // reuse the preceding tile row across pagination
-            if (previous && is_loose_result(*previous) && uses_catalog_card(previous->items.front(), options)) {
-                static_cast<CatalogTilesWidget&>(*container.children().back()).append(item, actions);
-                return;
-            }
-
-            container.add<CatalogTilesWidget>(items, actions, options.spacing);
-        } else if (is_channel(item.endpoint)) {
-            container.add<RowChannelCard>(item, actions.media);
-        } else {
-            add_track(container, item, actions);
+            return;
         }
+
+        if (options.force_rows) {
+            add_catalog_row(container, item, actions);
+            return;
+        }
+
+        const auto* previous = shelf_index == rows.only_shelf.value_or(0) ? nullptr : &shelves[shelf_index - 1];
+        // reuse the preceding tile row across pagination
+        if (previous && is_loose_result(*previous) && uses_catalog_card(previous->items.front(), options)) {
+            static_cast<CatalogTilesWidget&>(*container.children().back()).append(item, actions);
+            return;
+        }
+
+        container.add<CatalogTilesWidget>(items, actions, options.spacing);
         return;
     }
 

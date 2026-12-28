@@ -2,9 +2,9 @@
 #include "utils/log.hpp"
 
 #include <algorithm>
-#include <array>
 #include <format>
 #include <stdexcept>
+#include <utility>
 
 static void check_mpv(int result) {
     if (result < 0) throw std::runtime_error(mpv_error_string(result));
@@ -35,7 +35,7 @@ MpvPlayer::MpvPlayer(bool silent) : m_handle(mpv_create()) {
         check_mpv(mpv_set_option_string(m_handle.get(), "ao", "null"));
     }
 
-    // disable embbeded scripts
+    // disable embedded scripts
     for (const auto* option :
          {"load-scripts", "load-stats-overlay", "load-console", "load-commands", "load-auto-profiles", "load-select"}) {
         // some options do not exist in older mpv versions
@@ -47,10 +47,15 @@ MpvPlayer::MpvPlayer(bool silent) : m_handle(mpv_create()) {
     check_mpv(mpv_initialize(m_handle.get()));
     m_stream.attach(m_handle.get());
 
-    const std::array<std::string, 4> names = {"time-pos", "duration", "pause", "paused-for-cache"};
-    for (size_t i = 0; i < names.size(); i++) {
-        const auto name = names.at(i);
-        check_mpv(mpv_observe_property(m_handle.get(), 0, name.c_str(), i <= 1 ? MPV_FORMAT_DOUBLE : MPV_FORMAT_FLAG));
+    constexpr std::pair<const char*, mpv_format> properties[] = {
+        {"time-pos", MPV_FORMAT_DOUBLE},
+        {"duration", MPV_FORMAT_DOUBLE},
+        {"pause", MPV_FORMAT_FLAG},
+        {"paused-for-cache", MPV_FORMAT_FLAG},
+    };
+
+    for (const auto& [name, format] : properties) {
+        check_mpv(mpv_observe_property(m_handle.get(), 0, name, format));
     }
 
     LOG_INFO("[player] libmpv initialized");
@@ -73,12 +78,6 @@ void MpvPlayer::load(AudioSource source) {
 
     const auto uri = m_stream.open(std::move(source));
     const char* arguments[] = {"loadfile", uri.c_str(), "replace", nullptr};
-    load_command(arguments);
-}
-
-void MpvPlayer::load_file(const std::string& path) {
-    m_stream.clear();
-    const char* arguments[] = {"loadfile", path.c_str(), "replace", nullptr};
     load_command(arguments);
 }
 

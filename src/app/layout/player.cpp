@@ -10,7 +10,6 @@
 #include "playback/mpv/player.hpp"
 #include "playback/controller.hpp"
 #include "database/settings.hpp"
-#include "youtube/schema/common.hpp"
 
 #include <utility>
 #include <algorithm>
@@ -66,7 +65,7 @@ PlayerBar::PlayerBar(
 
     auto& center = add<Container>("timeline", StackDirection::Vertical);
     center.set_size({grow(2.0f), grow()});
-    center.set_spacing(8.0f);
+    center.set_spacing(4.0f);
     center.set_content_alignment(Anchor::Center);
 
     auto& controls = center.add<Container>("controls", StackDirection::Horizontal);
@@ -86,12 +85,12 @@ PlayerBar::PlayerBar(
     m_play->on_click([this] { m_playback.toggle_pause(); });
     m_play->set_enabled(false);
     m_spinner = &m_play->add<SpinnerWidget>();
+    m_spinner->set_visible(false);
     m_spinner->set_layout(
         {.size = {px(24), px(24)},
          .placement = {.anchor = Anchor::Center, .origin = Anchor::Center, .offset = {}},
          .in_flow = false}
     );
-    m_spinner->set_visible(false);
 
     m_next = &controls.add<MusiqAccentIconButtonWidget>("icons/skip-next.svg");
     m_next->on_click([this] { m_playback.queue().advance(); });

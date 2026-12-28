@@ -48,7 +48,7 @@ public:
     void set_track_pending(std::string_view occurrence_id, bool pending);
 
 protected:
-    virtual void add_track_control(MediaCardWidget& card, std::uint64_t key);
+    virtual void add_track_control(ui::Container& controls, std::uint64_t key);
 
 private:
     void on_update(float dt) override;

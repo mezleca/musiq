@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include "playback/queue.hpp"
 
@@ -30,6 +31,9 @@ public:
     std::string main_font() const;
     std::string fallback_font() const;
     void set_fonts(const std::string& main, const std::string& fallback);
+
+    std::filesystem::path downloads_path() const;
+    void set_downloads_path(const std::filesystem::path& path);
 
 private:
     MusiqSettings();

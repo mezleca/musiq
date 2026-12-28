@@ -49,8 +49,8 @@ static YoutubeResult<PlaybackPage> read_more(const YoutubeMusicSession& session,
     return catalog_tracks(std::move(*page));
 }
 
-PlaybackController::PlaybackController(MpvPlayer& player)
-    : m_player(player), m_media_stream(std::make_shared<YoutubeMediaStream>()) {
+PlaybackController::PlaybackController(MpvPlayer& player, std::shared_ptr<YtDlp> dlp)
+    : m_player(player), m_media_stream(std::make_shared<YoutubeMediaStream>(YoutubeMusicConfig{}, std::move(dlp))) {
     m_queue.on_change([this] {
         m_changed = true;
         if (m_on_queue_change) {

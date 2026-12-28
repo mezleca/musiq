@@ -84,7 +84,7 @@ private:
     void load_library_page(std::optional<MusicContinuation> continuation = {});
     void accept_library(YoutubeResult<MusicPage> result);
     void accept_home(bool append, YoutubeResult<MusicPage> result);
-    void accept_search(MusicSearchRequest request, bool append, YoutubeResult<MusicPage> result);
+    void accept_search(const MusicSearchRequest& request, bool append, YoutubeResult<MusicPage> result);
     void publish_page(CatalogPageState& state, std::string_view name, bool append, YoutubeResult<MusicPage> result);
     void load_channel_section(const MusicBrowseRequest& request, std::optional<MusicContinuation> continuation = {});
 

@@ -1,4 +1,5 @@
 #include "system.hpp"
+#include "path.hpp"
 
 #include <memory>
 #include <stdexcept>
@@ -12,5 +13,15 @@ std::filesystem::path utils::get_app_dir() {
         throw std::runtime_error(SDL_GetError());
     }
 
-    return std::filesystem::path(reinterpret_cast<const char8_t*>(directory.get()));
+    return utils::path::from_utf8(directory.get());
+}
+
+std::filesystem::path utils::get_downloads_dir() {
+    if (const auto* downloads = SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS)) {
+        return utils::path::from_utf8(downloads);
+    }
+    if (const auto* home = SDL_GetUserFolder(SDL_FOLDER_HOME)) {
+        return utils::path::from_utf8(home) / "Downloads";
+    }
+    return get_app_dir() / "Downloads";
 }

@@ -110,16 +110,26 @@ std::shared_ptr<ThumbnailRequest> ThumbnailCache::request(const std::string& url
 
 TextureHandle
 ThumbnailCache::resolve(TextureRegistry& textures, const std::string& url, std::shared_ptr<ThumbnailRequest>& pending) {
-    if (url.empty()) return {};
-    if (pending && !pending->complete) return {};
+    if (url.empty()) {
+        return {};
+    }
+
+    if (pending && !pending->complete) {
+        return {};
+    }
 
     if (auto image = textures.find_handle("thumbnail:" + url)) {
         pending.reset();
         return image;
     }
 
-    if (!pending) pending = request(url);
-    if (!pending->complete) return {};
+    if (!pending) {
+        pending = request(url);
+    }
+
+    if (!pending->complete) {
+        return {};
+    }
 
     if (pending->image.texture) {
         auto image = textures.acquire("thumbnail:" + url, std::move(pending->image.texture));

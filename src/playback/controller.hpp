@@ -14,6 +14,7 @@
 
 class MpvPlayer;
 class YoutubeMediaStream;
+class YtDlp;
 struct PlayerState;
 
 struct PlaybackPage {
@@ -34,7 +35,7 @@ struct PreparedTrack {
 
 class PlaybackController {
 public:
-    explicit PlaybackController(MpvPlayer& player);
+    PlaybackController(MpvPlayer& player, std::shared_ptr<YtDlp> dlp);
 
     PlaybackController(const PlaybackController&) = delete;
     PlaybackController& operator=(const PlaybackController&) = delete;

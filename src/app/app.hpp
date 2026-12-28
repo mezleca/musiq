@@ -11,6 +11,7 @@
 #include <SDL3/SDL_video.h>
 #include <arbor/runtime.hpp>
 #include <arbor/surface.hpp>
+#include <memory>
 #include <string_view>
 #include <vector>
 
@@ -25,6 +26,7 @@ class QueueOverlay;
 class SearchPage;
 class SettingsPage;
 class Sidebar;
+class YtDlp;
 struct CatalogActions;
 
 class MusiqApp {
@@ -105,15 +107,16 @@ private:
 
     MusiqSession m_session;
     CatalogBrowser m_catalog;
+    std::shared_ptr<YtDlp> m_dlp;
     MpvPlayer m_player;
-    PlaybackController m_playback{m_player};
+    PlaybackController m_playback{m_player, m_dlp};
 
-    MediaActions m_media_actions{*this};
+    MediaActions m_media_actions{*this, m_dlp};
     PlaylistItems m_playlist_items;
     PlaylistActions m_playlist_actions{*this, m_playlist_items};
 
     NavigationHistory<OverlayBase> m_history;
-    std::vector<OverlayBase*> m_page_order;
+    std::vector<OverlayBase*> m_recent_pages;
     OverlayBase* m_current_page = nullptr;
     MusicSearchFilter m_search_filter = MusicSearchFilter::All;
 

@@ -55,6 +55,7 @@ void TaskQueue::drain() {
         callbacks.swap(m_callbacks);
     }
 
+    // skip the rest of an invalidated batch if a callback clears the queue
     for (auto& entry : callbacks) {
         auto [generation, callback] = std::move(entry);
         if (current(generation)) {

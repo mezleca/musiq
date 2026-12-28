@@ -11,3 +11,10 @@ public:
         std::string label, ui::TextureHandle check, std::shared_ptr<itemActionStatus> status, std::function<void()> run
     );
 };
+
+class menuProgressAction final : public menuAction {
+public:
+    menuProgressAction(
+        std::string label, ui::TextureHandle check, std::shared_ptr<itemActionStatus> status, std::function<void()> run
+    );
+};

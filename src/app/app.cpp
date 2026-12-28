@@ -14,10 +14,10 @@
 #include "app/resources/thumbnails.hpp"
 #include "app/widgets/account/profile.hpp"
 #include "theme.hpp"
-#include "utils/media.hpp"
 #include "database/settings.hpp"
-#include "utils/log.hpp"
+#include "utils/github-release.hpp"
 #include "utils/tasks/queue.hpp"
+#include "youtube/dlp/dlp.hpp"
 
 #include <SDL3/SDL_timer.h>
 #include <arbor/backends/opengl/texture-loader.hpp>
@@ -31,8 +31,29 @@ static constexpr size_t MAX_PAGES = 8;
 static constexpr size_t CPU_BUDGET_MB = 24 * 1024 * 1024;
 static constexpr size_t GPU_BUDGET_MB = 128 * 1024 * 1024;
 
+static const utils::BinaryRequest YtDlpRelease{
+    .release_url = "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12",
+    .items = {
+#ifdef _WIN32
+        {"yt-dlp.exe", "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6", "yt-dlp.exe"},
+#else
+        {"yt-dlp_linux", "57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a", "yt-dlp"},
+#endif
+    },
+};
+
+static const utils::BinaryRequest DenoRelease{
+    .release_url = "https://github.com/denoland/deno/releases/download/v2.9.10",
+    .items = {
+#ifdef _WIN32
+        {"deno-x86_64-pc-windows-msvc.zip", "a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d", "deno.exe"},
+#else
+        {"deno-x86_64-unknown-linux-gnu.zip", "8ce63c0f2940d01c56d01c24669876398f2308ace98791f0648e882e09cb2b63", "deno"},
+#endif
+    },
+};
+
 using namespace ui;
-using namespace utils::media;
 
 static RuntimeConfig make_runtime_config() {
     return {
@@ -53,7 +74,8 @@ static SurfaceConfig make_surface_config(SDL_Window* window, SDL_GLContext conte
 }
 
 MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
-    : m_runtime(make_runtime_config()), m_surface(m_runtime, make_surface_config(window, context)) {
+    : m_dlp(std::make_shared<YtDlp>(YtDlpRelease, DenoRelease)), m_runtime(make_runtime_config()),
+      m_surface(m_runtime, make_surface_config(window, context)) {
     const auto& settings = MusiqSettings::instance();
     m_surface.set_theme(MusiqTheme::build(settings.accent_color()));
     m_surface.set_scale(settings.interface_scale());
@@ -172,13 +194,11 @@ void MusiqApp::build_pages(Container& content) {
 }
 
 void MusiqApp::build_player() {
-    m_playback.on_volume([this](int volume) { m_settings_page->set_volume(volume); });
+    const auto save_volume = [this](int volume) { m_settings_page->set_volume(volume); };
+    m_playback.on_volume(save_volume);
 
     auto& root = m_surface.root();
-    m_player_bar = &root.add<PlayerBar>(
-        m_playback, m_media_actions, [this] { m_queue_overlay->show(); },
-        [this](int volume) { m_settings_page->set_volume(volume); }
-    );
+    m_player_bar = &root.add<PlayerBar>(m_playback, m_media_actions, [this] { m_queue_overlay->show(); }, save_volume);
     m_queue_overlay = &root.add<QueueOverlay>(m_playback, m_media_actions);
 }
 
@@ -205,11 +225,13 @@ void MusiqApp::show_page(PlaylistLoad playlist_load) {
     auto* search = dynamic_cast<SearchPage*>(next);
 
     std::string_view selected = next->id();
+
     if (playlist) {
         selected = playlist->browse_id();
     } else if (search) {
         selected = "search";
     }
+
     m_sidebar->select(selected);
     m_navigation->set_title(next == m_settings_page ? "Settings" : "");
 
@@ -231,17 +253,20 @@ void MusiqApp::show_page(PlaylistLoad playlist_load) {
 
     update_tracks(*m_current_page);
 
+    // keep dynamic pages in eviction order and leave permanent pages out of the cache
     if (next != m_home && next != m_settings_page && next != m_search) {
-        std::erase(m_page_order, next);
-        m_page_order.push_back(next);
+        std::erase(m_recent_pages, next);
+        m_recent_pages.push_back(next);
     }
+
     prune_pages();
 }
 
 void MusiqApp::remove_page(OverlayBase& page) {
     m_history.discard(page);
-    std::erase(m_page_order, &page);
+    std::erase(m_recent_pages, &page);
 
+    // release the cached view while keeping the playlist metadata and pending actions
     if (const auto* playlist = dynamic_cast<const PlaylistPage*>(&page)) {
         m_playlist_items.at(playlist->browse_id()).view = nullptr;
     }
@@ -254,8 +279,8 @@ void MusiqApp::remove_page(OverlayBase& page) {
 }
 
 void MusiqApp::prune_pages() {
-    while (m_page_order.size() > MAX_PAGES) {
-        remove_page(*m_page_order.front());
+    while (m_recent_pages.size() > MAX_PAGES) {
+        remove_page(*m_recent_pages.front());
     }
     m_navigation->set_history_enabled(m_history.can_back(), m_history.can_forward());
 }
@@ -276,7 +301,8 @@ void MusiqApp::set_playlist_pending(const std::string& id, bool pending) {
 }
 
 void MusiqApp::open_search(std::string query) {
-    for (auto* page : m_page_order) {
+    // reopen the cached search to keep its results and scroll position
+    for (auto* page : m_recent_pages) {
         auto* view = dynamic_cast<SearchPage*>(page);
         if (view && view->query() == query) {
             open_page(*view);
@@ -289,7 +315,8 @@ void MusiqApp::open_search(std::string query) {
 
 void MusiqApp::open_channel(const MusicItem& item) {
     MusicBrowseRequest request{item.endpoint.browse_id, item.endpoint.params};
-    for (auto* page : m_page_order) {
+    // match the full browse request because one channel can have different destinations
+    for (auto* page : m_recent_pages) {
         auto* view = dynamic_cast<ChannelPage*>(page);
         if (view && view->request() == request) {
             view->set_avatars(item.thumbnails);
@@ -410,7 +437,8 @@ void MusiqApp::initialize() {
     auto last_activity = SDL_GetTicks();
 
     while (!m_surface.is_done()) {
-        const int timeout_ms = SDL_GetTicks() - last_activity >= 2000 ? 100 : 0;
+        // wait for events after three seconds of inactivity to reduce idle polling
+        const int timeout_ms = SDL_GetTicks() - last_activity >= 3000 ? 100 : 0;
 
         if (backend.process_events(m_surface, timeout_ms)) {
             last_activity = SDL_GetTicks();
@@ -425,22 +453,22 @@ void MusiqApp::initialize() {
         update_session();
 
         m_surface.begin_frame();
-        {
-            update_shortcuts();
-            update_catalog();
-            m_playlist_actions.update();
-            update_playback();
 
-            // update cover gradient based on scroll
-            m_navigation->update_scroll(m_current_page->scroll(), m_current_page->navigation_scroll_style());
+        // apply input and refresh the visible views
+        update_shortcuts();
+        update_catalog();
+        m_playlist_actions.update();
+        update_playback();
 
-            // draw ui
-            m_surface.update(ImGui::GetIO().DeltaTime);
-            m_surface.draw();
+        // update cover gradient based on scroll
+        m_navigation->update_scroll(m_current_page->scroll(), m_current_page->navigation_scroll_style());
 
-            // cleanup unused thumbnails
-            thumbnails.collect();
-        }
+        // update widgets state and layout
+        m_surface.update(ImGui::GetIO().DeltaTime);
+        m_surface.draw();
+
+        // drop expired thumbnail entries
+        thumbnails.collect();
         m_surface.end_frame();
     }
 

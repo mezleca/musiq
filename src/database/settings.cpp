@@ -1,5 +1,6 @@
 #include "settings.hpp"
 #include "utils/system.hpp"
+#include "utils/path.hpp"
 #include "utils/log.hpp"
 
 #include <sqlite_orm/sqlite_orm.h>
@@ -8,10 +9,10 @@
 
 using namespace sqlite_orm;
 
-static constexpr int SettingsVersion = 1;
+static constexpr int SettingsVersion = 2;
 enum class SettingsStatus {
     Ready,
-    Create,
+    SyncSchema,
     InvalidSchema,
     UnsupportedVersion
 };
@@ -25,6 +26,7 @@ struct SettingsData {
     int accent_color = MusiqSettings::DefaultAccentColor;
     std::string main_font;
     std::string fallback_font;
+    std::string downloads_path;
 };
 
 static auto make_settings_table() {
@@ -35,19 +37,15 @@ static auto make_settings_table() {
         make_column("main_font", &SettingsData::main_font, default_value("")),
         make_column("fallback_font", &SettingsData::fallback_font, default_value("")),
         make_column("interface_scale", &SettingsData::interface_scale, default_value(1.0f)),
-        make_column("accent_color", &SettingsData::accent_color, default_value(MusiqSettings::DefaultAccentColor))
+        make_column("accent_color", &SettingsData::accent_color, default_value(MusiqSettings::DefaultAccentColor)),
+        make_column("downloads_path", &SettingsData::downloads_path, default_value(""))
     );
 }
 
 using SettingsStorage = decltype(make_storage("", make_settings_table()));
 
-static bool migrate_settings(int version) {
-    // migration will happen on newer versions only
-    return version == SettingsVersion;
-}
-
 static SettingsStatus setup_settings(SettingsStorage& storage, int version) {
-    if (version != 0 && !migrate_settings(version)) {
+    if (version < 0 || version > SettingsVersion) {
         return SettingsStatus::UnsupportedVersion;
     }
 
@@ -57,7 +55,12 @@ static SettingsStatus setup_settings(SettingsStorage& storage, int version) {
     }
 
     if (version == 0 && schema == sync_schema_result::new_table_created) {
-        return SettingsStatus::Create;
+        return SettingsStatus::SyncSchema;
+    }
+
+    // add the downloads column without replacing rows from older versions
+    if (version < SettingsVersion && schema == sync_schema_result::new_columns_added) {
+        return SettingsStatus::SyncSchema;
     }
 
     return SettingsStatus::InvalidSchema;
@@ -81,7 +84,7 @@ static void initialize_settings(SettingsStorage& storage) {
                 LOG_WARN("[settings] incompatible schema saved as {}, creating default settings", backup);
             }
             [[fallthrough]]; // tell the compiler we're not breaking on purpose
-        case SettingsStatus::Create:
+        case SettingsStatus::SyncSchema:
             storage.sync_schema();
             break;
         case SettingsStatus::Ready:
@@ -92,8 +95,7 @@ static void initialize_settings(SettingsStorage& storage) {
         storage.replace(SettingsData{});
     }
 
-    // record v1 only after the schema and default settings are ready
-    if (version == 0) {
+    if (version != SettingsVersion) {
         storage.pragma.user_version(SettingsVersion);
     }
 
@@ -178,4 +180,17 @@ void MusiqSettings::set_fonts(const std::string& main, const std::string& fallba
     settings_storage().update_all(
         set(c(&SettingsData::main_font) = main, c(&SettingsData::fallback_font) = fallback), where(c(&SettingsData::id) == 1)
     );
+}
+
+std::filesystem::path MusiqSettings::downloads_path() const {
+    const auto saved = settings_storage().get<SettingsData>(1).downloads_path;
+    if (!saved.empty()) return utils::path::from_utf8(saved);
+
+    return utils::get_downloads_dir();
+}
+
+void MusiqSettings::set_downloads_path(const std::filesystem::path& path) {
+    // persist paths as UTF-8 text so non-ASCII directories survive on every platform
+    const auto value = utils::path::to_utf8(path);
+    settings_storage().update_all(set(c(&SettingsData::downloads_path) = value), where(c(&SettingsData::id) == 1));
 }

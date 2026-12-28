@@ -53,6 +53,7 @@ QueueOverlay::QueueOverlay(PlaybackController& playback, MediaActions& media) : 
             return m_tracks->track_row(index).card;
         }
 
+        // use the extra virtual row for the load-more button
         if (index >= entries.size()) {
             if (!m_more_row) {
                 m_more_row = &m_tracks->add<Container>("load-more", StackDirection::Horizontal);
@@ -105,7 +106,7 @@ void QueueOverlay::refresh(bool entries_changed) {
 
     m_tracks->set_current(current ? current->media.endpoint.video_id : "");
 
-    // retain cards for queue entries that still exist
+    // retain cards by entry ID so moves and duplicate tracks keep their own rows
     if (entries_changed) {
         std::unordered_set<std::uint64_t> ids;
         ids.reserve(entries.size());

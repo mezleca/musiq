@@ -34,7 +34,6 @@ private:
     ThumbnailCache() = default;
 
     std::shared_ptr<ThumbnailRequest> request(const std::string& url);
-
     std::unordered_map<std::string, std::weak_ptr<ThumbnailRequest>> m_requests;
     std::unordered_map<std::string, ThumbnailAccent> m_accents;
 };

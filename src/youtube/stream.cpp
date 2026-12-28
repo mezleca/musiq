@@ -2,7 +2,7 @@
 #include "client.hpp"
 #include "youtube/schema/player.hpp"
 #include "session.hpp"
-#include "youtube/dlp/runner.hpp"
+#include "youtube/dlp/dlp.hpp"
 #include "utils/log.hpp"
 
 #include <utility>
@@ -28,7 +28,8 @@ const MusicFormat* YoutubeMediaStream::select_audio_format(const MusicStreamingD
     return best_audio_format(data.formats);
 }
 
-YoutubeMediaStream::YoutubeMediaStream(YoutubeMusicConfig config) : m_config(std::move(config)) {}
+YoutubeMediaStream::YoutubeMediaStream(YoutubeMusicConfig config, std::shared_ptr<YtDlp> dlp)
+    : m_config(std::move(config)), m_dlp(std::move(dlp)) {}
 
 void YoutubeMediaStream::warm_up() {
     const YoutubeMusicSession session;
@@ -80,9 +81,9 @@ void YoutubeMediaStream::reject_visitor(std::string_view visitor, bool retry_exh
 
 YoutubeResult<AudioSource> YoutubeMediaStream::resolve(const YoutubeMusicSession& session, const std::string& video_id) {
     auto source = resolve_direct(video_id);
-    if (source) return source;
+    if (source || !m_dlp) return source;
 
-    auto fallback = dlp::resolve(session, video_id, source.error().message);
+    auto fallback = m_dlp->resolve(session, video_id, source.error().message);
     if (!fallback) fallback.error().message += "; direct audio: " + source.error().message;
     return fallback;
 }

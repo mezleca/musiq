@@ -19,6 +19,7 @@ using namespace utils::media;
 static constexpr float TrackHeight = 56.0f;
 static constexpr float TrackSpacing = 2.0f;
 static constexpr float PlaylistSpacing = 16.0f;
+static constexpr float DescriptionFontSize = 16.0f;
 
 class playlistControlWidget final : public MusiqIconButtonWidget {
 public:
@@ -82,10 +83,10 @@ public:
         : TrackList(media), m_page(page), m_add(std::move(add)) {}
 
 protected:
-    void add_track_control(MediaCardWidget& card, std::uint64_t key) override {
+    void add_track_control(Container& controls, std::uint64_t key) override {
         if (!m_page.editable()) return;
 
-        auto& button = card.add<MusiqAccentIconButtonWidget>("icons/plus.svg", 30.0f, 18.0f);
+        auto& button = controls.add<MusiqAccentIconButtonWidget>("icons/plus.svg", 30.0f, 18.0f);
         button.set_tooltip("Add to this playlist");
         button.on_event(EventType::Click, [this, key](UiEvent& event) {
             event.stop_propagation();
@@ -119,7 +120,7 @@ public:
         set_spacing(4.0f);
         set_visible(false);
 
-        m_text = &add<MusiqText>("", FontWeight::Regular, 16);
+        m_text = &add<MusiqText>("", FontWeight::Regular, DescriptionFontSize);
         m_text->set_wrap_available();
         m_text->style().overflow(Overflow::Clip);
 
@@ -153,7 +154,7 @@ private:
     void expand(bool expanded) {
         m_expanded = expanded;
         auto height = fit();
-        if (!expanded) height.maximum = px(16 + 1); // font size + 1
+        if (!expanded) height.maximum = px(DescriptionFontSize + 1.0f);
 
         m_text->set_size({grow(), height});
         m_text->set_overflow(expanded ? TextOverflow::Clip : TextOverflow::Ellipsis);
@@ -341,6 +342,7 @@ void PlaylistPage::remove_track(std::string_view set_video_id) {
     const auto index = m_browser.remove_track(set_video_id);
     if (!index) return;
 
+    // discard cached rows whose indices shifted after the removal
     m_tracks->retain([index = *index](std::uint64_t row) { return row < index; });
     refresh_track_count();
     update_playback();

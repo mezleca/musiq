@@ -23,7 +23,6 @@ class MpvPlayer {
 public:
     explicit MpvPlayer(bool silent = false);
     void load(AudioSource source);
-    void load_file(const std::string& path);
     void restart();
     void stop();
     void pause(bool paused);

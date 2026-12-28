@@ -62,7 +62,7 @@ void ResultsPage::on_update(float) {
 void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const char* idle_message, ResultSectionOptions options) {
     auto& container = rows.container->content();
 
-    // disable old rows before releasing the page their cards reference
+    // mark old rows for removal before releasing the items borrowed by their callbacks
     if (rows.page != state.page) {
         container.clear();
         rows.page = state.page;

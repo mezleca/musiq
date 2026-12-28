@@ -99,7 +99,18 @@ ContextMenuItems MediaActions::track_menu(const MusicItem& item, MediaMenuContex
     }
 
     const auto check = m_app.textures().acquire("icons/check.svg", utils::path::from_resources("icons/check.svg"));
-    items.push_back(copy_url_action(item.endpoint.video_id, check));
+    const auto& video_id = item.endpoint.video_id;
+    items.push_back(copy_url_action(video_id, check));
+
+    auto download = m_downloads.find_feedback(video_id);
+    if (!download) {
+        download = std::make_shared<itemActionStatus>();
+    }
+
+    items.push_back(menuProgressAction("Download", check, download, [this, video_id, download] {
+        m_downloads.enqueue(video_id, download);
+    }));
+
     if (m_app.youtube_session().user()) {
         m_app.playlist_actions().append_track_actions(items, track, context, check);
     }

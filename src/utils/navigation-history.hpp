@@ -28,6 +28,7 @@ public:
             return;
         }
 
+        // count surviving visits up to the cursor before erasing every visit to the discarded page
         const auto end = m_pages.begin() + static_cast<std::ptrdiff_t>(m_position + 1);
         const auto kept = std::count_if(m_pages.begin(), end, [&page](const auto* entry) { return entry != &page; });
 

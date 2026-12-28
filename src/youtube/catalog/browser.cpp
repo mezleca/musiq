@@ -140,7 +140,6 @@ void CatalogBrowser::queue_search(CatalogSearch& search, std::optional<MusicCont
 
     LOG_INFO("[catalog] loading search");
 
-    const auto request = search.request;
     auto& tasks = TaskQueue::instance();
     if (continuation) {
         tasks.enqueue(
@@ -149,18 +148,18 @@ void CatalogBrowser::queue_search(CatalogSearch& search, std::optional<MusicCont
                 const YoutubeMusicClient client(session, config);
                 return YoutubeMusicCatalog(client).more(continuation);
             },
-            [this, request](auto result) { accept_search(request, true, youtube_result(std::move(result))); }
+            [this, request = search.request](auto result) { accept_search(request, true, youtube_result(std::move(result))); }
         );
         return;
     }
 
     tasks.enqueue(
         m_pages,
-        [session = m_session, config = m_config, request] {
+        [session = m_session, config = m_config, request = search.request] {
             const YoutubeMusicClient client(session, config);
             return YoutubeMusicCatalog(client).search(request);
         },
-        [this, request](auto result) { accept_search(request, false, youtube_result(std::move(result))); }
+        [this, request = search.request](auto result) { accept_search(request, false, youtube_result(std::move(result))); }
     );
 }
 
@@ -362,7 +361,7 @@ void CatalogBrowser::accept_home(bool append, YoutubeResult<MusicPage> result) {
     m_changes.home = true;
 }
 
-void CatalogBrowser::accept_search(MusicSearchRequest request, bool append, YoutubeResult<MusicPage> result) {
+void CatalogBrowser::accept_search(const MusicSearchRequest& request, bool append, YoutubeResult<MusicPage> result) {
     auto* search = find_search(request);
     if (!search) {
         return;
