@@ -33,7 +33,7 @@ TEST_CASE("discarding a page removes it from back and forward history", "[naviga
 
 TEST_CASE("thread pool drains work and preserves task errors", "[thread-pool]") {
     std::vector<std::future<int>> pending;
-    auto& pool = ThreadPool::instance();
+    ThreadPool pool;
     for (int index = 0; index < 16; ++index) {
         pending.push_back(
             pool.enqueue([index] { return index; }, index % 2 ? TaskPriority::Foreground : TaskPriority::Background)
@@ -49,7 +49,7 @@ TEST_CASE("thread pool drains work and preserves task errors", "[thread-pool]") 
 }
 
 TEST_CASE("network requests and artwork have independent concurrency", "[thread-pool][io]") {
-    auto& pool = ThreadPool::instance();
+    ThreadPool pool;
     std::promise<void> release;
     const auto gate = release.get_future().share();
     std::promise<void> artwork_started;

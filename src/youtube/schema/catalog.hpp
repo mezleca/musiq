@@ -16,7 +16,6 @@ struct MusicShelf {
     std::vector<MusicItem> items;
     std::optional<MusicContinuation> continuation;
     bool carousel = false;
-    // the section links can share an ID and differ only in params
     std::optional<MusicBrowseRequest> browse;
 };
 

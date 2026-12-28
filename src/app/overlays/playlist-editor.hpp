@@ -11,7 +11,6 @@
 class MusiqButtonWidget;
 class MusiqText;
 class CoverPickerWidget;
-class ThumbnailCache;
 namespace ui {
     class DropdownWidget;
     class TextInputWidget;
@@ -36,7 +35,7 @@ public:
     using Save = std::function<void(PlaylistDraft)>;
     using Delete = std::function<void(std::string)>;
 
-    PlaylistEditorOverlay(ThumbnailCache& thumbnails, Save save, Delete delete_playlist);
+    PlaylistEditorOverlay(Save save, Delete delete_playlist);
 
     void show_create();
     void show_edit(const MusicPlaylist& playlist);
@@ -58,6 +57,7 @@ private:
 
     Save m_save;
     Delete m_delete_playlist;
+
     ui::Container* m_fields;
     CoverPickerWidget* m_cover;
     ui::TextInputWidget* m_title;
@@ -68,13 +68,15 @@ private:
     MusiqButtonWidget* m_delete_button;
     MusiqButtonWidget* m_delete_cancel;
     MusiqButtonWidget* m_delete_confirm;
+
     PlaylistEditorMode m_mode = PlaylistEditorMode::Save;
     std::string m_id;
-    std::string m_privacy_value;
+    std::filesystem::path m_cover_path;
+
     std::string m_original_title;
     std::string m_original_description;
     MusicPlaylistPrivacy m_original_privacy = MusicPlaylistPrivacy::Private;
-    std::filesystem::path m_cover_path;
+
     bool m_busy = false;
     bool m_can_delete = false;
     bool m_confirming_delete = false;

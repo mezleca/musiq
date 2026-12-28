@@ -105,21 +105,23 @@ private:
     void queue_recommendations(const MusicContinuation& continuation);
     void publish_change(PlaylistChange change);
 
-    TaskQueue& m_tasks = TaskQueue::instance();
     YoutubeMusicConfig m_config;
     YoutubeMusicSession m_session;
-    MusicPlaylist m_playlist;
-    std::vector<MusicItem> m_recommendations;
-    std::optional<MusicContinuation> m_recommendations_reload;
-    std::string m_recommendations_error;
-    std::string m_error;
-    TaskScope m_scope;
-    TaskScope m_recommendations_scope;
-    PlaylistState m_state = PlaylistState::Idle;
     std::function<void(PlaylistChange)> m_notify;
+
+    MusicPlaylist m_playlist;
+    std::string m_error;
+    PlaylistState m_state = PlaylistState::Idle;
     Debounce m_retry{std::chrono::seconds(1)};
     unsigned m_attempts_left = 0;
     bool m_wait_for_cover = false;
-    bool m_recommendations_loading = false;
     bool m_has_page = false;
+
+    std::vector<MusicItem> m_recommendations;
+    std::optional<MusicContinuation> m_recommendations_reload;
+    std::string m_recommendations_error;
+    bool m_recommendations_loading = false;
+
+    TaskScope m_scope;
+    TaskScope m_recommendations_scope;
 };

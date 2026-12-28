@@ -8,6 +8,7 @@
 #include "app/widgets/menu/feedback.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <set>
 #include <utility>
 #include <SDL3/SDL_clipboard.h>
@@ -44,21 +45,21 @@ bool MediaActions::open_media_menu(const MusicItem& item, MediaMenuContext conte
     return m_app.open_context_menu(std::move(items), position, context.active_track);
 }
 
-static void
-append_queue_actions(ContextMenuItems& items, PlaybackController& playback, const MusicItem& item, std::uint64_t entry_id) {
+static void append_queue_actions(
+    ContextMenuItems& items, PlaybackController& playback, const std::shared_ptr<const MusicItem>& track, std::uint64_t entry_id
+) {
     if (entry_id != 0) {
         items.push_back(menuAction("Remove from queue", [&playback, entry_id] { playback.remove(entry_id); }));
         return;
     }
 
     auto& queue = playback.queue();
-    if (std::ranges::any_of(queue.entries(), [&item](const QueueEntry& entry) {
-            return entry.media.endpoint.video_id == item.endpoint.video_id;
+    if (std::ranges::any_of(queue.entries(), [&track](const QueueEntry& entry) {
+            return entry.media.endpoint.video_id == track->endpoint.video_id;
         })) {
         return;
     }
 
-    const auto track = std::make_shared<MusicItem>(item);
     items.push_back(menuAction("Play next", [&queue, track] { queue.play_next(*track); }));
     items.push_back(menuAction("Add to queue", [&queue, track] { queue.append(*track); }));
 }
@@ -79,8 +80,9 @@ ContextMenuItems MediaActions::track_menu(const MusicItem& item, MediaMenuContex
     ContextMenuItems items;
     if (!is_playable(item)) return items;
 
+    const auto track = std::make_shared<const MusicItem>(item);
     auto& playback = m_app.playback();
-    append_queue_actions(items, playback, item, context.queue_entry_id);
+    append_queue_actions(items, playback, track, context.queue_entry_id);
 
     if (const auto* release = media_album(item)) {
         MusicItem album;
@@ -91,15 +93,15 @@ ContextMenuItems MediaActions::track_menu(const MusicItem& item, MediaMenuContex
 
     const auto* current = context.active_track ? playback.queue().current() : nullptr;
     if (current && !current->playlist_source.empty()) {
-        items.push_back(menuAction("Show on playlist", [this, source = current->playlist_source, track = item] {
-            m_app.show_on_playlist(source, track);
+        items.push_back(menuAction("Show on playlist", [this, source = current->playlist_source, track] {
+            m_app.show_on_playlist(source, *track);
         }));
     }
 
     const auto check = m_app.textures().acquire("icons/check.svg", utils::path::from_resources("icons/check.svg"));
     items.push_back(copy_url_action(item.endpoint.video_id, check));
     if (m_app.youtube_session().user()) {
-        m_app.playlist_actions().append_track_actions(items, item, context, check);
+        m_app.playlist_actions().append_track_actions(items, track, context, check);
     }
 
     return items;
@@ -132,7 +134,7 @@ void MediaActions::toggle_track_like(std::string_view video_id, bool liked) {
 
     const bool next_liked = !rating.confirmed.value_or(liked);
     rating.pending = next_liked;
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         m_track_like_tasks,
         [session, id, next_liked, stop = m_track_like_tasks.token()] {
             return YoutubeMusicClient(session).set_track_liked(id, next_liked, stop);
@@ -166,7 +168,7 @@ void MediaActions::reload_track_likes() {
         return;
     }
 
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         m_track_like_tasks,
         [session, stop = m_track_like_tasks.token()] -> YoutubeResult<std::vector<std::string>> {
             const YoutubeMusicClient client(session);

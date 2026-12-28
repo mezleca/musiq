@@ -1,4 +1,5 @@
 #include "queue.hpp"
+#include "app/actions/media.hpp"
 #include "app/widgets/button.hpp"
 #include "app/widgets/menu/context.hpp"
 #include "app/widgets/media/card.hpp"
@@ -26,10 +27,7 @@ protected:
     }
 };
 
-QueueOverlay::QueueOverlay(
-    PlaybackController& playback, ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu
-)
-    : ModalOverlay("queue"), m_playback(playback), m_menu(menu) {
+QueueOverlay::QueueOverlay(PlaybackController& playback, MediaActions& media) : ModalOverlay("queue"), m_playback(playback) {
     set_type_name("QueueOverlay");
     auto& panel = content();
     panel.set_size({{px(0), px(680)}, percent(75)});
@@ -45,11 +43,11 @@ QueueOverlay::QueueOverlay(
 
     m_status = &panel.add<MusiqText>("");
 
-    m_tracks = &panel.add<TrackList>(links, thumbnails);
+    m_tracks = &panel.add<TrackList>(media);
     m_tracks->set_size({grow(), grow()});
     m_tracks->set_spacing(6.0f);
     m_tracks->set_overscan(2);
-    m_tracks->set_items(1, [this](std::size_t index) -> Node& {
+    m_tracks->set_items(1, [this, &media](std::size_t index) -> Node& {
         const auto& entries = m_playback.queue().entries();
         if (entries.empty() && m_playback.loading() && m_playback.error().empty()) {
             return m_tracks->track_row(index).card;
@@ -75,10 +73,10 @@ QueueOverlay::QueueOverlay(
 
         card.on_click([this, id = entry.id] { m_playback.queue().select(id); });
 
-        attach_context_menu(card, [this, id = entry.id](ImVec2 position) {
+        attach_context_menu(card, [this, &media, id = entry.id](ImVec2 position) {
             const auto& entries = m_playback.queue().entries();
             const auto found = std::ranges::find(entries, id, &QueueEntry::id);
-            return found != entries.end() && m_menu.open_media_menu(found->media, {.queue_entry_id = id}, position);
+            return found != entries.end() && media.open_media_menu(found->media, {.queue_entry_id = id}, position);
         });
 
         auto& remove = card.add<MusiqIconButtonWidget>("icons/close.svg");

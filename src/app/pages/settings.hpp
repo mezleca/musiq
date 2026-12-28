@@ -30,15 +30,17 @@ private:
     bool save_accent_color(int color);
     void save_repeat_mode();
 
+    std::function<void(int)> m_volume_changed;
+    std::function<void()> m_fonts_changed;
+    PlaybackQueue& m_queue;
+
+    double m_volume = 80;
+    double m_interface_scale = 1.0;
+    std::string m_main_font;
+    std::string m_fallback_font;
+
     MusiqText* m_status;
     MusiqText* m_volume_text;
     SettingsDropdown* m_repeat_mode;
     ui::Container* m_account;
-    double m_volume = 80;
-    double m_interface_scale = 1.0;
-    std::function<void(int)> m_volume_changed;
-    std::function<void()> m_fonts_changed;
-    std::string m_main_font;
-    std::string m_fallback_font;
-    PlaybackQueue& m_queue;
 };

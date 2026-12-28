@@ -89,7 +89,7 @@ bool PlaylistBrowser::load(const YoutubeMusicSession& session, const MusicItem& 
 }
 
 void PlaylistBrowser::queue_load(const MusicItem& item, std::size_t previous_track_count) {
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_scope,
         [session = m_session, config = m_config, item, previous_track_count] {
             // refresh the loaded range before replacing the page
@@ -157,7 +157,7 @@ bool PlaylistBrowser::load_more() {
     m_error.clear();
     m_scope.clear();
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_scope,
         [session = m_session, config = m_config, continuation = *m_playlist.continuation]() -> YoutubeResult<MusicPlaylist> {
             const YoutubeMusicClient client(session, config);
@@ -257,7 +257,7 @@ bool PlaylistBrowser::refresh_recommendations() {
 void PlaylistBrowser::queue_recommendations(const MusicContinuation& continuation) {
     m_recommendations_error.clear();
     m_recommendations_loading = true;
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_recommendations_scope,
         [session = m_session, config = m_config, id = m_playlist.id, continuation] {
             const YoutubeMusicClient client(session, config);

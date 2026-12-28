@@ -6,14 +6,11 @@
 #include <optional>
 #include <span>
 
-class ThumbnailCache;
 struct ThumbnailRequest;
 
 class MediaCoverWidget : public ui::ImageWidget {
 public:
-    MediaCoverWidget(
-        ThumbnailCache& thumbnails, float size, std::span<const MusicThumbnail> sources = {}, bool preserve_aspect = false
-    );
+    explicit MediaCoverWidget(float size, std::span<const MusicThumbnail> sources = {}, bool preserve_aspect = false);
     void set_thumbnails(std::span<const MusicThumbnail> thumbnails);
     std::optional<ui::Color> accent() const;
     bool awaiting_artwork() const {
@@ -28,7 +25,6 @@ protected:
     void set_texture(ui::TextureHandle texture);
 
 private:
-    ThumbnailCache& m_thumbnails;
     std::string m_url;
     std::optional<ui::Color> m_accent;
     ui::Color m_placeholder;
@@ -42,7 +38,7 @@ private:
 
 class avatarWidget final : public MediaCoverWidget {
 public:
-    avatarWidget(ThumbnailCache& thumbnails, float size, std::span<const MusicThumbnail> sources = {});
+    explicit avatarWidget(float size, std::span<const MusicThumbnail> sources = {});
 
 private:
     void apply_theme_defaults(const ui::Theme& theme) override;

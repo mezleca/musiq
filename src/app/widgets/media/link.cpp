@@ -1,6 +1,6 @@
 #include "link.hpp"
 #include "app/widgets/text.hpp"
-#include "link-handler.hpp"
+#include "app/actions/media.hpp"
 #include "utils/media.hpp"
 #include "youtube/schema/common.hpp"
 
@@ -12,8 +12,8 @@ using namespace utils::media;
 
 class mediaLinkWidget final : public musiqLinkText {
 public:
-    mediaLinkWidget(MediaLinkHandler& links, const MusicTextRun& link, FontWeight weight = FontWeight::Regular, bool muted = true)
-        : musiqLinkText(link.text, weight), m_links(links), m_endpoint(link.endpoint), m_muted(muted) {
+    mediaLinkWidget(MediaActions& media, const MusicTextRun& link, FontWeight weight = FontWeight::Regular, bool muted = true)
+        : musiqLinkText(link.text, weight), m_media(media), m_endpoint(link.endpoint), m_muted(muted) {
         set_overflow(TextOverflow::Ellipsis);
     }
 
@@ -39,7 +39,7 @@ protected:
 
         // stop the click before it reaches the track card and starts playback
         event.stop_propagation();
-        m_links.open(item);
+        m_media.open(item);
     }
 
 private:
@@ -49,12 +49,12 @@ private:
         style().color(muted ? theme.text_secondary_color : theme.text_color);
     }
 
-    MediaLinkHandler& m_links;
+    MediaActions& m_media;
     MusicEndpoint m_endpoint;
     bool m_muted;
 };
 
-mediaBylineWidget::mediaBylineWidget(MediaLinkHandler& links) : Container("artist", StackDirection::Horizontal), m_links(links) {
+mediaBylineWidget::mediaBylineWidget(MediaActions& media) : Container("artist", StackDirection::Horizontal), m_media(media) {
     set_size({grow(), fit()});
     style().overflow(Overflow::Clip);
 }
@@ -80,13 +80,13 @@ void mediaBylineWidget::set_item(const MusicItem& item, SubtitleFlags flags) {
     if (has_flag(flags, SubtitleFlags::Artist)) {
         bool has_link = false;
         for (const auto& artist : item.subtitle) {
-            if (!is_channel(artist.endpoint) || !m_links.supports(artist.endpoint) || artist.text.empty()) continue;
+            if (!is_channel(artist.endpoint) || !m_media.supports(artist.endpoint) || artist.text.empty()) continue;
             if (has_link) {
                 add<MusiqText>(", ");
             } else {
                 add_separator();
             }
-            add<mediaLinkWidget>(m_links, artist);
+            add<mediaLinkWidget>(m_media, artist);
             has_link = true;
         }
         if (has_link) {
@@ -102,8 +102,8 @@ void mediaBylineWidget::set_item(const MusicItem& item, SubtitleFlags flags) {
                 artist.set_overflow(TextOverflow::Ellipsis);
                 has_content = true;
             } else if (!has_content) {
-                if (const auto* album = media_album(item); album && m_links.supports(album->endpoint)) {
-                    add<mediaLinkWidget>(m_links, *album).set_size({grow(), fit()});
+                if (const auto* album = media_album(item); album && m_media.supports(album->endpoint)) {
+                    add<mediaLinkWidget>(m_media, *album).set_size({grow(), fit()});
                     has_content = true;
                 }
             }
@@ -126,8 +126,8 @@ void mediaBylineWidget::set_author(const MusicTextRun& author) {
         return;
     }
 
-    if (m_links.supports(author.endpoint)) {
-        add<mediaLinkWidget>(m_links, author, FontWeight::Semibold, false).set_size({grow(), fit()});
+    if (m_media.supports(author.endpoint)) {
+        add<mediaLinkWidget>(m_media, author, FontWeight::Semibold, false).set_size({grow(), fit()});
     } else {
         auto& text = add<MusiqText>(author.text, FontWeight::Semibold);
         text.set_size({grow(), fit()});

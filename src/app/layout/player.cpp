@@ -1,4 +1,5 @@
 #include "player.hpp"
+#include "app/actions/media.hpp"
 #include "app/widgets/text.hpp"
 #include "app/widgets/media/cover.hpp"
 #include "app/widgets/media/link.hpp"
@@ -48,11 +49,8 @@ void QueueButtonWidget::draw_after() {
     surface().input_router().register_blocker(*this, layout().visual_rect());
 }
 
-PlayerBar::PlayerBar(
-    ThumbnailCache& thumbnails, MpvPlayer& player, PlaybackController& playback, std::function<void(int)> volume_changed,
-    MediaLinkHandler& links, MediaMenuHandler& menu
-)
-    : Container("player-bar", StackDirection::Horizontal), m_player(player), m_playback(playback) {
+PlayerBar::PlayerBar(PlaybackController& playback, MediaActions& media, std::function<void(int)> volume_changed)
+    : Container("player-bar", StackDirection::Horizontal), m_playback(playback) {
     set_type_name("PlayerBar");
     set_size({grow(), px(104)});
     set_content_alignment(Anchor::CenterLeft);
@@ -67,20 +65,20 @@ PlayerBar::PlayerBar(
     m_selection->set_spacing(10.0f);
     m_selection->set_visible(false);
 
-    attach_context_menu(*m_selection, [this, &menu](ImVec2) {
+    attach_context_menu(*m_selection, [this, &media](ImVec2) {
         const auto* current = m_playback.queue().current();
         const ImVec2 position{m_selection->layout().visual_rect().min.x, layout().visual_rect().min.y};
-        return current && menu.open_media_menu(current->media, {.queue_entry_id = current->id, .active_track = true}, position);
+        return current && media.open_media_menu(current->media, {.queue_entry_id = current->id, .active_track = true}, position);
     });
 
-    m_cover = &m_selection->add<MediaCoverWidget>(thumbnails, 64.0f);
+    m_cover = &m_selection->add<MediaCoverWidget>(64.0f);
 
     auto& details = m_selection->add<Container>("metadata", StackDirection::Vertical);
     details.set_size({grow(), fit()});
     details.set_spacing(4.0f);
 
     m_title = &details.add<MusiqText>("", FontWeight::Bold);
-    m_byline = &details.add<mediaBylineWidget>(links);
+    m_byline = &details.add<mediaBylineWidget>(media);
     m_status = &details.add<MusiqText>("");
     m_status->set_visible(false);
 
@@ -134,7 +132,7 @@ PlayerBar::PlayerBar(
 
     auto& seek = progress.add<MusiqSliderWidget>(m_progress);
     seek.set_commit_on_release(true);
-    seek.on_change([this] { m_playback.seek(m_progress * m_player.state().duration / 100.0); });
+    seek.on_change([this] { m_playback.seek(m_progress * m_playback.player_state().duration / 100.0); });
     seek.set_enabled(false);
     m_seek = &seek;
     m_duration = &progress.add<MusiqText>("0:00");
@@ -145,7 +143,7 @@ PlayerBar::PlayerBar(
     right.add<MusiqIconButtonWidget>("icons/volume.svg").set_input_enabled(false);
 
     m_volume = MusiqSettings::instance().volume();
-    m_player.set_volume(static_cast<int>(m_volume));
+    m_playback.set_volume(static_cast<int>(m_volume));
     auto& volume = right.add<MusiqSliderWidget>(m_volume);
     volume.set_size({px(100), px(20)});
     volume.on_change([this, volume_changed = std::move(volume_changed)] {
@@ -182,7 +180,7 @@ void PlayerBar::refresh() {
                                              : "Repeat this track once"
     );
 
-    const auto& state = m_player.state();
+    const auto& state = m_playback.player_state();
     const bool loading = m_playback.resolving() || state.buffering;
     const bool playing = state.loaded && !state.paused;
 

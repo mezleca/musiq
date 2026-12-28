@@ -1,6 +1,6 @@
 #include "sidebar.hpp"
 #include "app/widgets/button.hpp"
-#include "app/widgets/media/link-handler.hpp"
+#include "app/actions/media.hpp"
 #include "sidebar-item.hpp"
 #include "app/widgets/feedback/spinner.hpp"
 #include "app/widgets/text.hpp"
@@ -13,10 +13,10 @@
 using namespace ui;
 
 Sidebar::Sidebar(
-    ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu, std::function<void(std::string_view)> navigate,
-    std::function<void()> create_playlist, OpenMenu open_playlist_menu
+    MediaActions& media, std::function<void(std::string_view)> navigate, std::function<void()> create_playlist,
+    OpenMenu open_playlist_menu
 )
-    : ResizableContainer("sidebar"), m_thumbnails(thumbnails), m_navigate(std::move(navigate)), m_links(links), m_menu(menu) {
+    : ResizableContainer("sidebar"), m_media(media), m_navigate(std::move(navigate)) {
     set_type_name("Sidebar");
     set_resize(ResizeAxes::X);
     set_size({{px(280), percent(10), percent(50)}, grow()});
@@ -144,14 +144,14 @@ void Sidebar::set_playlists(const std::vector<MusicItem>& playlists, const std::
             continue;
         }
 
-        auto& option = m_playlists->add<OptionsWidget>(item, m_thumbnails, m_links);
+        auto& option = m_playlists->add<OptionsWidget>(item, m_media);
         ordered.push_back(&option);
-        option.on_event(EventType::Click, [this, &option](UiEvent&) { m_links.open(option.playlist()); });
+        option.on_event(EventType::Click, [this, &option](UiEvent&) { m_media.open(option.playlist()); });
 
         attach_context_menu(
             option,
             [this, &option](ImVec2 position) {
-                return m_menu.open_media_menu(option.playlist(), {.library_entry = true}, position);
+                return m_media.open_media_menu(option.playlist(), {.library_entry = true}, position);
             },
             &option, Anchor::CenterRight
         );

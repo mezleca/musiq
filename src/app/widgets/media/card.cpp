@@ -42,21 +42,17 @@ MediaCardWidget::MediaCardWidget(std::size_t number) : MediaCardWidget(number, t
     show_skeleton(*m_details, true);
 }
 
-MediaCardWidget::MediaCardWidget(
-    const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, std::size_t number, SubtitleFlags subtitle_flags
-)
+MediaCardWidget::MediaCardWidget(const MusicItem& item, MediaActions& media, std::size_t number, SubtitleFlags subtitle_flags)
     : MediaCardWidget(number, false) {
-    set_item(item, thumbnails, links, subtitle_flags);
+    set_item(item, media, subtitle_flags);
 }
 
-void MediaCardWidget::set_item(
-    const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, SubtitleFlags subtitle_flags
-) {
+void MediaCardWidget::set_item(const MusicItem& item, MediaActions& media, SubtitleFlags subtitle_flags) {
     if (!m_cover) {
         auto& cover_parent = m_artwork ? *m_artwork : *this;
-        m_cover = &cover_parent.add<MediaCoverWidget>(thumbnails, cover_size());
+        m_cover = &cover_parent.add<MediaCoverWidget>(cover_size());
         if (!m_details) build_details();
-        m_byline = &m_details->add<mediaBylineWidget>(links);
+        m_byline = &m_details->add<mediaBylineWidget>(media);
         if (m_cover_placeholder) m_cover_placeholder->set_visible(false);
         show_skeleton(*m_details, false);
         set_enabled(true);

@@ -73,14 +73,24 @@ PlaybackController::PlaybackController(MpvPlayer& player)
     m_media_session.on_next([this] { m_queue.advance(); });
     m_media_session.on_previous([this] { m_queue.previous(); });
     m_media_session.on_seek([this](double seconds) { seek(seconds); });
+
     m_media_session.on_shuffle([this](bool enabled) {
         m_queue.set_random(enabled);
         m_media_session.set_shuffle(m_queue.random());
     });
+
     m_media_session.on_loop([this](const std::string& status) {
         m_queue.set_loop(status == "Track" ? LoopMode::Track : status == "Playlist" ? LoopMode::Playlist : LoopMode::None);
         m_media_session.set_loop(status);
     });
+}
+
+void PlaybackController::set_volume(int volume) {
+    m_player.set_volume(volume);
+}
+
+const PlayerState& PlaybackController::player_state() const {
+    return m_player.state();
 }
 
 void PlaybackController::on_volume(std::function<void(int)> callback) {
@@ -111,7 +121,9 @@ void PlaybackController::set_session(const YoutubeMusicSession& session) {
 }
 
 void PlaybackController::warm_up() {
-    m_tasks.enqueue([stream = m_media_stream] { stream->warm_up(); }, [](TaskOutcome<void>) {}, TaskPriority::Background);
+    TaskQueue::instance().enqueue(
+        [stream = m_media_stream] { stream->warm_up(); }, [](TaskOutcome<void>) {}, TaskPriority::Background
+    );
 }
 
 void PlaybackController::remove(std::uint64_t id) {
@@ -124,7 +136,7 @@ void PlaybackController::radio(std::string video_id) {
     m_page_tasks.clear();
     m_page_loading = true;
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_page_tasks,
         [session = m_session, video_id = std::move(video_id)]() -> YoutubeResult<PlaybackPage> {
             const YoutubeMusicClient client(session);
@@ -149,10 +161,14 @@ void PlaybackController::play(MusicItem item) {
     const auto* current = m_queue.current();
     if (current && !item.endpoint.video_id.empty() && current->media.endpoint.video_id == item.endpoint.video_id) return;
 
+    auto video_id = item.endpoint.video_id;
     reset_source();
-    m_queue.replace({item});
 
-    radio(item.endpoint.video_id);
+    std::vector<MusicItem> tracks;
+    tracks.push_back(std::move(item));
+    m_queue.replace(std::move(tracks));
+
+    radio(std::move(video_id));
 }
 
 void PlaybackController::play_playlist(MusicItem item, std::size_t start) {
@@ -164,7 +180,7 @@ void PlaybackController::play_playlist(MusicItem item, std::size_t start) {
 
     const auto source = item.endpoint.browse_id;
     const bool load_remaining = !is_album(item.endpoint);
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_page_tasks,
         [session = m_session, item = std::move(item)] {
             const YoutubeMusicClient client(session);
@@ -237,7 +253,7 @@ void PlaybackController::load_more() {
     m_page_tasks.clear();
     m_page_loading = true;
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_page_tasks, [session = m_session, continuation = *m_continuation] { return read_more(session, continuation); },
         [this](auto result) { append_page(youtube_result(std::move(result))); }
     );
@@ -336,14 +352,19 @@ void PlaybackController::resolve_current() {
     m_stream_tasks.clear();
     m_resolving = true;
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_stream_tasks,
         [stream = m_media_stream, session = m_session, video = track.media.endpoint.video_id,
          stop = m_stream_tasks.token()]() -> YoutubeResult<AudioSource> {
             for (unsigned attempt = 0;; ++attempt) {
-                if (stop.stop_requested()) return youtube_error(YoutubeErrorKind::Transport, "audio resolution cancelled");
+                if (stop.stop_requested()) {
+                    return youtube_error(YoutubeErrorKind::Transport, "audio resolution cancelled");
+                }
+
                 auto source = stream->resolve(session, video);
-                if (source || attempt == 3 || stop.stop_requested()) return source;
+                if (source || attempt == 3 || stop.stop_requested()) {
+                    return source;
+                }
 
                 // only transient request failures can succeed on another attempt
                 if (source.error().kind != YoutubeErrorKind::Transport && source.error().kind != YoutubeErrorKind::Http) {
@@ -419,14 +440,19 @@ void PlaybackController::prepare_next() {
     const auto loop = m_queue.loop();
     const bool repeats = loop == LoopMode::Once || loop == LoopMode::Track;
     const auto id = next && next->id != m_track_id && !repeats ? next->id : 0;
-    if (id == m_prepared.id) return;
+    if (id == m_prepared.id) {
+        return;
+    }
 
     clear_prepared();
-    if (!id) return;
+
+    if (!id) {
+        return;
+    }
 
     // resolve and buffer the next track without opening it in mpv
     m_prepared.id = id;
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_next_tasks,
         [stream = m_media_stream, session = m_session, video = next->media.endpoint.video_id, stop = m_next_tasks.token()] {
             auto source = stream->resolve(session, video);
@@ -453,6 +479,7 @@ void PlaybackController::prepare_next() {
 
 void PlaybackController::load_stream(YoutubeResult<AudioSource> source) {
     m_resolving = false;
+
     // the queue may change before the next player update invalidates the old resolver
     const auto* current = m_queue.current();
     if (!current || current->id != m_track_id) {

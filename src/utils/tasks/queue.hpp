@@ -6,7 +6,6 @@
 #include <expected>
 #include <functional>
 #include <cstdint>
-#include <memory>
 #include <mutex>
 #include <stop_token>
 #include <type_traits>
@@ -30,22 +29,6 @@ private:
     std::stop_source m_stop;
 };
 
-class TaskQueueState {
-public:
-    std::uint64_t generation() const;
-    bool current(std::uint64_t generation) const;
-    void post(std::uint64_t generation, std::move_only_function<void()> callback);
-    void drain();
-    void clear();
-    void close();
-
-private:
-    mutable std::mutex m_mutex;
-    std::vector<std::pair<std::uint64_t, std::move_only_function<void()>>> m_callbacks;
-    std::uint64_t m_generation = 0;
-    bool m_open = true;
-};
-
 class TaskQueue {
 public:
     static TaskQueue& instance();
@@ -65,11 +48,11 @@ public:
     enqueue(Work&& work, Completion&& completion, TaskPriority priority = TaskPriority::Foreground, std::stop_token stop = {}) {
         using Result = std::invoke_result_t<Work>;
 
-        const auto generation = m_state->generation();
+        const auto submitted_generation = generation();
         m_workers.post(
-            [state = m_state, generation, stop = std::move(stop), work = std::forward<Work>(work),
+            [this, submitted_generation, stop = std::move(stop), work = std::forward<Work>(work),
              completion = std::forward<Completion>(completion)]() mutable {
-                if (stop.stop_requested() || !state->current(generation)) {
+                if (stop.stop_requested() || !current(submitted_generation)) {
                     return;
                 }
 
@@ -86,8 +69,8 @@ public:
                     }
                 }();
 
-                state->post(
-                    generation,
+                post(
+                    submitted_generation,
                     [stop = std::move(stop), completion = std::move(completion), outcome = std::move(outcome)]() mutable {
                         // the owner may have been destroyed while the worker was running
                         if (!stop.stop_requested()) {
@@ -106,8 +89,15 @@ public:
     void clear();
 
 private:
-    TaskQueue();
+    TaskQueue() = default;
 
-    ThreadPool& m_workers;
-    std::shared_ptr<TaskQueueState> m_state;
+    std::uint64_t generation() const;
+    bool current(std::uint64_t generation) const;
+    void post(std::uint64_t generation, std::move_only_function<void()> callback);
+
+    mutable std::mutex m_mutex;
+    std::vector<std::pair<std::uint64_t, std::move_only_function<void()>>> m_callbacks;
+    std::uint64_t m_generation = 0;
+    bool m_open = true;
+    ThreadPool m_workers;
 };

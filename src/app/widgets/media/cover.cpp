@@ -11,10 +11,8 @@
 using namespace ui;
 using namespace utils::media;
 
-MediaCoverWidget::MediaCoverWidget(
-    ThumbnailCache& thumbnails, float size, std::span<const MusicThumbnail> sources, bool preserve_aspect
-)
-    : m_thumbnails(thumbnails), m_size(size), m_preserve_aspect(preserve_aspect) {
+MediaCoverWidget::MediaCoverWidget(float size, std::span<const MusicThumbnail> sources, bool preserve_aspect)
+    : m_size(size), m_preserve_aspect(preserve_aspect) {
     set_type_name("MediaCoverWidget");
     set_size({px(size), px(size)});
     set_fit(preserve_aspect ? ImageFit::Contain : ImageFit::Cover);
@@ -39,8 +37,8 @@ void MediaCoverWidget::set_thumbnails(std::span<const MusicThumbnail> thumbnails
     }
 }
 
-avatarWidget::avatarWidget(ThumbnailCache& thumbnails, float size, std::span<const MusicThumbnail> sources)
-    : MediaCoverWidget(thumbnails, size, sources), m_radius(size / 2.0f) {}
+avatarWidget::avatarWidget(float size, std::span<const MusicThumbnail> sources)
+    : MediaCoverWidget(size, sources), m_radius(size / 2.0f) {}
 
 void avatarWidget::apply_theme_defaults(const Theme& theme) {
     MediaCoverWidget::apply_theme_defaults(theme);
@@ -80,7 +78,8 @@ void MediaCoverWidget::draw_before() {
     m_seen_in_draw = true;
     if (m_loaded) return;
 
-    auto image = m_thumbnails.resolve(surface().runtime().textures(), m_url, m_download);
+    auto& thumbnails = ThumbnailCache::instance();
+    auto image = thumbnails.resolve(surface().runtime().textures(), m_url, m_download);
     if (m_download) {
         return;
     }
@@ -95,7 +94,7 @@ void MediaCoverWidget::draw_before() {
         }
     }
 
-    m_accent = m_thumbnails.accent(m_url);
+    m_accent = thumbnails.accent(m_url);
     set_texture(std::move(image));
     m_loaded = true;
 }

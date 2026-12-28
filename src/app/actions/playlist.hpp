@@ -7,6 +7,7 @@
 #include "app/widgets/feedback/spinner.hpp"
 
 #include <map>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -40,8 +41,10 @@ public:
 
     bool open_section_menu(ImVec2 position, const std::function<void()>& create_playlist);
     void append_playlist_actions(ui::ContextMenuItems& items, const MusicItem& item, MediaMenuContext context);
-    void
-    append_track_actions(ui::ContextMenuItems& items, const MusicItem& item, MediaMenuContext context, ui::TextureHandle check);
+    void append_track_actions(
+        ui::ContextMenuItems& items, const std::shared_ptr<const MusicItem>& track, MediaMenuContext context,
+        ui::TextureHandle check
+    );
 
 private:
     void create(PlaylistDraft&& draft);
@@ -54,7 +57,8 @@ private:
 
     MusiqApp& m_app;
     PlaylistItems& m_playlists;
-    TaskScope m_writes;
+
     std::string m_to_open;
     bool m_refresh_library = false;
+    TaskScope m_writes;
 };

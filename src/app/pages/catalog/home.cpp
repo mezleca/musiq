@@ -3,8 +3,7 @@
 
 #include <utility>
 
-HomePage::HomePage(std::string id, ThumbnailCache& thumbnails, CatalogActions actions, float inset)
-    : ResultsPage(std::move(id), thumbnails, actions, inset) {
+HomePage::HomePage(std::string id, CatalogActions actions, float inset) : ResultsPage(std::move(id), actions, inset) {
     set_gradient_source(m_results);
 }
 

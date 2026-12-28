@@ -24,7 +24,6 @@ struct HttpRequest {
     std::chrono::milliseconds connect_timeout{10000};
     bool follow_redirects{false};
     std::stop_token stop{};
-    // maximum response bytes, zero disables the limit
     std::size_t response_limit = 0;
 };
 

@@ -1,6 +1,6 @@
 #include "playlist.hpp"
+#include "app/actions/media.hpp"
 #include "app/widgets/button.hpp"
-#include "app/widgets/menu/context.hpp"
 #include "app/widgets/media/card.hpp"
 #include "app/widgets/media/cover.hpp"
 #include "app/widgets/media/link.hpp"
@@ -78,10 +78,8 @@ protected:
 
 class recommendedTrackList final : public TrackList {
 public:
-    recommendedTrackList(
-        MediaLinkHandler& links, ThumbnailCache& thumbnails, const PlaylistPage& page, std::function<void(std::size_t)> add
-    )
-        : TrackList(links, thumbnails), m_page(page), m_add(std::move(add)) {}
+    recommendedTrackList(MediaActions& media, const PlaylistPage& page, std::function<void(std::size_t)> add)
+        : TrackList(media), m_page(page), m_add(std::move(add)) {}
 
 protected:
     void add_track_control(MediaCardWidget& card, std::uint64_t key) override {
@@ -169,11 +167,18 @@ private:
     bool m_expanded = false;
 };
 
+static void configure_playlist_tracks(TrackList& list) {
+    list.set_size({grow(), fit()});
+    list.set_scrollable(false);
+    list.set_item_height(TrackHeight);
+    list.set_spacing(TrackSpacing);
+}
+
 PlaylistPage::PlaylistPage(
-    MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
-    std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu, TrackList::PendingLookup pending_track
+    MusicItem item, PlaybackController& playback, MediaActions& media, std::function<void(const MusicPlaylist&)> edit_playlist,
+    TrackList::PendingLookup pending_track
 )
-    : OverlayBase("playlist", StackDirection::Vertical), m_item(std::move(item)), m_playback(playback), m_menu(menu) {
+    : OverlayBase("playlist", StackDirection::Vertical), m_item(std::move(item)), m_playback(playback) {
     set_type_name("PlaylistPage");
     set_size({grow(), grow()});
     set_spacing(PlaylistSpacing);
@@ -185,7 +190,7 @@ PlaylistPage::PlaylistPage(
     header.set_spacing(20.0f);
     header.set_content_alignment(Anchor::TopLeft);
     header.style().padding({20.0f, 8.0f, 20.0f, 0.0f});
-    m_cover = &header.add<MediaCoverWidget>(thumbnails, 208.0f, m_item.thumbnails, true);
+    m_cover = &header.add<MediaCoverWidget>(208.0f, m_item.thumbnails, true);
     set_cover_gradient([this] { return m_cover->accent(); }, {.use_theme_fallback = true});
 
     auto& details = header.add<Container>("info", StackDirection::Vertical);
@@ -195,7 +200,7 @@ PlaylistPage::PlaylistPage(
     metadata.set_size({grow(), fit()});
     metadata.set_spacing(8.0f);
     m_title = &metadata.add<MusiqText>(m_item.title, FontWeight::Bold, 30.0f);
-    m_author = &metadata.add<mediaBylineWidget>(links);
+    m_author = &metadata.add<mediaBylineWidget>(media);
     m_author->set_item(m_item);
     m_details = &metadata.add<MusiqText>("");
     m_description = &metadata.add<playlistDescriptionWidget>();
@@ -234,14 +239,11 @@ PlaylistPage::PlaylistPage(
 
     m_status = &add<MusiqText>("");
 
-    m_tracks = &add<TrackList>(links, thumbnails);
-    m_tracks->set_size({grow(), fit()});
-    m_tracks->set_scrollable(false);
-    m_tracks->set_item_height(TrackHeight);
-    m_tracks->set_spacing(TrackSpacing);
+    m_tracks = &add<TrackList>(media);
+    configure_playlist_tracks(*m_tracks);
     m_tracks->set_overscan(2);
     m_tracks->set_pending_lookup(std::move(pending_track));
-    m_tracks->set_items(0, [this](std::size_t index) -> Node& {
+    m_tracks->set_items(0, [this, &media](std::size_t index) -> Node& {
         const auto& tracks = m_browser.playlist().tracks;
         const auto* item = index < tracks.size() ? &tracks[index] : nullptr;
         if (!item) m_browser.load_more();
@@ -250,11 +252,11 @@ PlaylistPage::PlaylistPage(
         if (!needs_binding) return card;
 
         card.on_click([this, index] { play(index); });
-        attach_context_menu(card, [this, index](ImVec2 position) {
+        attach_context_menu(card, [this, &media, index](ImVec2 position) {
             const auto& current = m_browser.playlist();
             if (index >= current.tracks.size()) return false;
 
-            return m_menu.open_media_menu(
+            return media.open_media_menu(
                 current.tracks[index], {.playlist_id = editable() ? current.id : std::string_view{}}, position
             );
         });
@@ -281,17 +283,14 @@ PlaylistPage::PlaylistPage(
     });
 
     m_recommended_status = &m_recommended_section->add<MusiqText>("");
-    m_recommended_tracks = &m_recommended_section->add<recommendedTrackList>(links, thumbnails, *this, [this](std::size_t index) {
+    m_recommended_tracks = &m_recommended_section->add<recommendedTrackList>(media, *this, [this](std::size_t index) {
         const auto& recommendations = m_browser.recommendations();
         if (m_add_recommendation && editable() && index < recommendations.size()) {
             m_add_recommendation(recommendations[index]);
         }
     });
-    m_recommended_tracks->set_size({grow(), fit()});
-    m_recommended_tracks->set_scrollable(false);
-    m_recommended_tracks->set_item_height(TrackHeight);
-    m_recommended_tracks->set_spacing(TrackSpacing);
-    m_recommended_tracks->set_items(0, [this](std::size_t index) -> Node& {
+    configure_playlist_tracks(*m_recommended_tracks);
+    m_recommended_tracks->set_items(0, [this, &media](std::size_t index) -> Node& {
         const auto& recommendations = m_browser.recommendations();
         const auto* item = index < recommendations.size() ? &recommendations[index] : nullptr;
         auto [card, needs_binding] = m_recommended_tracks->track_row(index, item);
@@ -299,9 +298,9 @@ PlaylistPage::PlaylistPage(
 
         card.on_click([this, index] { m_playback.play(m_browser.recommendations()[index]); });
 
-        attach_context_menu(card, [this, index](ImVec2 position) {
+        attach_context_menu(card, [this, &media, index](ImVec2 position) {
             const auto& recommendations = m_browser.recommendations();
-            return index < recommendations.size() && m_menu.open_media_menu(recommendations[index], {}, position);
+            return index < recommendations.size() && media.open_media_menu(recommendations[index], {}, position);
         });
 
         return card;

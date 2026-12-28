@@ -9,17 +9,17 @@
 #include <optional>
 #include <string>
 
-class ThumbnailCache;
-class MediaLinkHandler;
-class MediaMenuHandler;
+class MediaActions;
 class PlaybackController;
 
 class catalogResultsPanel final : public skeletonNode<ui::Container> {
 public:
     explicit catalogResultsPanel(std::string id);
+
     ui::Container& content() {
         return *m_content;
     }
+
     void set_loading(bool loading);
 
 protected:
@@ -44,8 +44,7 @@ struct ResultSectionOptions {
 };
 
 struct CatalogActions {
-    MediaLinkHandler& links;
-    MediaMenuHandler& menu;
+    MediaActions& media;
     PlaybackController& playback;
 };
 
@@ -58,6 +57,5 @@ struct CatalogRows {
 };
 
 void append_result_section(
-    const CatalogRows& rows, std::size_t shelf_index, ThumbnailCache& thumbnails, const CatalogActions& actions,
-    ResultSectionOptions options
+    const CatalogRows& rows, std::size_t shelf_index, const CatalogActions& actions, ResultSectionOptions options
 );

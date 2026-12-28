@@ -2,7 +2,7 @@
 #include "app/widgets/media/card.hpp"
 #include "app/widgets/media/cover.hpp"
 #include "app/widgets/media/link.hpp"
-#include "app/widgets/media/link-handler.hpp"
+#include "app/actions/media.hpp"
 #include "playback/controller.hpp"
 #include "utils/media.hpp"
 #include "youtube/schema/common.hpp"
@@ -91,24 +91,21 @@ private:
     bool m_playing = false;
 };
 
-CatalogTileWidget::CatalogTileWidget(
-    const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, MediaMenuHandler& menu,
-    PlaybackController& playback
-)
+CatalogTileWidget::CatalogTileWidget(const MusicItem& item, MediaActions& media, PlaybackController& playback)
     : MusiqButtonWidget("", {px(176), fit()}) {
     set_type_name("CatalogTileWidget");
     set_direction(StackDirection::Vertical);
     set_spacing(8.0f);
     auto& cover = add<Container>("cover");
     cover.set_size({px(176), px(176)});
-    cover.add<MediaCoverWidget>(thumbnails, 176.0f, item.thumbnails);
+    cover.add<MediaCoverWidget>(176.0f, item.thumbnails);
     auto& overlay = cover.add<PlaylistCoverOverlay>(*this, item, playback);
-    attach_context_menu(*this, [&item, &menu](ImVec2 position) { return menu.open_media_menu(item, {}, position); }, &overlay);
+    attach_context_menu(*this, [&item, &media](ImVec2 position) { return media.open_media_menu(item, {}, position); }, &overlay);
 
-    const bool can_open = links.supports(item.endpoint);
+    const bool can_open = media.supports(item.endpoint);
     set_enabled(can_open || is_playable(item));
     if (can_open) {
-        on_click([&item, &links] { links.open(item); });
+        on_click([&item, &media] { media.open(item); });
     } else {
         on_click([&item, &playback] { playback.play(item); });
     }
@@ -117,7 +114,7 @@ CatalogTileWidget::CatalogTileWidget(
     details.set_size({grow(), fit()});
     details.set_spacing(4.0f);
     add_media_card_text(details, item.title, FontWeight::Bold, "title");
-    details.add<mediaBylineWidget>(links).set_item(item, SubtitleFlags::Type | SubtitleFlags::Artist);
+    details.add<mediaBylineWidget>(media).set_item(item, SubtitleFlags::Type | SubtitleFlags::Artist);
 }
 
 void CatalogTileWidget::apply_theme_defaults(const Theme& theme) {

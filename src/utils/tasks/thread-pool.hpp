@@ -17,7 +17,7 @@ enum class TaskPriority {
 
 class ThreadPool {
 public:
-    static ThreadPool& instance();
+    ThreadPool();
 
     ThreadPool(const ThreadPool&) = delete;
     ThreadPool& operator=(const ThreadPool&) = delete;
@@ -35,8 +35,6 @@ public:
     }
 
 private:
-    ThreadPool();
-
     std::mutex m_mutex;
     std::condition_variable_any m_ready;
     std::queue<std::move_only_function<void()>> m_tasks;

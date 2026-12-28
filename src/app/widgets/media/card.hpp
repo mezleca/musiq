@@ -10,7 +10,6 @@
 class MediaCoverWidget;
 class MusiqSecondaryText;
 class MusiqText;
-class ThumbnailCache;
 
 MusiqText& add_media_card_text(ui::Container& parent, std::string text, ui::FontWeight weight, std::string id);
 
@@ -18,10 +17,9 @@ class MediaCardWidget final : public skeletonNode<MusiqButtonWidget> {
 public:
     explicit MediaCardWidget(std::size_t number = 0);
     MediaCardWidget(
-        const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, std::size_t number = 0,
-        SubtitleFlags subtitle_flags = SubtitleFlags::Artist
+        const MusicItem& item, MediaActions& media, std::size_t number = 0, SubtitleFlags subtitle_flags = SubtitleFlags::Artist
     );
-    void set_item(const MusicItem& item, ThumbnailCache& thumbnails, MediaLinkHandler& links, SubtitleFlags subtitle_flags);
+    void set_item(const MusicItem& item, MediaActions& media, SubtitleFlags subtitle_flags);
     void set_selected(bool selected);
     void set_duration(const std::string& duration, bool follows_control);
 

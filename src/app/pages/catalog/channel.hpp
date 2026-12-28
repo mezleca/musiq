@@ -8,9 +8,7 @@ class YoutubeMusicSession;
 
 class ChannelPage final : public ResultsPage {
 public:
-    ChannelPage(
-        MusicBrowseRequest request, ThumbnailCache& thumbnails, CatalogActions actions, const YoutubeMusicSession& session
-    );
+    ChannelPage(MusicBrowseRequest request, CatalogActions actions, const YoutubeMusicSession& session);
     void set_avatars(const std::vector<MusicThumbnail>& avatars);
 
     void load(CatalogBrowser& browser, bool reload) override;

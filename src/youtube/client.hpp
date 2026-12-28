@@ -20,7 +20,10 @@ class YoutubeMusicSession;
 
 class YoutubeMusicClient {
 public:
-    explicit YoutubeMusicClient(const YoutubeMusicSession& session, YoutubeMusicConfig config = {});
+    explicit YoutubeMusicClient(const YoutubeMusicSession& session);
+    YoutubeMusicClient(const YoutubeMusicSession& session, const YoutubeMusicConfig& config);
+    YoutubeMusicClient(const YoutubeMusicSession&, const YoutubeMusicConfig&&) = delete;
+
     YoutubeResult<MusicAccountMenu> account_menu(std::string_view identity = {}) const;
     YoutubeResult<MusicAccountsList> accounts_list() const;
     YoutubeResult<MusicVisitorData> visitor_data() const;
@@ -38,5 +41,6 @@ private:
     YoutubeResult<cpr::Header> headers(const MusicRequestOptions& options) const;
 
     const YoutubeMusicSession& m_session;
-    YoutubeMusicConfig m_config;
+    std::string_view m_api_url = YoutubeMusicApiUrl;
+    std::string_view m_web_url = YoutubeMusicWebUrl;
 };

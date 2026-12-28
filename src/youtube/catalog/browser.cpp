@@ -45,7 +45,7 @@ void CatalogBrowser::refresh_library() {
 }
 
 void CatalogBrowser::load_library_page(std::optional<MusicContinuation> continuation) {
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_library_tasks,
         [session = m_session, config = m_config, continuation = std::move(continuation)] {
             const YoutubeMusicClient client(session, config);
@@ -124,7 +124,7 @@ void CatalogBrowser::queue_home() {
 
     LOG_INFO("[catalog] loading home");
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_pages,
         [session = m_session, config = m_config] {
             const YoutubeMusicClient client(session, config);
@@ -141,8 +141,9 @@ void CatalogBrowser::queue_search(CatalogSearch& search, std::optional<MusicCont
     LOG_INFO("[catalog] loading search");
 
     const auto request = search.request;
+    auto& tasks = TaskQueue::instance();
     if (continuation) {
-        m_tasks.enqueue(
+        tasks.enqueue(
             m_pages,
             [session = m_session, config = m_config, continuation = std::move(*continuation)] {
                 const YoutubeMusicClient client(session, config);
@@ -153,7 +154,7 @@ void CatalogBrowser::queue_search(CatalogSearch& search, std::optional<MusicCont
         return;
     }
 
-    m_tasks.enqueue(
+    tasks.enqueue(
         m_pages,
         [session = m_session, config = m_config, request] {
             const YoutubeMusicClient client(session, config);
@@ -172,7 +173,7 @@ bool CatalogBrowser::more_home() {
 
     m_home.loading = true;
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_pages,
         [session = m_session, config = m_config, continuation = *m_home.page->continuation] {
             const YoutubeMusicClient client(session, config);
@@ -232,7 +233,7 @@ void CatalogBrowser::channel(MusicBrowseRequest request, bool refresh) {
     m_channel_sections.clear();
     m_channel.loading = true;
     m_channel.error.clear();
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_channel_tasks,
         [session = m_session, config = m_config, request = std::move(request)] {
             const YoutubeMusicClient client(session, config);
@@ -247,6 +248,7 @@ void CatalogBrowser::channel(MusicBrowseRequest request, bool refresh) {
 
 const CatalogPageState& CatalogBrowser::channel_section_state(const MusicBrowseRequest& request) const {
     static const CatalogPageState empty;
+    // compare the full request because multiple sections can share a browse ID
     const auto section = std::ranges::find(m_channel_sections, request, &decltype(m_channel_sections)::value_type::first);
     return section == m_channel_sections.end() ? empty : section->second;
 }
@@ -275,7 +277,7 @@ void CatalogBrowser::load_channel_section(const MusicBrowseRequest& request, std
     const bool append = continuation.has_value();
     const bool playlist = !append && request.browse_id.starts_with("VL");
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_channel_section_tasks,
         [session = m_session, config = m_config, request, continuation = std::move(continuation)] {
             const YoutubeMusicClient client(session, config);
@@ -410,7 +412,7 @@ CatalogChanges CatalogBrowser::update(std::chrono::steady_clock::time_point now)
     if (m_suggestions_debounce.poll(now)) {
         const auto query = m_suggestion_query;
 
-        m_tasks.enqueue(
+        TaskQueue::instance().enqueue(
             m_suggestion_tasks,
             [session = m_session, config = m_config, query, stop = m_suggestion_tasks.token()] {
                 const YoutubeMusicClient client(session, config);

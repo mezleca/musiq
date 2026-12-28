@@ -26,6 +26,7 @@ cpr::Response http::request(const HttpRequest& request) {
     std::string bytes;
 
     // stop oversized downloads before they fill memory
+    // leave response collection to CPR when no byte limit is set
     if (request.response_limit != 0) {
         session.SetWriteCallback(cpr::WriteCallback{[&bytes, limit = request.response_limit](std::string_view data, intptr_t) {
             if (data.size() > limit - bytes.size()) return false;

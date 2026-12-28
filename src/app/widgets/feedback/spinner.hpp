@@ -5,7 +5,6 @@
 #include <arbor/resources/texture-registry.hpp>
 
 #include <functional>
-#include <memory>
 
 namespace ui {
     class ImageWidget;
@@ -23,15 +22,20 @@ public:
 
     explicit itemActionStatus(ItemActionState state = ItemActionState::Idle) : m_state(state) {}
 
+    itemActionStatus(const itemActionStatus&) = delete;
+    itemActionStatus& operator=(const itemActionStatus&) = delete;
+
     ItemActionState state() const {
         return m_state;
     }
+
     void set_state(ItemActionState state);
-    void observe(const std::shared_ptr<Listener>& listener);
+    void observe(Listener& listener);
+    void stop_observing(const Listener& listener);
 
 private:
     ItemActionState m_state;
-    std::weak_ptr<Listener> m_listener;
+    Listener* m_listener = nullptr;
 };
 
 class SpinnerWidget final : public ui::Widget {

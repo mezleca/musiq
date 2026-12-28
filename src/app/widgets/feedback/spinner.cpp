@@ -107,10 +107,14 @@ void ItemActionFeedback::apply_theme_defaults(const Theme& theme) {
 void itemActionStatus::set_state(ItemActionState state) {
     if (m_state == state) return;
     m_state = state;
-    if (const auto listener = m_listener.lock()) (*listener)(state);
+    if (m_listener) (*m_listener)(state);
 }
 
-void itemActionStatus::observe(const std::shared_ptr<Listener>& listener) {
-    m_listener = listener;
-    (*listener)(m_state);
+void itemActionStatus::observe(Listener& listener) {
+    m_listener = &listener;
+    listener(m_state);
+}
+
+void itemActionStatus::stop_observing(const Listener& listener) {
+    if (m_listener == &listener) m_listener = nullptr;
 }

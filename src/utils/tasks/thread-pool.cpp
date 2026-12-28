@@ -3,11 +3,6 @@
 
 #include <exception>
 
-ThreadPool& ThreadPool::instance() {
-    static ThreadPool pool;
-    return pool;
-}
-
 void ThreadPool::post(std::move_only_function<void()> task, TaskPriority priority) {
     {
         std::lock_guard lock(m_mutex);

@@ -9,11 +9,12 @@ WebView::WebView(std::string_view title) {
 void WebView::run(std::string_view url, std::function<void()> poll) {
     m_window.navigate(std::string(url)).ensure_ok();
 
+    std::stop_source polling;
+    m_poll_stop = polling.get_token();
     m_poll = std::move(poll);
-    m_active = std::make_shared<bool>(true);
     start_poll();
     auto result = m_window.run();
-    *m_active = false;
+    polling.request_stop();
     stop_poll();
     m_poll = {};
 
@@ -25,10 +26,9 @@ void WebView::close() {
 }
 
 void WebView::cookies(std::string_view url, std::function<void(std::string)> callback) {
-    read_cookies(std::string(url), [active = std::weak_ptr(m_active), callback = std::move(callback)](std::string cookies) {
-        const auto running = active.lock();
+    read_cookies(std::string(url), [stop = m_poll_stop, callback = std::move(callback)](std::string cookies) {
         // closing the login window invalidates callbacks that captured its stack state
-        if (running && *running) {
+        if (stop.stop_possible() && !stop.stop_requested()) {
             callback(std::move(cookies));
         }
     });

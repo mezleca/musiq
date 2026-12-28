@@ -1,6 +1,7 @@
 #include "thumbnails.hpp"
 #include "utils/media.hpp"
 #include "utils/log.hpp"
+#include "utils/tasks/queue.hpp"
 
 #include <arbor/backends/opengl/texture-loader.hpp>
 #include <arbor/resources/texture-registry.hpp>
@@ -12,6 +13,17 @@
 
 using namespace ui;
 using namespace utils::media;
+
+struct thumbnailImage {
+    std::unique_ptr<Texture> texture;
+    std::optional<Color> accent;
+};
+
+struct ThumbnailRequest {
+    thumbnailImage image;
+    bool complete = false;
+    TaskScope scope;
+};
 
 static std::optional<Color> average_cover_color(std::string_view bytes) {
     if (!std::in_range<int>(bytes.size())) return std::nullopt;
@@ -49,7 +61,10 @@ static std::optional<Color> average_cover_color(std::string_view bytes) {
     return rgb(static_cast<float>(red) / weight, static_cast<float>(green) / weight, static_cast<float>(blue) / weight);
 }
 
-ThumbnailCache::ThumbnailCache() = default;
+ThumbnailCache& ThumbnailCache::instance() {
+    static ThumbnailCache cache;
+    return cache;
+}
 
 std::shared_ptr<ThumbnailRequest> ThumbnailCache::request(const std::string& url) {
     auto& entry = m_requests[url];
@@ -58,9 +73,9 @@ std::shared_ptr<ThumbnailRequest> ThumbnailCache::request(const std::string& url
     auto pending = std::make_shared<ThumbnailRequest>();
     entry = pending;
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         pending->scope,
-        [url, stop = pending->scope.token()]() -> ThumbnailImage {
+        [url, stop = pending->scope.token()]() -> thumbnailImage {
             auto bytes = fetch_thumbnail(url, stop);
             if (bytes.empty() || stop.stop_requested()) {
                 return {};
@@ -70,7 +85,7 @@ std::shared_ptr<ThumbnailRequest> ThumbnailCache::request(const std::string& url
             const auto accent = average_cover_color(bytes);
             return {OpenGLTextureLoader{}.load_reclaimable(std::move(bytes)), accent};
         },
-        [pending = pending.get(), url](TaskOutcome<ThumbnailImage> outcome) {
+        [pending = pending.get(), url](TaskOutcome<thumbnailImage> outcome) {
             if (!outcome) {
                 try {
                     std::rethrow_exception(outcome.error());

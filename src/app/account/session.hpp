@@ -38,6 +38,7 @@ public:
     void logout();
 
     bool running() const;
+
     SessionState state() const {
         return m_state;
     }
@@ -46,7 +47,6 @@ private:
     void run(SessionAction action, std::function<YoutubeResult<void>(YoutubeMusicSession&)> operation, Completion completion);
 
     YoutubeMusicSession m_youtube;
-    TaskQueue& m_tasks = TaskQueue::instance();
-    TaskScope m_scope;
     SessionState m_state = SessionState::SignedOut;
+    TaskScope m_scope;
 };

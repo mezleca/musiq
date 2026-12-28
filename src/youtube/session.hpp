@@ -23,9 +23,9 @@ public:
 
     bool restore(const json& data);
     json snapshot() const;
-    YoutubeResult<void> authenticate(std::string cookies, std::string_view identity = {}, YoutubeMusicConfig config = {});
-    YoutubeResult<void> select_identity(std::string_view identity, YoutubeMusicConfig config = {});
-    YoutubeResult<void> load_identities(YoutubeMusicConfig config = {});
+    YoutubeResult<void> authenticate(std::string cookies, std::string_view identity = {}, const YoutubeMusicConfig& config = {});
+    YoutubeResult<void> select_identity(std::string_view identity, const YoutubeMusicConfig& config = {});
+    YoutubeResult<void> load_identities(const YoutubeMusicConfig& config = {});
 
     std::optional<cpr::Header> authentication_headers() const;
 
@@ -36,6 +36,7 @@ public:
     const std::string& identity() const {
         return m_identity;
     }
+
     const std::string& data_sync_token() const {
         return m_data_sync_token;
     }

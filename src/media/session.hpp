@@ -67,19 +67,19 @@ public:
 
 private:
 #ifndef _WIN32
-    std::unique_ptr<sdbus::IConnection> m_connection;
-    std::unique_ptr<sdbus::IObject> m_object;
     std::map<std::string, sdbus::Variant> m_metadata;
     std::string m_status = "Stopped";
     std::string m_loop = "None";
     double m_volume = 1;
     bool m_shuffle = false;
+
     std::int64_t m_position = 0;
     double m_duration = 0;
     bool m_seekable = false;
     bool m_playable = false;
     bool m_next = false;
     bool m_previous = false;
+
     std::function<void()> m_play_callback;
     std::function<void()> m_pause_callback;
     std::function<void()> m_next_callback;
@@ -88,5 +88,8 @@ private:
     std::function<void(bool)> m_shuffle_callback;
     std::function<void(const std::string&)> m_loop_callback;
     std::function<void(double)> m_volume_callback;
+
+    std::unique_ptr<sdbus::IConnection> m_connection;
+    std::unique_ptr<sdbus::IObject> m_object;
 #endif
 };

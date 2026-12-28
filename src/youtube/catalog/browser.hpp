@@ -36,10 +36,12 @@ struct CatalogChanges {
 class CatalogBrowser {
 public:
     explicit CatalogBrowser(YoutubeMusicConfig config = {});
+
     void set_session(const YoutubeMusicSession& session);
     const std::vector<MusicItem>& library_playlists() const {
         return m_library;
     }
+
     void home(bool refresh = false);
     bool more_home();
     void search(MusicSearchRequest request, bool refresh = false);
@@ -62,6 +64,7 @@ public:
     }
 
     const CatalogPageState& search_state(const MusicSearchRequest& request) const;
+
     const CatalogPageState& channel_state() const {
         return m_channel;
     }
@@ -87,6 +90,7 @@ private:
 
     YoutubeMusicConfig m_config;
     YoutubeMusicSession m_session;
+
     CatalogPageState m_home;
     CatalogPageState m_channel;
     MusicBrowseRequest m_channel_request;
@@ -101,13 +105,13 @@ private:
     std::unordered_set<std::string> m_library_ids;
     std::unordered_set<std::string> m_library_tokens;
 
-    TaskQueue& m_tasks = TaskQueue::instance();
+    CatalogChanges m_changes;
+    std::string m_suggestion_query;
+    Debounce m_suggestions_debounce{std::chrono::milliseconds(300)};
+
     TaskScope m_pages;
     TaskScope m_channel_tasks;
     TaskScope m_channel_section_tasks;
     TaskScope m_library_tasks;
     TaskScope m_suggestion_tasks;
-    CatalogChanges m_changes;
-    std::string m_suggestion_query;
-    Debounce m_suggestions_debounce{std::chrono::milliseconds(300)};
 };

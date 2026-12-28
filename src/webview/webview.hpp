@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <webview/webview.h>
@@ -38,5 +39,5 @@ protected:
     std::function<void()> m_poll;
 
 private:
-    std::shared_ptr<bool> m_active;
+    std::stop_token m_poll_stop;
 };

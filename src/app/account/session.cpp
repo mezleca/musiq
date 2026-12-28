@@ -68,14 +68,14 @@ void MusiqSession::run(
             break;
     }
 
-    m_tasks.enqueue(
+    TaskQueue::instance().enqueue(
         m_scope,
         [session = m_youtube, operation = std::move(operation)]() mutable -> YoutubeResult<YoutubeMusicSession> {
             auto result = operation(session);
             if (!result) {
                 return std::unexpected(std::move(result.error()));
             }
-            return session;
+            return std::move(session);
         },
         [this, action, completion = std::move(completion)](auto outcome) {
             auto session = youtube_result(std::move(outcome));

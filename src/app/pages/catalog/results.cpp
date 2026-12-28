@@ -22,8 +22,8 @@ static const MediaCoverWidget* first_result_cover(const Node& node) {
     return nullptr;
 }
 
-ResultsPage::ResultsPage(std::string id, ThumbnailCache& thumbnails, CatalogActions actions, float inset)
-    : OverlayBase(std::move(id), StackDirection::Vertical), m_thumbnails(thumbnails), m_actions(actions), m_inset(inset) {
+ResultsPage::ResultsPage(std::string id, CatalogActions actions, float inset)
+    : OverlayBase(std::move(id), StackDirection::Vertical), m_actions(actions), m_inset(inset) {
     set_type_name("ResultsPage");
     set_size({grow(), grow()});
     set_scrollable(true);
@@ -62,7 +62,7 @@ void ResultsPage::on_update(float) {
 void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const char* idle_message, ResultSectionOptions options) {
     auto& container = rows.container->content();
 
-    // clear rows before releasing the page their cards reference
+    // disable old rows before releasing the page their cards reference
     if (rows.page != state.page) {
         container.clear();
         rows.page = state.page;
@@ -75,7 +75,7 @@ void ResultsPage::show(CatalogRows& rows, const CatalogPageState& state, const c
     if (rows.page) {
         const auto end = rows.only_shelf ? *rows.only_shelf + 1 : rows.page->shelves.size();
         for (; rows.next_shelf < end; ++rows.next_shelf) {
-            append_result_section(rows, rows.next_shelf, m_thumbnails, m_actions, options);
+            append_result_section(rows, rows.next_shelf, m_actions, options);
         }
     }
 

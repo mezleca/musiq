@@ -1,4 +1,13 @@
 #include "app/app.hpp"
+#include "app/layout/navigation.hpp"
+#include "app/layout/sidebar.hpp"
+#include "app/overlays/channel-picker.hpp"
+#include "app/overlays/loading.hpp"
+#include "app/pages/catalog/home.hpp"
+#include "app/pages/settings.hpp"
+#include "app/widgets/account/profile.hpp"
+#include "database/cache.hpp"
+#include "utils/json.hpp"
 #include "utils/log.hpp"
 #include "login.hpp"
 #include "app/pages/catalog/channel.hpp"
@@ -6,10 +15,25 @@
 #include <exception>
 #include <utility>
 
+void MusiqApp::restore_session() {
+    auto& cache = MusiqCache::instance();
+    const auto stored = cache.get("auth.session");
+    if (stored.empty()) return;
+
+    if (!m_session.restore(json::parse(stored, nullptr, false))) {
+        cache.erase_prefix("auth.");
+        return;
+    }
+
+    update_profile();
+    m_session.refresh([this](SessionAction action, YoutubeResult<void> result) { session_changed(action, std::move(result)); });
+    LOG_INFO("[login] restored cached session");
+}
+
 void MusiqApp::sign_in() {
     auto token = open_login(m_surface);
     if (token.empty()) {
-        m_profile->set_busy(false);
+        m_navigation->profile().set_busy(false);
         return;
     }
 
@@ -33,12 +57,12 @@ void MusiqApp::authenticate(std::string token, std::string identity) {
         }
 
         m_channel_picker->close_popup();
-        m_profile->set_busy(true);
+        m_navigation->profile().set_busy(true);
         m_loading->show("Signing in...");
         LOG_INFO("[login] starting authentication");
     } catch (const std::exception& error) {
         LOG_ERROR("[login] could not start authentication: {}", error.what());
-        m_profile->set_busy(false);
+        m_navigation->profile().set_busy(false);
     }
 }
 
@@ -75,7 +99,7 @@ void MusiqApp::update_session() {
 
 void MusiqApp::session_changed(SessionAction action, YoutubeResult<void> session) {
     m_loading->set_visible(false);
-    m_profile->set_busy(false);
+    m_navigation->profile().set_busy(false);
 
     if (!session) {
         const auto& error = session.error();
@@ -151,5 +175,5 @@ void MusiqApp::update_profile() {
 void MusiqApp::refresh_profile() {
     const auto& user = m_session.youtube().user();
     m_settings_page->set_authenticated(user.has_value());
-    m_profile->set_user(user);
+    m_navigation->profile().set_user(user);
 }

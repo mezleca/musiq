@@ -26,8 +26,10 @@ static YoutubeResult<YoutubeResponse> read_response(const cpr::Response& respons
     return YoutubeResponse{std::move(data), response.status_code};
 }
 
-YoutubeMusicClient::YoutubeMusicClient(const YoutubeMusicSession& session, YoutubeMusicConfig config)
-    : m_session(session), m_config(std::move(config)) {}
+YoutubeMusicClient::YoutubeMusicClient(const YoutubeMusicSession& session) : m_session(session) {}
+
+YoutubeMusicClient::YoutubeMusicClient(const YoutubeMusicSession& session, const YoutubeMusicConfig& config)
+    : m_session(session), m_api_url(config.api_url), m_web_url(config.web_url) {}
 
 YoutubeResult<MusicAccountMenu> YoutubeMusicClient::account_menu(std::string_view identity) const {
     return youtube_parse<MusicAccountMenu>(post("account/account_menu", json::object(), {.auth = MusicAuth::Required}, identity));
@@ -39,7 +41,7 @@ YoutubeResult<MusicAccountsList> YoutubeMusicClient::accounts_list() const {
 
 YoutubeResult<MusicVisitorData> YoutubeMusicClient::visitor_data() const {
     auto response = http::get(
-        std::format("{}/sw.js_data", m_config.web_url),
+        std::format("{}/sw.js_data", m_web_url),
         {{"User-Agent", std::string(music_client_profile(MusicClient::WebRemix).user_agent)}}
     );
     const auto start = response.text.find('[');
@@ -129,9 +131,7 @@ YoutubeResult<YoutubeResponse> YoutubeMusicClient::post(
     parameters.Add({"prettyPrint", "false"});
 
     return read_response(
-        http::post_json(
-            std::format("{}/{}", m_config.api_url, endpoint), body, std::move(*request_headers), std::move(parameters), stop
-        )
+        http::post_json(std::format("{}/{}", m_api_url, endpoint), body, std::move(*request_headers), std::move(parameters), stop)
     );
 }
 
@@ -159,7 +159,7 @@ YoutubeResult<std::string> YoutubeMusicClient::upload_playlist_thumbnail(const s
     auto request_headers = headers(options);
     if (!request_headers) return std::unexpected(std::move(request_headers.error()));
 
-    const auto endpoint = std::format("{}/playlist_image_upload/playlist_custom_thumbnail", m_config.web_url);
+    const auto endpoint = std::format("{}/playlist_image_upload/playlist_custom_thumbnail", m_web_url);
     auto handshake_headers = *request_headers;
     handshake_headers["Content-Type"] = "application/x-www-form-urlencoded;charset=utf-8";
     handshake_headers["X-Goog-Upload-Command"] = "start";

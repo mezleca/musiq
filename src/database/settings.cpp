@@ -4,7 +4,6 @@
 
 #include <sqlite_orm/sqlite_orm.h>
 #include <algorithm>
-#include <memory>
 #include <stdexcept>
 
 using namespace sqlite_orm;
@@ -41,7 +40,6 @@ static auto make_settings_table() {
 }
 
 using SettingsStorage = decltype(make_storage("", make_settings_table()));
-static std::unique_ptr<SettingsStorage> settings_storage;
 
 static bool migrate_settings(int version) {
     // migration will happen on newer versions only
@@ -102,76 +100,82 @@ static void initialize_settings(SettingsStorage& storage) {
     transaction.commit();
 }
 
+static SettingsStorage& settings_storage() {
+    static auto storage = [] {
+        auto database = make_storage((utils::get_app_dir() / "settings.sqlite").string(), make_settings_table());
+        initialize_settings(database);
+        return database;
+    }();
+    return storage;
+}
+
 MusiqSettings& MusiqSettings::instance() {
     static MusiqSettings settings;
     return settings;
 }
 
 MusiqSettings::MusiqSettings() {
-    auto storage = make_storage((utils::get_app_dir() / "settings.sqlite").string(), make_settings_table());
-    initialize_settings(storage);
-    settings_storage = std::make_unique<SettingsStorage>(std::move(storage));
-
+    settings_storage();
     LOG_INFO("[settings] database ready");
 }
 
 int MusiqSettings::volume() const {
-    return settings_storage->get<SettingsData>(1).volume;
+    return settings_storage().get<SettingsData>(1).volume;
 }
 
 void MusiqSettings::set_volume(int volume) {
-    settings_storage->update_all(set(c(&SettingsData::volume) = std::clamp(volume, 0, 100)), where(c(&SettingsData::id) == 1));
+    settings_storage().update_all(set(c(&SettingsData::volume) = std::clamp(volume, 0, 100)), where(c(&SettingsData::id) == 1));
 }
 
 LoopMode MusiqSettings::repeat_mode() const {
-    const auto mode = settings_storage->get<SettingsData>(1).repeat_mode;
+    const auto mode = settings_storage().get<SettingsData>(1).repeat_mode;
     return static_cast<LoopMode>(mode);
 }
 
 void MusiqSettings::set_repeat_mode(LoopMode mode) {
-    settings_storage->update_all(set(c(&SettingsData::repeat_mode) = static_cast<int>(mode)), where(c(&SettingsData::id) == 1));
+    settings_storage().update_all(set(c(&SettingsData::repeat_mode) = static_cast<int>(mode)), where(c(&SettingsData::id) == 1));
 }
 
 RandomSelectionMethod MusiqSettings::random_selection_method() const {
-    const auto method = settings_storage->get<SettingsData>(1).random_selection_method;
+    const auto method = settings_storage().get<SettingsData>(1).random_selection_method;
     return method == static_cast<int>(RandomSelectionMethod::NeverRepeat) ? RandomSelectionMethod::NeverRepeat
                                                                           : RandomSelectionMethod::TrueRandom;
 }
 
 void MusiqSettings::set_random_selection_method(RandomSelectionMethod method) {
-    settings_storage->update_all(
+    settings_storage().update_all(
         set(c(&SettingsData::random_selection_method) = static_cast<int>(method)), where(c(&SettingsData::id) == 1)
     );
 }
 
 float MusiqSettings::interface_scale() const {
-    return settings_storage->get<SettingsData>(1).interface_scale;
+    return settings_storage().get<SettingsData>(1).interface_scale;
 }
 
 void MusiqSettings::set_interface_scale(float scale) {
-    settings_storage->update_all(
+    settings_storage().update_all(
         set(c(&SettingsData::interface_scale) = std::clamp(scale, 0.75f, 1.5f)), where(c(&SettingsData::id) == 1)
     );
 }
 
 int MusiqSettings::accent_color() const {
-    return settings_storage->get<SettingsData>(1).accent_color;
+    return settings_storage().get<SettingsData>(1).accent_color;
 }
 
 void MusiqSettings::set_accent_color(int color) {
-    settings_storage->update_all(set(c(&SettingsData::accent_color) = color), where(c(&SettingsData::id) == 1));
+    settings_storage().update_all(set(c(&SettingsData::accent_color) = color), where(c(&SettingsData::id) == 1));
 }
 
 std::string MusiqSettings::main_font() const {
-    return settings_storage->get<SettingsData>(1).main_font;
+    return settings_storage().get<SettingsData>(1).main_font;
 }
 
 std::string MusiqSettings::fallback_font() const {
-    return settings_storage->get<SettingsData>(1).fallback_font;
+    return settings_storage().get<SettingsData>(1).fallback_font;
 }
 
 void MusiqSettings::set_fonts(const std::string& main, const std::string& fallback) {
-    settings_storage->update_all(
+    settings_storage().update_all(
         set(c(&SettingsData::main_font) = main, c(&SettingsData::fallback_font) = fallback), where(c(&SettingsData::id) == 1)
     );
 }

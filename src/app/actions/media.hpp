@@ -1,29 +1,31 @@
 #pragma once
 
 #include "app/widgets/menu/context.hpp"
-#include "app/widgets/media/link-handler.hpp"
 #include "utils/tasks/queue.hpp"
 
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 
 class MusiqApp;
+struct MusicEndpoint;
+struct MusicItem;
 
 struct TrackLike {
     std::optional<bool> confirmed;
     std::optional<bool> pending;
 };
 
-class MediaActions final : public MediaLinkHandler, public MediaMenuHandler {
+class MediaActions {
 public:
     explicit MediaActions(MusiqApp& app) : m_app(app) {}
 
-    bool supports(const MusicEndpoint& endpoint) const override;
-    void open(const MusicItem& item) override;
-    bool track_liked(std::string_view video_id, bool liked) const override;
-    void toggle_track_like(std::string_view video_id, bool liked) override;
-    bool open_media_menu(const MusicItem& item, MediaMenuContext context, ImVec2 position) override;
+    bool supports(const MusicEndpoint& endpoint) const;
+    void open(const MusicItem& item);
+    bool track_liked(std::string_view video_id, bool liked) const;
+    void toggle_track_like(std::string_view video_id, bool liked);
+    bool open_media_menu(const MusicItem& item, MediaMenuContext context, ImVec2 position);
 
     void reload_track_likes();
 

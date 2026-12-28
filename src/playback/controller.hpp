@@ -14,6 +14,7 @@
 
 class MpvPlayer;
 class YoutubeMediaStream;
+struct PlayerState;
 
 struct PlaybackPage {
     std::vector<MusicItem> tracks;
@@ -51,6 +52,8 @@ public:
     bool update();
     void toggle_pause();
     void seek(double seconds);
+    void set_volume(int volume);
+    const PlayerState& player_state() const;
     void on_volume(std::function<void(int)> callback);
     void on_queue_change(std::function<void()> callback);
     bool paused() const;
@@ -91,27 +94,30 @@ private:
     void update_media_session();
 
     MpvPlayer& m_player;
-    std::function<void()> m_on_queue_change;
     YoutubeMusicSession m_session;
     std::shared_ptr<YoutubeMediaStream> m_media_stream;
+
     PlaybackQueue m_queue;
-    TaskQueue& m_tasks = TaskQueue::instance();
-    TaskScope m_page_tasks;
-    TaskScope m_stream_tasks;
-    TaskScope m_next_tasks;
-    PreparedTrack m_prepared;
+    std::function<void()> m_on_queue_change;
     std::optional<MusicContinuation> m_continuation;
     std::string m_playlist_source;
     std::string m_error;
     PlaylistQueueState m_playlist_queue_state = PlaylistQueueState::Idle;
-    bool m_changed = false;
     bool m_page_loading = false;
-    bool m_resolving = false;
-    std::uint64_t m_track_id = 0;
+
+    PreparedTrack m_prepared;
     std::string m_audio_error;
-    bool m_at_end = false;
+    std::uint64_t m_track_id = 0;
     double m_resume = 0;
+    bool m_changed = false;
+    bool m_resolving = false;
+    bool m_at_end = false;
+
     MediaSession m_media_session{"musiq"};
     std::uint64_t m_media_track_id = 0;
     double m_media_duration = 0;
+
+    TaskScope m_page_tasks;
+    TaskScope m_stream_tasks;
+    TaskScope m_next_tasks;
 };

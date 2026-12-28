@@ -9,7 +9,7 @@ class searchFilterButton;
 
 class SearchPage final : public ResultsPage {
 public:
-    SearchPage(std::string query, ThumbnailCache& thumbnails, CatalogActions actions, MusicSearchFilter& saved_filter);
+    SearchPage(std::string query, CatalogActions actions, MusicSearchFilter& saved_filter);
 
     void load(CatalogBrowser& browser, bool reload) override;
     bool update_results(CatalogBrowser& browser, const CatalogChanges& changes) override;

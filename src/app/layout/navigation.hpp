@@ -10,7 +10,6 @@ class MusiqAccentIconButtonWidget;
 class MusiqText;
 class SearchBarWidget;
 class UserProfileWidget;
-class ThumbnailCache;
 struct MusicSuggestions;
 
 struct NavigationScrollStyle {
@@ -43,7 +42,7 @@ private:
 
 class NavigationBar final : public ui::Widget {
 public:
-    NavigationBar(NavigationGradient& gradient, ThumbnailCache& thumbnails, NavigationBarActions actions);
+    NavigationBar(NavigationGradient& gradient, NavigationBarActions actions);
     void set_history_enabled(bool back, bool forward);
     void set_title(std::string title);
     void focus_search();
@@ -53,6 +52,7 @@ public:
 
 private:
     NavigationGradient& m_gradient;
+
     MusiqAccentIconButtonWidget* m_back;
     MusiqAccentIconButtonWidget* m_forward;
     SearchBarWidget* m_search;

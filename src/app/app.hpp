@@ -1,37 +1,31 @@
 #pragma once
 
-#include "youtube/session.hpp"
-#include "youtube/catalog/browser.hpp"
-#include "utils/navigation-history.hpp"
 #include "app/account/session.hpp"
-#include "app/resources/thumbnails.hpp"
-#include "app/overlays/channel-picker.hpp"
-#include "app/pages/catalog/home.hpp"
-#include "app/overlays/loading.hpp"
-#include "app/overlays/playlist-editor.hpp"
-#include "app/layout/player.hpp"
-#include "app/pages/playlist.hpp"
-#include "app/overlays/queue.hpp"
-#include "app/pages/settings.hpp"
-#include "app/layout/sidebar.hpp"
-#include "app/widgets/button.hpp"
 #include "app/actions/media.hpp"
 #include "app/actions/playlist.hpp"
-#include "theme.hpp"
-#include "app/widgets/feedback/spinner.hpp"
-#include "app/widgets/account/profile.hpp"
 #include "playback/controller.hpp"
 #include "playback/mpv/player.hpp"
-#include "utils/tasks/queue.hpp"
+#include "utils/navigation-history.hpp"
+#include "youtube/catalog/browser.hpp"
+
 #include <SDL3/SDL_video.h>
 #include <arbor/runtime.hpp>
 #include <arbor/surface.hpp>
-#include <memory>
 #include <string_view>
-#include <utility>
 #include <vector>
 
+class ChannelPickerOverlay;
+class HomePage;
+class LoadingOverlay;
+class NavigationBar;
+class OverlayBase;
+class PlayerBar;
+class PlaylistEditorOverlay;
+class QueueOverlay;
 class SearchPage;
+class SettingsPage;
+class Sidebar;
+struct CatalogActions;
 
 class MusiqApp {
 public:
@@ -50,6 +44,7 @@ public:
     void set_playlist_pending(const std::string& id, bool pending);
 
     bool open_context_menu(ui::ContextMenuItems items, ImVec2 position, bool above = false);
+
     bool is_current_page(const OverlayBase& page) const {
         return m_current_page == &page;
     }
@@ -57,21 +52,23 @@ public:
     const YoutubeMusicSession& youtube_session() const {
         return m_session.youtube();
     }
+
     CatalogBrowser& catalog() {
         return m_catalog;
     }
+
     PlaybackController& playback() {
         return m_playback;
     }
+
     PlaylistEditorOverlay& playlist_editor() {
         return *m_playlist_editor;
     }
+
     PlaylistActions& playlist_actions() {
         return m_playlist_actions;
     }
-    TaskQueue& tasks() {
-        return m_tasks;
-    }
+
     ui::TextureRegistry& textures() {
         return m_runtime.textures();
     }
@@ -82,6 +79,7 @@ private:
     void build_pages(ui::Container& content);
     void build_player();
 
+    void restore_session();
     void sign_in();
     void log_out();
     void clear_session();
@@ -105,35 +103,33 @@ private:
     void update_tracks(ui::Node& root);
     void update_shortcuts();
 
-    MediaActions m_media_actions{*this};
     MusiqSession m_session;
-    Sidebar* m_sidebar = nullptr;
-    UserProfileWidget* m_profile = nullptr;
-    LoadingOverlay* m_loading = nullptr;
-    SettingsPage* m_settings_page = nullptr;
-    ChannelPickerOverlay* m_channel_picker = nullptr;
-    PlaylistEditorOverlay* m_playlist_editor = nullptr;
+    CatalogBrowser m_catalog;
+    MpvPlayer m_player;
+    PlaybackController m_playback{m_player};
 
+    MediaActions m_media_actions{*this};
     PlaylistItems m_playlist_items;
     PlaylistActions m_playlist_actions{*this, m_playlist_items};
 
-    MediaContextMenu* m_context_menu = nullptr;
     NavigationHistory<OverlayBase> m_history;
-    TaskQueue& m_tasks = TaskQueue::instance();
-    CatalogBrowser m_catalog;
+    std::vector<OverlayBase*> m_page_order;
+    OverlayBase* m_current_page = nullptr;
+    MusicSearchFilter m_search_filter = MusicSearchFilter::All;
 
+    ui::Container* m_pages = nullptr;
     HomePage* m_home = nullptr;
     SearchPage* m_search = nullptr;
-    MusicSearchFilter m_search_filter = MusicSearchFilter::All;
-    std::vector<OverlayBase*> m_page_order;
-    ui::Container* m_pages = nullptr;
-    OverlayBase* m_current_page = nullptr;
-    NavigationBar* m_navigation = nullptr;
+    SettingsPage* m_settings_page = nullptr;
 
-    ThumbnailCache m_thumbnails;
-    MpvPlayer m_player;
-    PlaybackController m_playback;
+    NavigationBar* m_navigation = nullptr;
+    Sidebar* m_sidebar = nullptr;
     PlayerBar* m_player_bar = nullptr;
+
+    LoadingOverlay* m_loading = nullptr;
+    ChannelPickerOverlay* m_channel_picker = nullptr;
+    PlaylistEditorOverlay* m_playlist_editor = nullptr;
+    MediaContextMenu* m_context_menu = nullptr;
     QueueOverlay* m_queue_overlay = nullptr;
 
     ui::Runtime m_runtime;

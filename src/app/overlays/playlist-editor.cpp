@@ -19,7 +19,7 @@ using namespace ui;
 
 class CoverPickerWidget final : public MediaCoverWidget {
 public:
-    explicit CoverPickerWidget(ThumbnailCache& thumbnails) : MediaCoverWidget(thumbnails, 160.0f) {
+    CoverPickerWidget() : MediaCoverWidget(160.0f) {
         set_type_name("CoverPickerWidget");
         set_input_mode(InputMode::Target);
         set_content_alignment(Anchor::Center);
@@ -67,7 +67,7 @@ private:
     bool m_show_remote = false;
 };
 
-PlaylistEditorOverlay::PlaylistEditorOverlay(ThumbnailCache& thumbnails, Save save, Delete delete_playlist)
+PlaylistEditorOverlay::PlaylistEditorOverlay(Save save, Delete delete_playlist)
     : ModalOverlay("playlist-editor"), m_save(std::move(save)), m_delete_playlist(std::move(delete_playlist)) {
     set_type_name("PlaylistEditorOverlay");
 
@@ -80,7 +80,7 @@ PlaylistEditorOverlay::PlaylistEditorOverlay(ThumbnailCache& thumbnails, Save sa
     fields.set_size({grow(), fit()});
     fields.set_spacing(22.0f);
 
-    auto& cover = fields.add<CoverPickerWidget>(thumbnails);
+    auto& cover = fields.add<CoverPickerWidget>();
     cover.on_pick = [this] { pick_cover(); };
     m_cover = &cover;
 
@@ -103,7 +103,7 @@ PlaylistEditorOverlay::PlaylistEditorOverlay(ThumbnailCache& thumbnails, Save sa
     m_description->on_change([this] { refresh_save_button(); });
 
     m_visibility = &details.add<DropdownWidget>(
-        m_privacy_value,
+        std::string{},
         std::vector<DropdownOption>{
             {.label = "Public", .value = "PUBLIC", .description = {}},
             {.label = "Unlisted", .value = "UNLISTED", .description = {}},
@@ -190,12 +190,11 @@ void PlaylistEditorOverlay::show_delete(const std::string& id, const std::string
 
 void PlaylistEditorOverlay::show_form(const std::string& title, const std::string& description, MusicPlaylistPrivacy privacy) {
     m_fields->set_visible(true);
-    m_privacy_value = playlist_privacy_value(privacy);
     m_cover_path.clear();
 
     m_title->set_value(title);
     m_description->set_value(description);
-    m_visibility->select_value(m_privacy_value);
+    m_visibility->select_value(playlist_privacy_value(privacy));
     m_save_button->set_text(m_mode == PlaylistEditorMode::Save ? "Create" : "Update");
 
     confirm_delete(false);
@@ -286,7 +285,7 @@ void PlaylistEditorOverlay::submit() {
             .id = m_id,
             .title = std::string(title),
             .description = std::string(utils::text::trim(m_description->value())),
-            .privacy = playlist_privacy_from(m_privacy_value).value_or(m_original_privacy),
+            .privacy = playlist_privacy_from(m_visibility->value()).value_or(m_original_privacy),
             .cover_path = m_cover_path,
         }
     );
@@ -308,7 +307,7 @@ void PlaylistEditorOverlay::refresh_save_button() {
     const bool named = !utils::text::trim(m_title->value()).empty();
     const bool changed = m_mode == PlaylistEditorMode::Save || !m_cover_path.empty() || m_title->value() != m_original_title ||
                          m_description->value() != m_original_description ||
-                         m_privacy_value != playlist_privacy_value(m_original_privacy);
+                         m_visibility->value() != playlist_privacy_value(m_original_privacy);
     m_save_button->set_enabled(named && changed && !m_busy);
 }
 

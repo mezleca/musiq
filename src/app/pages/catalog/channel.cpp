@@ -86,10 +86,8 @@ private:
     bool m_selected = false;
 };
 
-ChannelPage::ChannelPage(
-    MusicBrowseRequest request, ThumbnailCache& thumbnails, CatalogActions actions, const YoutubeMusicSession& session
-)
-    : ResultsPage("channel-" + request.browse_id, thumbnails, actions, 32.0f), m_request(std::move(request)), m_session(session) {
+ChannelPage::ChannelPage(MusicBrowseRequest request, CatalogActions actions, const YoutubeMusicSession& session)
+    : ResultsPage("channel-" + request.browse_id, actions, 32.0f), m_request(std::move(request)), m_session(session) {
     set_spacing(12.0f);
     m_header->set_spacing(8.0f);
     m_header_content->set_spacing(8.0f);
@@ -98,7 +96,7 @@ ChannelPage::ChannelPage(
     m_channel_header->set_size({grow(), fit()});
     m_channel_header->set_spacing(20.0f);
     m_channel_header->style().padding_top(20.0f);
-    m_channel_cover = &m_channel_header->add<MediaCoverWidget>(m_thumbnails, ChannelAvatarSize);
+    m_channel_cover = &m_channel_header->add<MediaCoverWidget>(ChannelAvatarSize);
     set_cover_gradient(
         [this] { return m_channel_cover->accent(); }, {.background_distance = NavigationGradientHeight, .cover_mix = 1.0f}
     );

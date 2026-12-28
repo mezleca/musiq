@@ -12,7 +12,7 @@
 #include <vector>
 
 class MediaCoverWidget;
-class MediaMenuHandler;
+class MediaActions;
 class MusiqText;
 class PlaybackController;
 class mediaBylineWidget;
@@ -29,9 +29,8 @@ struct PlaylistTrackReveal {
 class PlaylistPage final : public OverlayBase {
 public:
     explicit PlaylistPage(
-        MusicItem item, ThumbnailCache& thumbnails, PlaybackController& playback, MediaLinkHandler& links,
-        std::function<void(const MusicPlaylist&)> edit_playlist, MediaMenuHandler& menu,
-        TrackList::PendingLookup pending_track = {}
+        MusicItem item, PlaybackController& playback, MediaActions& media,
+        std::function<void(const MusicPlaylist&)> edit_playlist, TrackList::PendingLookup pending_track = {}
     );
     void load(const YoutubeMusicSession& session, PlaylistLoad mode = PlaylistLoad::Normal);
     void invalidate();
@@ -47,6 +46,7 @@ public:
     const std::string& browse_id() const;
     void show_action_error(std::string message);
     void reveal_track(const MusicItem& track, ui::ScrollBehavior behavior);
+
     const MusicPlaylist& playlist() const {
         return m_browser.playlist();
     }
@@ -66,6 +66,7 @@ private:
     PlaybackController& m_playback;
     PlaylistBrowser m_browser;
     std::optional<PlaylistTrackReveal> m_track_reveal;
+
     ui::Container* m_controls;
     MediaCoverWidget* m_cover;
     MusiqText* m_title;
@@ -76,10 +77,10 @@ private:
     playlistControlWidget* m_play;
     playlistControlWidget* m_edit;
     TrackList* m_tracks;
+
     ui::Container* m_recommended_section;
     recommendationsRefreshButton* m_recommended_refresh;
     MusiqText* m_recommended_status;
     TrackList* m_recommended_tracks;
-    MediaMenuHandler& m_menu;
     std::function<void(const MusicItem&)> m_add_recommendation;
 };

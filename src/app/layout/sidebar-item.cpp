@@ -35,17 +35,16 @@ OptionsWidget::OptionsWidget(std::string id) : Widget(std::move(id), StackDirect
     set_spacing(12.0f);
 }
 
-OptionsWidget::OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnails, MediaLinkHandler& links)
-    : OptionsWidget(playlist.endpoint.browse_id) {
+OptionsWidget::OptionsWidget(const MusicItem& playlist, MediaActions& media) : OptionsWidget(playlist.endpoint.browse_id) {
     set_size({grow(), px(56)});
-    m_cover = &add<MediaCoverWidget>(thumbnails, 40.0f);
+    m_cover = &add<MediaCoverWidget>(40.0f);
 
     auto& details = add<Container>("details", StackDirection::Vertical);
     details.set_size({grow(), fit()});
     details.set_spacing(2.0f);
     details.style().padding_right(32.0f);
     m_title = &add_label(details, "", 17.0f);
-    m_creator = &details.add<mediaBylineWidget>(links);
+    m_creator = &details.add<mediaBylineWidget>(media);
     set_playlist(playlist);
 }
 

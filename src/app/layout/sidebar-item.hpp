@@ -8,20 +8,20 @@ namespace ui {
     class ImageWidget;
     class TextWidget;
 } // namespace ui
-class ThumbnailCache;
 class MediaCoverWidget;
 class MusiqText;
-class MediaLinkHandler;
+class MediaActions;
 class mediaBylineWidget;
 
 class OptionsWidget final : public ui::Widget {
 public:
     OptionsWidget(std::string id, std::string text, std::string icon_path, bool selected = false);
-    OptionsWidget(const MusicItem& playlist, ThumbnailCache& thumbnails, MediaLinkHandler& links);
+    OptionsWidget(const MusicItem& playlist, MediaActions& media);
     void set_playlist(const MusicItem& playlist);
     const MusicItem& playlist() const {
         return m_playlist;
     }
+
     void set_selected(bool selected);
 
 protected:

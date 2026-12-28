@@ -104,8 +104,8 @@ protected:
     }
 };
 
-SearchPage::SearchPage(std::string query, ThumbnailCache& thumbnails, CatalogActions actions, MusicSearchFilter& saved_filter)
-    : ResultsPage("search-" + query, thumbnails, actions), m_query(std::move(query)), m_saved_filter(saved_filter) {
+SearchPage::SearchPage(std::string query, CatalogActions actions, MusicSearchFilter& saved_filter)
+    : ResultsPage("search-" + query, actions), m_query(std::move(query)), m_saved_filter(saved_filter) {
     set_spacing(6.0f);
     m_header->set_spacing(6.0f);
     m_header->style().padding_top(6.0f);

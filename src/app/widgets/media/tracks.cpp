@@ -2,7 +2,7 @@
 #include "app/widgets/button.hpp"
 #include "card.hpp"
 #include "app/widgets/feedback/spinner.hpp"
-#include "link-handler.hpp"
+#include "app/actions/media.hpp"
 #include "youtube/schema/common.hpp"
 
 #include <arbor/input/router.hpp>
@@ -13,8 +13,8 @@
 
 class trackLikeButton final : public MusiqIconButtonWidget {
 public:
-    trackLikeButton(MediaCardWidget& card, MediaLinkHandler& links, const MusicItem& item)
-        : MusiqIconButtonWidget("icons/heart.svg", 30.0f, 18.0f), m_card(card), m_links(links),
+    trackLikeButton(MediaCardWidget& card, MediaActions& media, const MusicItem& item)
+        : MusiqIconButtonWidget("icons/heart.svg", 30.0f, 18.0f), m_card(card), m_media(media),
           m_video_id(item.endpoint.video_id), m_liked(item.liked) {
         set_id("track-like");
         set_input_mode(ui::InputMode::None);
@@ -50,14 +50,14 @@ protected:
         }
 
         if (shown) {
-            set_icon(m_links.track_liked(m_video_id, m_liked) ? "icons/heart-fill.svg" : "icons/heart.svg");
+            set_icon(m_media.track_liked(m_video_id, m_liked) ? "icons/heart-fill.svg" : "icons/heart.svg");
         }
     }
 
     void click_event(ui::UiEvent& event) override {
         event.stop_propagation();
         if (has_input_mode()) {
-            m_links.toggle_track_like(m_video_id, m_liked);
+            m_media.toggle_track_like(m_video_id, m_liked);
         }
     }
 
@@ -73,14 +73,13 @@ private:
     }
 
     MediaCardWidget& m_card;
-    MediaLinkHandler& m_links;
+    MediaActions& m_media;
     std::string m_video_id;
     bool m_liked;
     ui::ColorValue m_tint;
 };
 
-TrackList::TrackList(MediaLinkHandler& links, ThumbnailCache& thumbnails, std::string id)
-    : VirtualLayout(std::move(id), 64.0f), m_links(links), m_thumbnails(thumbnails) {
+TrackList::TrackList(MediaActions& media, std::string id) : VirtualLayout(std::move(id), 64.0f), m_media(media) {
     set_type_name("TrackList");
 }
 
@@ -92,13 +91,13 @@ trackRowView TrackList::track_row(std::uint64_t key, const MusicItem* item, std:
         // keep the cached card unless its first item has arrived
         if (!item || !row.loading) return {*row.card, false};
 
-        row.card->set_item(*item, m_thumbnails, m_links, subtitle_flags);
+        row.card->set_item(*item, m_media, subtitle_flags);
         row.subtitles = subtitle_flags;
         update_track(key, row, *item);
         return {*row.card, true};
     }
 
-    auto& card = item ? add<MediaCardWidget>(*item, m_thumbnails, m_links, number, subtitle_flags) : add<MediaCardWidget>(number);
+    auto& card = item ? add<MediaCardWidget>(*item, m_media, number, subtitle_flags) : add<MediaCardWidget>(number);
     card.set_id(std::to_string(key));
 
     auto& row = m_rows.emplace(key, TrackRow{"", "", &card, m_update, true, subtitle_flags}).first->second;
@@ -124,7 +123,7 @@ void TrackList::update_track(std::uint64_t key, TrackRow& row, const MusicItem& 
         like->set_item(item);
         like->set_visible(playable);
     } else if (playable) {
-        card.add<trackLikeButton>(card, m_links, item);
+        card.add<trackLikeButton>(card, m_media, item);
     }
 
     card.set_duration(item.duration, playable);
@@ -150,7 +149,7 @@ void TrackList::refresh_indexed_tracks(std::span<const MusicItem> tracks) {
         }
 
         const auto& item = tracks[index];
-        row.card->set_item(item, m_thumbnails, m_links, row.subtitles);
+        row.card->set_item(item, m_media, row.subtitles);
         update_track(index, row, item);
         ++it;
     }

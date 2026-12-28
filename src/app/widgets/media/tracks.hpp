@@ -12,8 +12,7 @@
 #include <unordered_map>
 
 class MediaCardWidget;
-class MediaLinkHandler;
-class ThumbnailCache;
+class MediaActions;
 struct MusicItem;
 
 struct TrackRow {
@@ -27,7 +26,6 @@ struct TrackRow {
 
 struct trackRowView {
     MediaCardWidget& card;
-    // bind handlers when the card first receives data
     bool needs_binding;
 };
 
@@ -35,7 +33,7 @@ class TrackList : public ui::VirtualLayout {
 public:
     using PendingLookup = std::function<bool(const std::string& occurrence_id)>;
 
-    TrackList(MediaLinkHandler& links, ThumbnailCache& thumbnails, std::string id = "tracks");
+    explicit TrackList(MediaActions& media, std::string id = "tracks");
 
     trackRowView track_row(
         std::uint64_t key, const MusicItem* item = nullptr, std::size_t number = 0,
@@ -56,10 +54,10 @@ private:
     void on_update(float dt) override;
     void update_track(std::uint64_t key, TrackRow& row, const MusicItem& item);
 
-    MediaLinkHandler& m_links;
-    ThumbnailCache& m_thumbnails;
-    std::unordered_map<std::uint64_t, TrackRow> m_rows;
+    MediaActions& m_media;
     PendingLookup m_pending_lookup;
+
+    std::unordered_map<std::uint64_t, TrackRow> m_rows;
     std::string m_current;
     std::uint64_t m_update = 0;
 };

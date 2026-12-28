@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-class MediaLinkHandler;
+class MediaActions;
 struct MusicItem;
 struct MusicTextRun;
 
@@ -25,10 +25,10 @@ constexpr bool has_flag(SubtitleFlags flags, SubtitleFlags flag) {
 
 class mediaBylineWidget final : public ui::Container {
 public:
-    explicit mediaBylineWidget(MediaLinkHandler& links);
+    explicit mediaBylineWidget(MediaActions& media);
     void set_item(const MusicItem& item, SubtitleFlags flags = SubtitleFlags::Artist);
     void set_author(const MusicTextRun& author);
 
 private:
-    MediaLinkHandler& m_links;
+    MediaActions& m_media;
 };

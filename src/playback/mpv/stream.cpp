@@ -21,12 +21,14 @@ struct AudioLoad {
 
 class AudioReadStream {
 public:
-    explicit AudioReadStream(std::shared_ptr<AudioLoad> load)
-        : m_load(std::move(load)), m_start(static_cast<std::int64_t>(m_load->source.prefix.size())) {
-        const auto& url = m_load->source.url;
-        const auto& user_agent = m_load->source.user_agent;
-        curl_easy_setopt(m_http.handle, CURLOPT_URL, url.c_str());
-        curl_easy_setopt(m_http.handle, CURLOPT_USERAGENT, user_agent.c_str());
+    explicit AudioReadStream(std::shared_ptr<AudioLoad> load) : AudioReadStream(load->source) {
+        m_load = std::move(load);
+    }
+
+    explicit AudioReadStream(const AudioSource& source)
+        : m_source(source), m_start(static_cast<std::int64_t>(source.prefix.size())) {
+        curl_easy_setopt(m_http.handle, CURLOPT_URL, source.url.c_str());
+        curl_easy_setopt(m_http.handle, CURLOPT_USERAGENT, source.user_agent.c_str());
         curl_easy_setopt(m_http.handle, CURLOPT_FOLLOWLOCATION, 1L);
         curl_easy_setopt(m_http.handle, CURLOPT_MAXREDIRS, 50L);
         curl_easy_setopt(m_http.handle, CURLOPT_CONNECTTIMEOUT_MS, 10000L);
@@ -61,9 +63,9 @@ public:
 
     std::int64_t read(char* buffer, std::uint64_t count) {
         if (m_cancel.stop_requested()) return -1;
-        if (m_position == m_load->source.size || count == 0) return 0;
+        if (m_position == m_source.size || count == 0) return 0;
 
-        const auto& prefix = m_load->source.prefix;
+        const auto& prefix = m_source.prefix;
         if (static_cast<std::uint64_t>(m_position) < prefix.size()) {
             const auto offset = static_cast<std::size_t>(m_position);
             const auto size = std::min<std::uint64_t>(count, prefix.size() - offset);
@@ -101,10 +103,10 @@ public:
     }
 
     std::int64_t seek(std::int64_t offset) {
-        if (offset < 0 || offset > m_load->source.size || m_cancel.stop_requested()) return MPV_ERROR_GENERIC;
+        if (offset < 0 || offset > m_source.size || m_cancel.stop_requested()) return MPV_ERROR_GENERIC;
 
         // reuse the preloaded bytes before reopening the HTTP range
-        const auto network_offset = std::max(offset, static_cast<std::int64_t>(m_load->source.prefix.size()));
+        const auto network_offset = std::max(offset, static_cast<std::int64_t>(m_source.prefix.size()));
         if (network_offset < m_start || network_offset > m_start + static_cast<std::int64_t>(m_chunk.size())) {
             stop_transfer();
             m_chunk.clear();
@@ -116,7 +118,7 @@ public:
     }
 
     std::int64_t size() const {
-        return m_load->source.size;
+        return m_source.size;
     }
 
     void cancel() {
@@ -135,7 +137,7 @@ private:
     }
 
     void start_transfer(std::int64_t limit = 4 * 1024 * 1024) {
-        const auto total = m_load->source.size;
+        const auto total = m_source.size;
         m_start = m_position;
         m_end = std::min(total, m_start + limit);
         m_chunk.clear();
@@ -173,7 +175,7 @@ private:
             const bool partial = status == 206 &&
                                  curl_easy_header(m_http.handle, "content-range", 0, CURLH_HEADER, -1, &range) == CURLHE_OK &&
                                  m_expected_range == range->value;
-            const bool whole = status == 200 && m_start == 0 && m_end == m_load->source.size;
+            const bool whole = status == 200 && m_start == 0 && m_end == m_source.size;
             if (!partial && !whole) return 0;
             if (bytes.size() > static_cast<std::size_t>(m_end - m_start) - m_chunk.size()) return 0;
             m_chunk.append(bytes);
@@ -183,6 +185,7 @@ private:
         }
     }
 
+    const AudioSource& m_source;
     std::shared_ptr<AudioLoad> m_load;
     cpr::CurlHolder m_http;
     cpr::CurlMultiHolder m_transfer;
@@ -200,7 +203,7 @@ void AudioStream::prefetch(AudioSource& source, std::stop_token stop) {
     if (source.hls || source.size <= 0 || stop.stop_requested()) return;
 
     try {
-        AudioReadStream reader(std::make_shared<AudioLoad>(source));
+        AudioReadStream reader(source);
         source.prefix = reader.read_prefix(stop);
     } catch (const std::exception& error) {
         LOG_INFO("[player] audio preload unavailable: {}", error.what());

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "utils/tasks/queue.hpp"
-
 #include <arbor/resources/texture.hpp>
 #include <arbor/style/color.hpp>
 #include <memory>
@@ -13,16 +11,7 @@ namespace ui {
     class TextureRegistry;
 }
 
-struct ThumbnailImage {
-    std::unique_ptr<ui::Texture> texture;
-    std::optional<ui::Color> accent;
-};
-
-struct ThumbnailRequest {
-    ThumbnailImage image;
-    bool complete = false;
-    TaskScope scope;
-};
+struct ThumbnailRequest;
 
 struct ThumbnailAccent {
     std::weak_ptr<ui::Texture> texture;
@@ -31,7 +20,10 @@ struct ThumbnailAccent {
 
 class ThumbnailCache {
 public:
-    ThumbnailCache();
+    static ThumbnailCache& instance();
+
+    ThumbnailCache(const ThumbnailCache&) = delete;
+    ThumbnailCache& operator=(const ThumbnailCache&) = delete;
 
     // resolves cached artwork or starts a shared request for a visible cover
     ui::TextureHandle resolve(ui::TextureRegistry& textures, const std::string& url, std::shared_ptr<ThumbnailRequest>& pending);
@@ -39,9 +31,10 @@ public:
     void collect();
 
 private:
+    ThumbnailCache() = default;
+
     std::shared_ptr<ThumbnailRequest> request(const std::string& url);
 
     std::unordered_map<std::string, std::weak_ptr<ThumbnailRequest>> m_requests;
     std::unordered_map<std::string, ThumbnailAccent> m_accents;
-    TaskQueue& m_tasks = TaskQueue::instance();
 };

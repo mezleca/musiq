@@ -1,5 +1,7 @@
 #include "playlist.hpp"
 #include "app/app.hpp"
+#include "app/overlays/playlist-editor.hpp"
+#include "app/pages/playlist.hpp"
 #include "utils/media.hpp"
 #include "utils/log.hpp"
 #include "youtube/client.hpp"
@@ -61,7 +63,7 @@ void PlaylistActions::create(PlaylistDraft&& draft) {
     request.description = std::move(draft.description);
     request.privacy = draft.privacy;
 
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         [session = m_app.youtube_session(), request = std::move(request),
          cover_path = std::move(draft.cover_path)]() mutable -> YoutubeResult<playlistCreation> {
             const YoutubeMusicClient client(session);
@@ -126,7 +128,7 @@ void PlaylistActions::edit(PlaylistDraft&& draft) {
         request.thumbnail_path = std::move(draft.cover_path);
     }
 
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         [session = m_app.youtube_session(), request = std::move(request)] {
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).update(request);
@@ -160,7 +162,7 @@ void PlaylistActions::erase(std::string id) {
     state = ItemActionState::Pending;
     m_app.set_playlist_pending(browse_id, true);
 
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         m_writes,
         [session, id = std::move(id)] {
             const YoutubeMusicClient client(session);
@@ -187,7 +189,7 @@ void PlaylistActions::set_saved(MusicItem item, bool saved) {
     const auto browse_id = playlist_browse_id(item.endpoint.browse_id);
     item.endpoint.browse_id = browse_id;
 
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         [session = m_app.youtube_session(), browse_id, saved] {
             const YoutubeMusicClient client(session);
             const YoutubeMusicPlaylists playlists(client);
@@ -271,11 +273,10 @@ static std::shared_ptr<itemActionStatus> track_addition_status(PlaylistItem& ent
 }
 
 void PlaylistActions::append_track_actions(
-    ContextMenuItems& items, const MusicItem& item, MediaMenuContext context, TextureHandle check
+    ContextMenuItems& items, const std::shared_ptr<const MusicItem>& track, MediaMenuContext context, TextureHandle check
 ) {
-    const auto& video_id = item.endpoint.video_id;
+    const auto& video_id = track->endpoint.video_id;
     ContextMenuItems destinations;
-    std::shared_ptr<MusicItem> track;
 
     for (const auto& playlist : m_app.catalog().library_playlists()) {
         if (!playlist.playlist_owned || is_liked_music_playlist(playlist.endpoint.browse_id)) continue;
@@ -285,7 +286,6 @@ void PlaylistActions::append_track_actions(
         if (inserted) entry.media = playlist;
         if (entry.deletion == ItemActionState::Pending) continue;
 
-        if (!track) track = std::make_shared<MusicItem>(item);
         const auto status = track_addition_status(entry, video_id);
 
         destinations.push_back(
@@ -299,8 +299,8 @@ void PlaylistActions::append_track_actions(
         items.push_back(ContextMenuItem::submenu("Save to playlist", std::move(destinations)));
     }
 
-    if (!context.playlist_id.empty() && !item.playlist_set_video_id.empty()) {
-        MusicPlaylistRemoveRequest::Entry entry{.video_id = video_id, .set_video_id = item.playlist_set_video_id};
+    if (!context.playlist_id.empty() && !track->playlist_set_video_id.empty()) {
+        MusicPlaylistRemoveRequest::Entry entry{.video_id = video_id, .set_video_id = track->playlist_set_video_id};
         items.push_back(
             menuAction("Remove from playlist", [this, id = std::string(context.playlist_id), entry = std::move(entry)] {
                 remove_track(id, entry);
@@ -328,7 +328,7 @@ void PlaylistActions::add_track(std::string playlist_id, MusicItem track, std::s
 
     MusicPlaylistAddRequest request{.playlist_id = playlist_id, .video_ids = {track.endpoint.video_id}};
     status->set_state(ItemActionState::Pending);
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         m_writes,
         [session = m_app.youtube_session(), request = std::move(request)] {
             const YoutubeMusicClient client(session);
@@ -375,7 +375,7 @@ void PlaylistActions::remove_track(std::string playlist_id, MusicPlaylistRemoveR
 
     MusicPlaylistRemoveRequest request{.playlist_id = std::move(playlist_id), .entries = {}};
     request.entries.push_back(std::move(entry));
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         m_writes,
         [session = m_app.youtube_session(), request = std::move(request)] {
             const YoutubeMusicClient client(session);
@@ -412,7 +412,7 @@ void PlaylistActions::remove_track(std::string playlist_id, MusicPlaylistRemoveR
 }
 
 void PlaylistActions::refresh_cover(std::string browse_id) {
-    m_app.tasks().enqueue(
+    TaskQueue::instance().enqueue(
         [session = m_app.youtube_session(), browse_id] {
             const YoutubeMusicClient client(session);
             return YoutubeMusicPlaylists(client).get(browse_id);

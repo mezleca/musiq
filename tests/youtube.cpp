@@ -68,7 +68,8 @@ TEST_CASE("created playlists appear in the local library immediately", "[youtube
 
 TEST_CASE("filtered song search parses recorded responses", "[youtube][endpoint]") {
     const YoutubeMusicSession session;
-    const YoutubeMusicClient client(session, test_config());
+    const auto config = test_config();
+    const YoutubeMusicClient client(session, config);
     const YoutubeMusicCatalog catalog(client);
 
     const auto results = catalog.search({.query = "oasis wonderwall", .filter = MusicSearchFilter::Songs});
@@ -149,7 +150,8 @@ TEST_CASE("channel playlist does not paginate recommendations as tracks", "[yout
 
 TEST_CASE("catalog browse parses the YouTube Music fixtures", "[youtube][endpoint]") {
     const YoutubeMusicSession session;
-    const YoutubeMusicClient client(session, test_config());
+    const auto config = test_config();
+    const YoutubeMusicClient client(session, config);
     const YoutubeMusicCatalog catalog(client);
     const auto index = client.post("test/browse-fixtures", json::object(), {});
     REQUIRE(index);

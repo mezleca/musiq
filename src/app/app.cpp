@@ -1,13 +1,23 @@
 #include "app.hpp"
+#include "app/account/login.hpp"
+#include "app/layout/player.hpp"
+#include "app/layout/sidebar.hpp"
+#include "app/overlays/channel-picker.hpp"
+#include "app/overlays/loading.hpp"
+#include "app/overlays/playlist-editor.hpp"
+#include "app/overlays/queue.hpp"
 #include "app/pages/catalog/channel.hpp"
+#include "app/pages/catalog/home.hpp"
 #include "app/pages/catalog/search.hpp"
+#include "app/pages/playlist.hpp"
+#include "app/pages/settings.hpp"
+#include "app/resources/thumbnails.hpp"
+#include "app/widgets/account/profile.hpp"
 #include "theme.hpp"
 #include "utils/media.hpp"
-#include "database/cache.hpp"
 #include "database/settings.hpp"
-#include "utils/json.hpp"
 #include "utils/log.hpp"
-#include "app/account/login.hpp"
+#include "utils/tasks/queue.hpp"
 
 #include <SDL3/SDL_timer.h>
 #include <arbor/backends/opengl/texture-loader.hpp>
@@ -43,9 +53,10 @@ static SurfaceConfig make_surface_config(SDL_Window* window, SDL_GLContext conte
 }
 
 MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
-    : m_playback(m_player), m_runtime(make_runtime_config()), m_surface(m_runtime, make_surface_config(window, context)) {
-    m_surface.set_theme(MusiqTheme::build(MusiqSettings::instance().accent_color()));
-    m_surface.set_scale(MusiqSettings::instance().interface_scale());
+    : m_runtime(make_runtime_config()), m_surface(m_runtime, make_surface_config(window, context)) {
+    const auto& settings = MusiqSettings::instance();
+    m_surface.set_theme(MusiqTheme::build(settings.accent_color()));
+    m_surface.set_scale(settings.interface_scale());
     apply_fonts();
 
     auto& main = m_surface.root().add<Container>("main", StackDirection::Horizontal);
@@ -53,7 +64,7 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
 
     const auto create_playlist = [this] { m_playlist_editor->show_create(); };
     m_sidebar = &main.add<Sidebar>(
-        m_thumbnails, m_media_actions, m_media_actions, [this](std::string_view option) { navigate(option); }, create_playlist,
+        m_media_actions, [this](std::string_view option) { navigate(option); }, create_playlist,
         [this, create_playlist](ImVec2 position) { return m_playlist_actions.open_section_menu(position, create_playlist); }
     );
 
@@ -69,12 +80,12 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
     });
 
     m_loading = &m_surface.root().add<LoadingOverlay>();
-    m_channel_picker = &m_surface.root().add<ChannelPickerOverlay>(*m_profile, [this](std::string identity) {
+    m_channel_picker = &m_surface.root().add<ChannelPickerOverlay>(m_navigation->profile(), [this](std::string identity) {
         authenticate({}, std::move(identity));
     });
 
     m_playlist_editor = &m_surface.root().add<PlaylistEditorOverlay>(
-        m_thumbnails, [this](PlaylistDraft draft) { m_playlist_actions.save(std::move(draft)); },
+        [this](PlaylistDraft draft) { m_playlist_actions.save(std::move(draft)); },
         [this](std::string id) { m_playlist_actions.erase(std::move(id)); }
     );
 
@@ -86,7 +97,7 @@ MusiqApp::MusiqApp(SDL_Window* window, SDL_GLContext context)
 
 void MusiqApp::apply_fonts() {
     FontRequest fonts;
-    auto& settings = MusiqSettings::instance();
+    const auto& settings = MusiqSettings::instance();
 
     const auto main_font = settings.main_font();
     const auto fallback_font = settings.fallback_font();
@@ -106,29 +117,27 @@ void MusiqApp::apply_fonts() {
 void MusiqApp::build_navigation(Container& content) {
     auto& gradient = content.add<NavigationGradient>();
     m_navigation = &content.add<NavigationBar>(
-        gradient, m_thumbnails,
-        NavigationBarActions{
-            .back =
-                [this] {
-                    if (m_history.back()) {
-                        show_page();
-                    }
-                },
-            .forward =
-                [this] {
-                    if (m_history.forward()) {
-                        show_page();
-                    }
-                },
-            .submit_search = [this](std::string query) { open_search(std::move(query)); },
-            .suggest = [this](std::string query) { m_catalog.suggest(std::move(query)); },
-            .sign_in = [this] { sign_in(); },
-            .choose_channel = [this] { choose_channel(); },
-        }
+        gradient, NavigationBarActions{
+                      .back =
+                          [this] {
+                              if (m_history.back()) {
+                                  show_page();
+                              }
+                          },
+                      .forward =
+                          [this] {
+                              if (m_history.forward()) {
+                                  show_page();
+                              }
+                          },
+                      .submit_search = [this](std::string query) { open_search(std::move(query)); },
+                      .suggest = [this](std::string query) { m_catalog.suggest(std::move(query)); },
+                      .sign_in = [this] { sign_in(); },
+                      .choose_channel = [this] { choose_channel(); },
+                  }
     );
 
-    m_profile = &m_navigation->profile();
-    m_profile->on_event(EventType::PointerDown, [this](UiEvent& event) {
+    m_navigation->profile().on_event(EventType::PointerDown, [this](UiEvent& event) {
         if (event.button != PointerButton::Left || !m_channel_picker->visible()) return;
 
         // consume the press before the native popup dismisses it and the release becomes a new click
@@ -143,22 +152,22 @@ void MusiqApp::build_pages(Container& content) {
     m_pages->set_size({grow(), grow()});
     m_pages->style().padding_bottom(8.0f);
 
-    m_home = &m_pages->add<HomePage>("home", m_thumbnails, catalog_actions());
+    m_home = &m_pages->add<HomePage>("home", catalog_actions());
     m_current_page = m_home;
     m_history.visit(*m_home);
 
-    m_search = &m_pages->add<SearchPage>("", m_thumbnails, catalog_actions(), m_search_filter);
+    m_search = &m_pages->add<SearchPage>("", catalog_actions(), m_search_filter);
     m_search->set_visible(false);
 
     m_settings_page = &m_pages->add<SettingsPage>(
         m_runtime.fonts(), [this] { log_out(); },
         [this](int volume) {
             m_player_bar->set_volume(volume);
-            m_player.set_volume(volume);
+            m_playback.set_volume(volume);
         },
-        [this] { clear_browser_cookies(m_surface); }, [this] { m_tasks.post([this] { apply_fonts(); }); }, m_playback.queue(),
-        m_surface.theme().accent_color,
-        [this](int color) { m_tasks.post([this, color] { m_surface.set_theme(MusiqTheme::build(color)); }); }
+        [this] { clear_browser_cookies(m_surface); }, [this] { TaskQueue::instance().post([this] { apply_fonts(); }); },
+        m_playback.queue(), m_surface.theme().accent_color,
+        [this](int color) { TaskQueue::instance().post([this, color] { m_surface.set_theme(MusiqTheme::build(color)); }); }
     );
 }
 
@@ -167,10 +176,8 @@ void MusiqApp::build_player() {
 
     auto& player = m_surface.root().add<Container>("player", StackDirection::Vertical);
     player.set_size({grow(), fit()});
-    m_player_bar = &player.add<PlayerBar>(
-        m_thumbnails, m_player, m_playback, [this](int volume) { m_settings_page->set_volume(volume); }, m_media_actions,
-        m_media_actions
-    );
+    m_player_bar =
+        &player.add<PlayerBar>(m_playback, m_media_actions, [this](int volume) { m_settings_page->set_volume(volume); });
 
     // keep the floating control outside the player bar's border clip
     player.add<QueueButtonWidget>().on_event(EventType::Click, [this](UiEvent& event) {
@@ -178,7 +185,7 @@ void MusiqApp::build_player() {
         event.stop_propagation();
     });
 
-    m_queue_overlay = &m_surface.root().add<QueueOverlay>(m_playback, m_thumbnails, m_media_actions, m_media_actions);
+    m_queue_overlay = &m_surface.root().add<QueueOverlay>(m_playback, m_media_actions);
 }
 
 void MusiqApp::navigate(std::string_view page) {
@@ -283,7 +290,7 @@ void MusiqApp::open_search(std::string query) {
         }
     }
 
-    open_page(m_pages->add<SearchPage>(std::move(query), m_thumbnails, catalog_actions(), m_search_filter));
+    open_page(m_pages->add<SearchPage>(std::move(query), catalog_actions(), m_search_filter));
 }
 
 void MusiqApp::open_channel(const MusicItem& item) {
@@ -297,7 +304,7 @@ void MusiqApp::open_channel(const MusicItem& item) {
         }
     }
 
-    auto& view = m_pages->add<ChannelPage>(std::move(request), m_thumbnails, catalog_actions(), m_session.youtube());
+    auto& view = m_pages->add<ChannelPage>(std::move(request), catalog_actions(), m_session.youtube());
     view.set_avatars(item.thumbnails);
     open_page(view);
 }
@@ -321,15 +328,15 @@ void MusiqApp::update_catalog() {
 }
 
 CatalogActions MusiqApp::catalog_actions() {
-    return {m_media_actions, m_media_actions, m_playback};
+    return {m_media_actions, m_playback};
 }
 
 PlaylistPage& MusiqApp::playlist_view(const std::string& id) {
     auto& entry = m_playlist_items.at(id);
     if (!entry.view) {
         entry.view = &m_pages->add<PlaylistPage>(
-            entry.media, m_thumbnails, m_playback, m_media_actions,
-            [this](const MusicPlaylist& playlist) { m_playlist_editor->show_edit(playlist); }, m_media_actions,
+            entry.media, m_playback, m_media_actions,
+            [this](const MusicPlaylist& playlist) { m_playlist_editor->show_edit(playlist); },
             [this, id](const std::string& occurrence_id) { return m_playlist_actions.track_pending(id, occurrence_id); }
         );
         entry.view->on_change([this](PlaylistPage& page, PlaylistChange change) {
@@ -397,26 +404,14 @@ void MusiqApp::update_shortcuts() {
 
 void MusiqApp::initialize() {
     m_playback.warm_up();
-    auto& cache = MusiqCache::instance();
-
-    const auto token = cache.get("auth.session");
-    if (!token.empty()) {
-        const auto saved = json::parse(token, nullptr, false);
-        if (m_session.restore(saved)) {
-            update_profile();
-            m_session.refresh([this](SessionAction action, YoutubeResult<void> result) {
-                session_changed(action, std::move(result));
-            });
-            LOG_INFO("[login] restored cached session");
-        } else {
-            cache.erase_prefix("auth.");
-        }
-    }
+    restore_session();
 
     if (!m_session.youtube().user()) {
         navigate("home");
     }
 
+    auto& tasks = TaskQueue::instance();
+    auto& thumbnails = ThumbnailCache::instance();
     auto& backend = static_cast<SdlBackend&>(m_surface.backend());
     auto last_activity = SDL_GetTicks();
 
@@ -432,7 +427,7 @@ void MusiqApp::initialize() {
             break;
         }
 
-        m_tasks.drain();
+        tasks.drain();
         update_session();
 
         m_surface.begin_frame();
@@ -442,19 +437,16 @@ void MusiqApp::initialize() {
             m_playlist_actions.update();
             update_playback();
 
-            // update cover gradient based on scroll
             m_navigation->update_scroll(m_current_page->scroll(), m_current_page->navigation_scroll_style());
 
-            // draw ui
             m_surface.update(ImGui::GetIO().DeltaTime);
             m_surface.draw();
 
-            // cleanup unused thumbnails
-            m_thumbnails.collect();
+            thumbnails.collect();
         }
         m_surface.end_frame();
     }
 
     // discard ui callbacks before destroying the surface
-    m_tasks.clear();
+    tasks.clear();
 }
