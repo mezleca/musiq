@@ -1,4 +1,4 @@
-# 0.13.0
+# v0.13.0
 - **Playlist**: 
     - rework skeleton system (no unecessary re-builds, looks better)
     - added "Refresh" button to recommended tracks section
